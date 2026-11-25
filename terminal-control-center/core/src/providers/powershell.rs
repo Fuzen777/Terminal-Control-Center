@@ -1,7 +1,14 @@
 //! PowerShell scripts (`*.ps1`), described by their comment-based help or their leading `#` lines.
 
-use super::{FoundEntry, ParsedFile, Provider, ProviderId, has_extension};
+use std::ffi::OsString;
+use std::path::Path;
+
+use super::{
+    FoundEntry, ParsedFile, Provider, ProviderId, argument_list, folder_of, has_extension,
+};
 use crate::describe::{join_comment_lines, leading_comment};
+use crate::launch::EntryError;
+use crate::runner::SpawnSpec;
 
 pub struct PowerShell;
 
@@ -16,6 +23,23 @@ impl Provider for PowerShell {
 
     fn parse(&self, file: &ParsedFile) -> Vec<FoundEntry> {
         vec![FoundEntry::script(file.path, describe(file.text))]
+    }
+
+    /// `pwsh -NoProfile -ExecutionPolicy Bypass -File <file> <arguments…>` in the file's folder.
+    fn spawn_spec(
+        &self,
+        file: &Path,
+        _task: Option<&str>,
+        arguments: &[String],
+    ) -> Result<SpawnSpec, EntryError> {
+        let mut list = argument_list(&["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"], &[]);
+        list.push(OsString::from(file));
+        list.extend(arguments.iter().map(OsString::from));
+        Ok(SpawnSpec {
+            program: "pwsh".into(),
+            arguments: list,
+            folder: folder_of(file),
+        })
     }
 }
 
@@ -84,6 +108,31 @@ fn keyword(line: &str) -> Option<&str> {
 mod tests {
     use super::*;
     use crate::providers::tests_support::fixture;
+
+    #[test]
+    fn runs_the_file_with_pwsh_from_its_folder() {
+        let file = Path::new("C:\\Coding\\Game Mods\\\u{201c}New\u{201d} Mod\\Build.ps1");
+        let spec = PowerShell
+            .spawn_spec(file, None, &["-Tag".into(), "v1 final".into()])
+            .unwrap();
+        assert_eq!(spec.program, Path::new("pwsh"));
+        assert_eq!(
+            spec.arguments,
+            [
+                OsString::from("-NoProfile"),
+                "-ExecutionPolicy".into(),
+                "Bypass".into(),
+                "-File".into(),
+                file.into(),
+                "-Tag".into(),
+                "v1 final".into(),
+            ]
+        );
+        assert_eq!(
+            spec.folder,
+            Path::new("C:\\Coding\\Game Mods\\\u{201c}New\u{201d} Mod")
+        );
+    }
 
     fn description(name: &str) -> String {
         describe(&fixture(name))

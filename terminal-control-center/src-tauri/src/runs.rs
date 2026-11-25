@@ -51,7 +51,9 @@ pub async fn run_command_line(
     }
     let home = app.path().home_dir().map_err(|error| error.to_string())?;
     let spec = SpawnSpec::command_line(&text, home);
-    runs.0.start(text, spec).map_err(|error| error.to_string())
+    runs.0
+        .start(text, spec, None, String::new())
+        .map_err(|error| error.to_string())
 }
 
 /// Sends the run's output so far as one message, then its output as it comes, each message raw bytes (an

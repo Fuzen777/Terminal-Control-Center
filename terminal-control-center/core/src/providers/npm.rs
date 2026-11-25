@@ -2,8 +2,13 @@
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::path::Path;
 
-use super::{FoundEntry, ParsedFile, Provider, ProviderId};
+use super::{
+    FoundEntry, ParsedFile, Provider, ProviderId, argument_list, cmd_unsafe_character, folder_of,
+};
+use crate::launch::EntryError;
+use crate::runner::SpawnSpec;
 
 pub struct Npm;
 
@@ -37,6 +42,32 @@ impl Provider for Npm {
                 }
             })
             .collect()
+    }
+
+    /// `cmd /d /c npm run <task>` in the manifest's folder, the arguments after a `--` so they reach the script, not
+    /// npm. `npm` is a batch file (`npm.cmd`), which only `cmd` starts; a task name `cmd` would misread is refused.
+    fn spawn_spec(
+        &self,
+        file: &Path,
+        task: Option<&str>,
+        arguments: &[String],
+    ) -> Result<SpawnSpec, EntryError> {
+        let task = task.unwrap_or_default();
+        if let Some(character) = cmd_unsafe_character(task) {
+            return Err(EntryError::UnsafeName {
+                name: task.to_owned(),
+                character: character.to_string(),
+            });
+        }
+        let mut fixed = vec!["/d", "/c", "npm", "run", task];
+        if !arguments.is_empty() {
+            fixed.push("--");
+        }
+        Ok(SpawnSpec {
+            program: "cmd".into(),
+            arguments: argument_list(&fixed, arguments),
+            folder: folder_of(file),
+        })
     }
 }
 
@@ -86,6 +117,25 @@ fn known_description(name: &str) -> Option<String> {
 mod tests {
     use super::*;
     use crate::providers::tests_support::fixture;
+
+    #[test]
+    fn runs_the_task_with_npm_in_the_manifests_folder() {
+        let file = Path::new(r"C:\Coding\Apps\Tsundoku\tsundoku\package.json");
+        let spec = Npm.spawn_spec(file, Some("dev"), &[]).unwrap();
+        assert_eq!(spec.program, Path::new("cmd"));
+        assert_eq!(
+            spec.arguments,
+            ["/d", "/c", "npm", "run", "dev"].map(std::ffi::OsString::from)
+        );
+        assert_eq!(spec.folder, Path::new(r"C:\Coding\Apps\Tsundoku\tsundoku"));
+        let with_arguments = Npm
+            .spawn_spec(file, Some("test"), &["--watch".into()])
+            .unwrap();
+        assert_eq!(
+            with_arguments.arguments,
+            ["/d", "/c", "npm", "run", "test", "--", "--watch"].map(std::ffi::OsString::from)
+        );
+    }
 
     fn parse(text: &str) -> Vec<FoundEntry> {
         Npm.parse(&ParsedFile {

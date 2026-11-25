@@ -2,6 +2,20 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.0.4 · 2026-11-25
+
+### Added
+
+- **Running entries from the list**: a Run button on each row, Enter on the selected row (a search selects its top hit) and a double-click run the entry in a new tab named after it. Running an entry that's already running shows its tab; Run Another starts a second copy. PowerShell scripts run with `pwsh`, batch files with `cmd` from their own folder, npm scripts with `npm run`.
+- **History**: every run of an entry is recorded. Rows show how the last run went and when, the sidebar's Running and Recent fill in, and the list sorts by Recent (the default), Most Used or Name.
+- **Details** under the list for the selected entry: the full description, the path and command line, an Arguments field that starts from the last run's arguments, Open in Editor, Reveal in Folder, Copy Command, and the last five runs.
+- **A right-click menu** on rows: Run, Run Another, Open in Editor, Reveal in Folder, Copy Command, Copy Path.
+- **The arrow keys** move the selection from the search field or the list; Escape clears the search, then the selection.
+
+### Known Limits
+
+- A batch file whose own name holds `%` or `^` (or `&`, `(`, `)`, `,`, `;`, `=` without a space) is refused with a message: `cmd` would misread it. Any folder name works.
+
 ## 0.0.3 · 2026-11-25
 
 ### Added

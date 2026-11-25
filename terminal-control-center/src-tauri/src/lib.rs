@@ -1,7 +1,9 @@
 //! The Tauri app: the window, the plugins, and the commands that expose `tcc_core` to the UI.
 
+mod entries;
 mod library;
 mod runs;
+mod shell;
 mod title_bar;
 mod tray;
 
@@ -14,6 +16,7 @@ use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 use tcc_core::app_info::AppInfo;
 use tcc_core::database::Database;
+use tcc_core::history::{History, HistoryRecorder};
 use tcc_core::index::Index;
 use tcc_core::runner::RunManager;
 use tcc_core::settings::SettingsStore;
@@ -80,17 +83,22 @@ pub fn run() {
             // Mica needs Windows 11; on Windows 10 this fails and the UI paints its own background.
             let has_mica = window_vibrancy::apply_mica(&window, None).is_ok();
             app.manage(Backdrop { has_mica });
-            app.manage(runs::Runs(RunManager::new(Arc::new(runs::RunEvents(
-                app.handle().clone(),
-            )))));
             let data_folder = app.path().app_local_data_dir()?;
             fs::create_dir_all(&data_folder)?;
+            let database = Arc::new(Database::open(&data_folder.join("tcc.db"))?);
+            let history = Arc::new(History::open(database.clone())?);
+            // Every run of an entry is recorded before the UI hears of it.
+            app.manage(runs::Runs(RunManager::new(Arc::new(HistoryRecorder::new(
+                history.clone(),
+                Arc::new(runs::RunEvents(app.handle().clone())),
+            )))));
             let library = library::Library {
                 settings: Arc::new(SettingsStore::open(data_folder.join("settings.json"))?),
                 index: Arc::new(Index::new(
-                    Arc::new(Database::open(&data_folder.join("tcc.db"))?),
+                    database,
                     Arc::new(library::IndexEvents(app.handle().clone())),
                 )),
+                history,
             };
             library.rescan_all_in_background();
             app.manage(library);
@@ -129,6 +137,11 @@ pub fn run() {
             library::remove_root,
             library::list_entries,
             library::rescan_roots,
+            entries::run_entry,
+            entries::entry_details,
+            entries::command_line,
+            entries::open_in_editor,
+            entries::reveal_in_folder,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

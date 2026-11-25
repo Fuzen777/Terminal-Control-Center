@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::thread;
 
 use tauri::{AppHandle, Emitter, State};
+use tcc_core::history::History;
 use tcc_core::index::{Index, IndexListener, IndexSnapshot};
 use tcc_core::roots::{self, Root, RootChanges, RootError, RootId};
 use tcc_core::settings::SettingsStore;
@@ -17,6 +18,7 @@ const INDEX_CHANGED_EVENT: &str = "index-changed";
 pub struct Library {
     pub settings: Arc<SettingsStore>,
     pub index: Arc<Index>,
+    pub history: Arc<History>,
 }
 
 impl Library {
@@ -109,9 +111,15 @@ pub fn remove_root(library: State<'_, Library>, id: RootId) -> Result<(), RootEr
     Ok(())
 }
 
+/// Every entry, with its latest run and run count.
 #[tauri::command]
 pub fn list_entries(library: State<'_, Library>) -> IndexSnapshot {
-    library.index.snapshot()
+    let mut snapshot = library.index.snapshot();
+    if let Err(error) = library.history.annotate(&mut snapshot.entries) {
+        // The list still shows; Recent and Most Used then sort as if nothing ran.
+        eprintln!("Couldn't read the runs: {error}");
+    }
+    snapshot
 }
 
 /// Scans every enabled root again, and returns once done.

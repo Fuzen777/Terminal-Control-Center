@@ -4,6 +4,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import type { AppInfo } from "./bindings/AppInfo"
 import type { ButtonPlace } from "./bindings/ButtonPlace"
+import type { EntryDetails } from "./bindings/EntryDetails"
+import type { EntryKey } from "./bindings/EntryKey"
 import type { IndexSnapshot } from "./bindings/IndexSnapshot"
 import type { MaximizeButtonState } from "./bindings/MaximizeButtonState"
 import type { Root } from "./bindings/Root"
@@ -11,6 +13,7 @@ import type { RootChanges } from "./bindings/RootChanges"
 import type { RootId } from "./bindings/RootId"
 import type { RunId } from "./bindings/RunId"
 import type { RunInfo } from "./bindings/RunInfo"
+import type { RunRequest } from "./bindings/RunRequest"
 import { strings } from "./strings"
 
 /*
@@ -23,6 +26,10 @@ export const queryKeys = {
   appInfo: ["app-info"],
   roots: ["roots"],
   entries: ["entries"],
+  /** One entry's details: `[...entryDetails, entryId]`. */
+  entryDetails: ["entry-details"],
+  /** One entry's command line with some arguments: `[...commandLine, entryId, arguments]`. */
+  commandLine: ["command-line"],
 } as const
 
 /** Sent by the app when the pointer comes onto the maximize button, presses it or leaves: a window of the app's lies
@@ -220,4 +227,36 @@ export async function rescanRoots(): Promise<void> {
 export function onIndexChanged(handler: () => void): Promise<UnlistenFn> {
   if (!isTauri()) return Promise.resolve(() => {})
   return listen(INDEX_CHANGED_EVENT, () => handler())
+}
+
+/** Starts an entry in a new tab, or, unless `another`, gives its run in progress to show. Fails with an `EntryError`. */
+export function runEntry(request: RunRequest): Promise<RunInfo> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<RunInfo>("run_entry", { request })
+}
+
+/** The entry's file and its history. Fails with an `EntryError`. */
+export function entryDetails(entry: EntryKey): Promise<EntryDetails> {
+  if (!isTauri()) {
+    return Promise.resolve({ path: entry.path, history: { lastArguments: null, runs: [] } })
+  }
+  return invoke<EntryDetails>("entry_details", { entry })
+}
+
+/** The command line a run of the entry would have with `arguments`; null for those of its last run. */
+export function entryCommandLine(entry: EntryKey, argumentsText: string | null): Promise<string> {
+  if (!isTauri()) return Promise.resolve("")
+  return invoke<string>("command_line", { entry, arguments: argumentsText })
+}
+
+/** Opens the entry's file in an editor, never running it. Fails with an `EntryError`. */
+export async function openInEditor(entry: EntryKey): Promise<void> {
+  if (!isTauri()) return
+  await invoke("open_in_editor", { entry })
+}
+
+/** Shows the entry's file, selected, in the default folder app. Fails with an `EntryError`. */
+export async function revealInFolder(entry: EntryKey): Promise<void> {
+  if (!isTauri()) return
+  await invoke("reveal_in_folder", { entry })
 }

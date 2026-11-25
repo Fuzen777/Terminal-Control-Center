@@ -1,4 +1,4 @@
-//! `tcc.db`: the SQLite database holding the index cache (and, from later milestones, the runs and the registry
+//! `tcc.db`: the SQLite database holding the index cache, the runs (and, from a later milestone, the registry
 //! snapshots), and its migrations.
 
 use std::path::Path;
@@ -21,6 +21,30 @@ const MIGRATIONS: &[&str] = &[
         modified INTEGER NOT NULL,
         entries_json TEXT NOT NULL,
         PRIMARY KEY (root_id, path, provider)
+    );",
+    // 2: the runs of entries (history.rs), and the arguments each entry last ran with. `task` is '' for an entry that
+    // isn't a task, so it can be part of a key. `started` is UTC, ISO 8601 with milliseconds, which sorts by time;
+    // `duration_ms` and `exit_code` are null while it runs, and `exit_code` also when it couldn't be read. `outcome` is
+    // `running`, `succeeded`, `failed` or `stopped` (later `cancelled` and `detached`).
+    "CREATE TABLE runs (
+        id INTEGER PRIMARY KEY,
+        root_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        task TEXT NOT NULL,
+        arguments TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        started TEXT NOT NULL,
+        duration_ms INTEGER,
+        exit_code INTEGER,
+        outcome TEXT NOT NULL
+    );
+    CREATE INDEX runs_by_entry ON runs (root_id, path, task, started);
+    CREATE TABLE last_arguments (
+        root_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        task TEXT NOT NULL,
+        arguments TEXT NOT NULL,
+        PRIMARY KEY (root_id, path, task)
     );",
 ];
 

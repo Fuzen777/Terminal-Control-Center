@@ -56,3 +56,7 @@ rules:
 ### Resources
 
 - [ ] Unload the WebView after some idle minutes with no run in progress, and recreate it on the hotkey, so the resident app holds little memory.
+
+### Entries
+
+- [ ] Open in Editor in an editor of Fuzen's choosing (VS Code, Zed) rather than the file type's Edit action, which opens a `.ps1` in the legacy PowerShell ISE and a batch file in Notepad.

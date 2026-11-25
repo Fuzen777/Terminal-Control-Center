@@ -58,9 +58,12 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 
 ## Entry List
 
-- A `Page` titled with the place (`Apps › Tsundoku`), or Search Results while a search is typed. On the title's right: the search field (240 px, 28 px high, a search icon inside), the type filters (one `ToggleGroup`, shown when the list has more than one type) and Scan Folders Again (a `ghost` icon button, loading while it scans).
-- A row: the type's lucide icon in Text Muted (16 px), then two lines cut short with an ellipsis: where it sits in Text Secondary and its name in Text Primary (14 px), then the summary in Text Muted (12 px, kept when empty so rows keep one height). Rows don't react to the pointer until they can be run (M3).
-- Empty states: no root (Add Folder…, the view's one `primary`), a scan in progress, a place with no entry, Favorites, Running and Recent until M3, and No Matches with Clear Filters.
+- A `Page` titled with the place (`Apps › Tsundoku`), or Search Results while a search is typed. On the title's right: the search field (240 px, 28 px high, a search icon inside), the type filters (one `ToggleGroup`, shown when the list has more than one type) and Scan Folders Again (a `ghost` icon button, loading while it scans), then, set apart as the view's controls, the sort (a `SegmentedControl`: Recent, Most Used, Name).
+- A row: the type's lucide icon in Text Muted (16 px), then two lines cut short with an ellipsis: where it sits in Text Secondary and its name in Text Primary (14 px), then the summary in Text Muted (12 px, kept when empty so rows keep one height). At its right: the last run (its state icon, as a tab's, then "3 min ago" in 12 px Text Muted, tabular figures) and Run (a `ghost` icon button, `Play`, or `PanelBottom` labeled Show Run while the entry runs).
+- The list is a `listbox`: a hovered row takes the Control fill, the selected one `--color-input-hover`. A click selects, a double-click runs; the right-click menu (`ContextMenu`) lists Run, Run Another, Open in Editor, Reveal in Folder, Copy Command, Copy Path with lucide icons (`Play`, `CopyPlus`, `FilePen`, `FolderOpen`, `ClipboardCopy`, `Copy`).
+- The details panel (`DetailsDock`) holds the selected entry: its name line (14 px semibold) and full description (12 px Text Secondary, line breaks kept) with Run (`primary`, `sm`) on the right; an error as a `danger` `StatusMessage`; Path and Command Line as a two-column list in 12 px monospace, selectable; the Arguments `Field` (monospace, 28 px high) beside Open in Editor, Reveal in Folder and Copy Command (`secondary`, `sm`, text since no icon says them plainly); then Last Runs, one line each: state icon, when, duration, arguments.
+- Copy Command and Copy Path confirm with the toast (`ToastRegion`), centered at the bottom of the list's area.
+- Empty states: no root (Add Folder…, the view's one `primary`), a scan in progress, a place with no entry, Favorites (until M4), Nothing Running, No Recent Runs, and No Matches with Clear Filters.
 
 ## Settings
 
@@ -74,5 +77,5 @@ A placeholder until Fuzen provides one: a `>_` prompt in the signature blue on a
 
 - Along the bottom of the content layer, under a Border, shown once there is a run. Its top edge drags to resize it (120 px at least, leaving 120 px above); its state is kept in `localStorage`.
 - A 40 px bar: the run tabs on the left, then the shown run's actions (Stop while it runs; Rerun and Close once it ended), Collapse or Expand, and Maximize or Restore (`aria-pressed`). All are `ghost` icon buttons.
-- A tab is the run's state icon (a spinning loader; a green check; a red cross, with its exit code in the hover text; a muted stop sign), its title in monospace 12 px, and its duration in tabular figures. The selected tab takes the Control fill and Text Primary, as hovered tabs do.
+- A tab is the run's state icon (a spinning loader; a green check; a red cross, with its exit code in the hover text; a muted stop sign), its title in 12 px (monospace for a command line typed in development, since it's code), and its duration in tabular figures. The selected tab takes the Control fill and Text Primary, as hovered tabs do.
 - The terminal is Cascadia Mono 13 px over a transparent background, so the content layer shows through. Its palette is One Half Dark or One Half Light (`src/terminalTheme.ts`), the programs' colors rather than the app's.

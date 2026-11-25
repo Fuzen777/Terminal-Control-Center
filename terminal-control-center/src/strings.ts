@@ -27,6 +27,13 @@ export const strings = {
     failed: (exitCode: number | null) => (exitCode === null ? "Failed" : `Failed with Exit Code ${exitCode}`),
     stopped: "Stopped",
   },
+  /** When something happened, as the list and the details say it. */
+  time: {
+    justNow: "Just now",
+    minutesAgo: (minutes: number) => `${minutes} min ago`,
+    hoursAgo: (hours: number) => `${hours} h ago`,
+    daysAgo: (days: number) => (days === 1 ? "Yesterday" : `${days} days ago`),
+  },
   /** Development builds only: the field above the terminal panel. */
   commandLine: {
     label: "Command Line",
@@ -55,6 +62,15 @@ export const strings = {
   details: {
     /** The panel along the bottom of the content layer that shows the selected entry, as screen readers name it. */
     label: "Details",
+    path: "Path",
+    commandLine: "Command Line",
+    arguments: "Arguments",
+    argumentsPlaceholder: "None",
+    argumentsHint: "Split as Windows splits a command line. Run and Enter use them.",
+    lastRuns: "Last Runs",
+    neverRun: "Never run yet.",
+    /** A past run's arguments, after its time. */
+    withArguments: (text: string) => `with ${text}`,
   },
   /** The content layer before any folder is added. */
   noRoots: {
@@ -107,6 +123,41 @@ export const strings = {
     noRecent: {
       title: "No Recent Runs",
       body: "Entries run lately show here.",
+    },
+    sort: "Sort",
+    sorts: {
+      recent: "Recent",
+      mostUsed: "Most Used",
+      name: "Name",
+    },
+    sortHints: {
+      recent: "Latest run first",
+      mostUsed: "Most runs first",
+      name: "In alphabetical order",
+    },
+    /** A row's last run, in its hover text: "Succeeded, 3 min ago". */
+    lastRun: (outcome: string, when: string) => `${outcome}, ${when}`,
+    runCount: (count: number) => (count === 1 ? "Run once" : `Run ${count} times`),
+  },
+  /** What can be done to an entry: its row's buttons and menu, and the details. */
+  entry: {
+    menu: "Entry Actions",
+    run: "Run",
+    runAnother: "Run Another",
+    showRun: "Show Run",
+    openInEditor: "Open in Editor",
+    revealInFolder: "Reveal in Folder",
+    copyCommand: "Copy Command",
+    copyPath: "Copy Path",
+    commandCopied: "Command copied",
+    pathCopied: "Path copied",
+    errors: {
+      unknownEntry: "This entry is no longer there. Scan the folders again.",
+      unsafeName: (name: string, character: string) =>
+        `cmd misreads the ${character} in ${name}. Rename it without ${character} to run it.`,
+      notStarted: "Couldn't start the run.",
+      notOpened: "Couldn't open it.",
+      notCopied: "Couldn't copy to the clipboard.",
     },
   },
   /** The script types, as Settings → Sources and the type filters name them. Brand names keep their own case. */

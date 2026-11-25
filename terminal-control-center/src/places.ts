@@ -1,6 +1,8 @@
 import type { Entry } from "./bindings/Entry"
+import type { EntryKey } from "./bindings/EntryKey"
 import type { Root } from "./bindings/Root"
 import type { RootId } from "./bindings/RootId"
+import { recentEntries } from "./sort"
 
 /** What the list shows: everything, one of the sidebar's lists, or a root, a category or a project. */
 export type Place =
@@ -70,15 +72,23 @@ export function placeIsWithin(place: Place, node: FolderNode): boolean {
   )
 }
 
-/** The entries a place holds. Favorites, Running and Recent are empty until runs come from the list. */
-export function entriesIn(place: Place, entries: readonly Entry[]): readonly Entry[] {
+/** An entry's identity as one string, to keep entries in sets and maps and as React keys. */
+export function entryId(key: EntryKey): string {
+  return `${key.root}/${key.path}#${key.task ?? ""}`
+}
+
+/** The entries a place holds: Running holds those in `running` (their `entryId`s), Recent the last ones run.
+ * Favorites stays empty until entries can be marked (M4). */
+export function entriesIn(place: Place, entries: readonly Entry[], running: ReadonlySet<string>): readonly Entry[] {
   switch (place.kind) {
     case "all":
       return entries
     case "favorites":
-    case "running":
-    case "recent":
       return []
+    case "running":
+      return entries.filter((entry) => running.has(entryId(entry.key)))
+    case "recent":
+      return recentEntries(entries)
     case "folder":
       return entries.filter(
         (entry) => entry.key.root === place.root && place.folders.every((folder, index) => entry.project[index] === folder),

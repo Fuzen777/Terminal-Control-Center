@@ -21,7 +21,7 @@ type: Spec
 - [x] M0 Scaffold and Shell
 - [x] M1 Runner and Terminal
 - [x] M2 Roots, Index and Entry List
-- [ ] M3 Running Entries and History
+- [x] M3 Running Entries and History
 - [ ] M4 Root Config
 - [ ] M5 Remaining Providers and Detached Runs
 - [ ] M6 Elevation and Registry Files
@@ -261,6 +261,7 @@ Add `portable-pty` and the `windows-sys` features `Win32_System_JobObjects`, `Wi
 6. `attach` must return the scrollback and register the live subscriber under one lock, so no byte is lost or sent twice between the two.
 
 > [!warning]
+>
 > - A pseudo-console's output pipe does not end when the child exits. It ends when the pseudo-console is closed, which is why the waiter drops the master. Closing it too early cuts the last output; never closing it leaves the reader thread waiting forever.
 > - The child joins its Job Object right after it starts rather than before. The gap is microseconds, against the tens of milliseconds an interpreter needs before it can start anything. If a test ever shows a child escaping, the fix is to create the pseudo-console and the process by hand with `CREATE_SUSPENDED`, as Tsundoku's `process.rs` does for plain processes. Note it in `AGENTS.md` if that happens.
 
@@ -330,10 +331,10 @@ Add `ignore`, `globset`, `encoding_rs`.
 
 1. `settings.rs`: `SettingsStore` over `settings.json`, from Tsundoku's. `Settings { roots, sources, background, appearance }`. `sources` maps each `ProviderId` to on or off; the defaults are PowerShell, Batch, Registry, VBScript, AutoHotkey, npm and Custom on, and Bash, Python, Cargo and .NET off.
 2. `roots.rs`: add, update, remove. A root's path must exist and be a folder, and must not be inside another root or contain one (compare canonical paths without regard to case). A new root gets `project_depth` 2 and the folder's name.
-3. `text.rs`: `decode(bytes) -> String`: UTF-8 with or without a byte-order mark, UTF-16 with one, else Windows-1252. `first_sentence(text)`: up to the first `. `, `: ` at a line's end, or line break.
+3. `text.rs`: `decode(bytes) -> String`: UTF-8 with or without a byte-order mark, UTF-16 with one, else Windows-1252. `first_sentence(text)`: up to the first `.`, `:` at a line's end, or line break.
 4. `describe.rs`: `leading_comment(lines, prefixes, skipped)`: the first run of consecutive lines that start with one of the prefixes, after skipping blank lines and lines the `skipped` test accepts; prefixes are stripped and the lines joined with spaces, a blank comment line making a paragraph break.
 5. `providers/powershell.rs`: claims `*.ps1`. Description: in the first `<# … #>` block, the text under `.SYNOPSIS` up to the next `.KEYWORD` line, then the text under `.DESCRIPTION` as the rest. A block comment with no keyword is the description as is (Tsundoku's `Capture-Fixtures.ps1` does this). Without a block comment, the leading `#` lines, skipping `#Requires` and `#!` lines.
-6. `providers/batch.rs`: claims `*.cmd` and `*.bat`. Description: the leading `rem `, `REM `, `@rem ` or `:: ` lines, skipping `@echo off`, `setlocal …`, `title …` and `chcp …`.
+6. `providers/batch.rs`: claims `*.cmd` and `*.bat`. Description: the leading `rem`, `REM`, `@rem` or `::` lines, skipping `@echo off`, `setlocal …`, `title …` and `chcp …`.
 7. `providers/npm.rs`: claims `package.json`. One entry per key of `scripts`. A script named `pre<x>` or `post<x>` where `<x>` is another script is left out. The description comes from a built-in table (dev, start, build, preview, test, lint, format, check, tauri, clean, typecheck, and `test:<x>`, `build:<x>`, `lint:<x>` as variants); without a match, the command line is the summary.
 8. `index/walk.rs`: `ignore::WalkBuilder` with `standard_filters(false)`, `hidden(false)`, `follow_links(false)`, `build_parallel()`, and `filter_entry` refusing the folder names in PROJECT.md → Assumptions → Index and anything matching the root's ignore globs. A file is kept when an enabled provider claims its name; its size and modified time are read then.
 9. `index/cache.rs`: for each kept file, reuse the cached entries when size and modified time match, else read, parse and store. Rows for files that are gone are deleted.
@@ -376,7 +377,7 @@ Fixtures in `core/tests/fixtures/scripts`, copied shapes of real files: a `.SYNO
    - Batch: `cmd /d /c call <file> <arguments…>`, in the file's folder.
    - npm: `cmd /d /c npm run <task>`, in the manifest's folder; extra arguments follow a `--`.
 2. `runner/arguments.rs`: the Arguments field's text becomes a list with Windows' own rules (`CommandLineToArgvW`).
-3. A guard for `cmd`: `portable-pty` quotes an argument only when it holds a space or a quote, and `cmd` then splits an unquoted path at `&`, `^`, `(`, `)`, `%` or `!`. If the batch file's full path holds one of those and no space, refuse to run it with a message naming the character and asking to rename the file or folder. A path with a space is quoted whole and is safe. List this under Known Limits in `AGENTS.md`.
+3. A guard for `cmd`: `portable-pty` quotes an argument only when it holds a space or a quote, and `cmd` then splits an unquoted one at `&`, `(`, `)`, `,`, `;` or `=`; it expands `%` and `call` doubles `^` even inside quotes. Decided with Fuzen on 2026-11-25: a batch file runs as `call .\<name>` from its own folder, so no folder name matters, and only a file name holding `%` or `^`, or one of the others without a space, is refused with a message naming the character. List this under Known Limits in `AGENTS.md`.
 4. `run_entry(key, arguments, another)`: resolves the entry, builds the spec, starts the run, inserts its `runs` row, and stores the arguments in `last_arguments`. If the entry is already running and `another` is false, it returns the running run's id and the UI shows that tab. The row is updated when the run ends: duration, exit code, and the outcome (`succeeded` for 0, `failed` otherwise, `stopped` after Stop).
 5. `history.rs`: per entry, the last run and the run count, joined into `Entry`. Runs still marked `running` at startup become `stopped`.
 6. UI:

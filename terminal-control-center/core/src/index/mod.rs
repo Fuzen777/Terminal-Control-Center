@@ -10,10 +10,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use globset::GlobSet;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::database::{Database, DatabaseError};
+use crate::history::PastRun;
 use crate::providers::{self, FoundEntry, ParsedFile, Provider, ProviderId};
 use crate::roots::{Root, RootId};
 use crate::settings::Sources;
@@ -24,7 +25,7 @@ use walk::FoundFile;
 
 /// An entry's identity: its root, its path in the root, and the task inside a manifest. In `.tcc.toml` it is written
 /// `path#task`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct EntryKey {
@@ -50,6 +51,9 @@ pub struct Entry {
     /// The description's first sentence.
     pub summary: String,
     pub description: String,
+    /// Its latest run, from the history (`History::annotate`).
+    pub last_run: Option<PastRun>,
+    pub run_count: u32,
 }
 
 /// The whole index, as the UI reads it.
@@ -102,6 +106,15 @@ impl Index {
         let mut scanning: Vec<RootId> = lock(&self.scanning).iter().cloned().collect();
         scanning.sort();
         IndexSnapshot { entries, scanning }
+    }
+
+    /// The entry `key` names, if the index holds it.
+    pub fn entry(&self, key: &EntryKey) -> Option<Entry> {
+        lock(&self.entries)
+            .get(&key.root)?
+            .iter()
+            .find(|entry| entry.key == *key)
+            .cloned()
     }
 
     /// Finds the root's entries again, reading only the files that changed, and replaces the ones held. A root whose
@@ -176,6 +189,8 @@ impl Index {
                     subfolders: subfolders.clone(),
                     summary: found.summary,
                     description: found.description,
+                    last_run: None,
+                    run_count: 0,
                 })
             })
             .collect();

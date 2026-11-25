@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import type { RunRequest } from "./bindings/RunRequest"
 import { Settings } from "lucide-react"
 import { showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
@@ -6,11 +7,13 @@ import { CommandLineField } from "./components/CommandLineField"
 import { LibrarySidebar } from "./components/LibrarySidebar"
 import { SidebarItem } from "./components/Sidebar"
 import { TerminalPanel } from "./components/TerminalPanel"
+import { ToastRegion } from "./components/UndoToast"
 import { WindowControls } from "./components/WindowControls"
 import { DetailsDockContext } from "./detailsDock"
 import { usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
 import { strings } from "./strings"
+import { OfferToastContext, useToasts } from "./undo"
 import { useAddFolder, useEntries, useRoots } from "./useLibrary"
 import { useRuns } from "./useRuns"
 import { EntriesView } from "./views/EntriesView"
@@ -57,6 +60,14 @@ export function App() {
   const searching = query.trim() !== ""
   const listTitle = searching ? strings.places.searchResults : placeTitle(place, placeRoot?.name)
 
+  const toasts = useToasts()
+
+  /** Runs an entry, or shows its run in progress, with the terminal panel open on its tab. */
+  const runEntry = async (request: RunRequest) => {
+    await runs.startEntry(request)
+    if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
+  }
+
   const selectPlace = (next: Place) => {
     setPlace(next)
     setQuery("")
@@ -80,6 +91,7 @@ export function App() {
         <LibrarySidebar
           roots={roots}
           entries={index.entries}
+          runningCount={runs.runs.filter((run) => run.state === "running" && run.entry !== null).length}
           current={view === "entries" && !searching ? place : null}
           onSelect={selectPlace}
           className="flex-1"
@@ -103,21 +115,26 @@ export function App() {
               hidden={panelShown && panelLayout.maximized}
               className="relative min-h-0 flex-1"
             >
-              {view === "settings" ? (
-                <SettingsView roots={roots} onAddFolder={() => void addFolder()} adding={adding} addError={addError} />
-              ) : (
-                <EntriesView
-                  roots={roots}
-                  index={index}
-                  place={place}
-                  title={listTitle}
-                  query={query}
-                  onQueryChange={setQuery}
-                  onAddFolder={() => void addFolder()}
-                  adding={adding}
-                  addError={addError}
-                />
-              )}
+              <OfferToastContext value={toasts.show}>
+                {view === "settings" ? (
+                  <SettingsView roots={roots} onAddFolder={() => void addFolder()} adding={adding} addError={addError} />
+                ) : (
+                  <EntriesView
+                    roots={roots}
+                    index={index}
+                    runs={runs.runs}
+                    onRun={runEntry}
+                    place={place}
+                    title={listTitle}
+                    query={query}
+                    onQueryChange={setQuery}
+                    onAddFolder={() => void addFolder()}
+                    adding={adding}
+                    addError={addError}
+                  />
+                )}
+              </OfferToastContext>
+              <ToastRegion offer={toasts.offer} onClose={toasts.close} />
             </div>
             {import.meta.env.DEV && <CommandLineField onRun={runs.startCommandLine} />}
             {panelShown && (

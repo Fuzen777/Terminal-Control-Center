@@ -11,6 +11,8 @@ function entry(path: string, name: string, project: string[], description = "", 
     subfolders,
     summary: description,
     description,
+    lastRun: null,
+    runCount: 0,
   }
 }
 
@@ -62,5 +64,13 @@ describe("searchEntries", () => {
 
   it("needs every word", () => {
     expect(searchEntries(all, "check grimoire")).toEqual([])
+  })
+
+  it("orders equal matches by the list's sort", () => {
+    const byPathLength = (a: Entry, b: Entry) => b.key.path.length - a.key.path.length
+    expect(names(searchEntries(all, "build", byPathLength))).toEqual([
+      "Game Mods › Enshrouded › My Mods › Grimoire › Build",
+      "Apps › Tsundoku › Build",
+    ])
   })
 })

@@ -5,7 +5,7 @@ type: Testing
 
 What to check by hand in the real app. Every change here passed `Scripts\Check.cmd`. Tick a box once it works; when something is off, tell Claude in the Terminal Control Center project with the item's number and what you saw.
 
-Up to date with 0.0.3 (2026-11-25).
+Up to date with 0.0.4 (2026-11-25).
 
 ## Before You Start
 
@@ -69,3 +69,23 @@ In a development build, type a command line in the field above the terminal pane
 - [ ] Set Project Depth to 1 → the sidebar lists Apps, Game Mods… with nothing under them; back to 2 → their projects come back.
 - [ ] Remove, then Confirm → the root and its entries go. Remove, then click elsewhere → nothing happens.
 - [ ] Edit a script's header, press Scan Folders Again → the row shows the new summary.
+
+## Running Entries
+
+**11. Running from the list** · 0.0.4 · Claude tried by script in the development build: Enter on `tsun check` opened a tab titled `Apps › Tsundoku › Check`, which then Succeeded and its row showed a check and "3 min ago"; Enter again while it ran showed the same tab; Run Another opened a second one; npm `Poids Vesta Venus › dev` ran Vite until Stop, after which no `node.exe` of it was left
+- [ ] Type `tsun check`, press Enter → a tab titled `Apps › Tsundoku › Check` runs it; once done, the row shows a check (or a cross) and when it ran.
+- [ ] Press Enter again while it runs → the same tab comes forward. Right-click the row → Run Another opens a second tab.
+- [ ] Double-click a row → it runs. Click its Run button → it runs; while it runs, the button reads Show Run.
+- [ ] Arrow keys from the search field move the selection; Escape clears the search, then the selection.
+
+**12. A script that asks** · 0.0.4 · not tried by Claude: its permissions don't allow starting a production deploy, even to answer no
+- [ ] Run `Apps › Poids Vesta Venus › Deploy` → `Deploy to production [Y,N]?` shows in its tab; type `n` → `Deploy cancelled.`, then any key ends it.
+
+**13. History and sorts** · 0.0.4 · Claude tried by script: after a few runs, Recent put the latest first and Most Used the most-run first; both orders and the chosen sort held across a restart of the app; Running listed the one entry in progress, with its count
+- [ ] Run two entries a few times each → Recent and Most Used order them as expected; Running lists what is running, Recent the last ones run.
+- [ ] Quit and start again → the same order, the same sort chosen, the rows' last runs still shown.
+
+**14. Details and the menu** · 0.0.4 · Claude tried by script: Open in Editor opened `Check.cmd` in Notepad and `Prune-Build.ps1` in PowerShell ISE, and ran nothing; Reveal in Folder and Copy Path not tried
+- [ ] Select a row → the details show its description, path, command line and last runs. Type arguments → the command line follows; Run uses them, and next time the field starts from them.
+- [ ] Open in Editor on a `.cmd`, a `.ps1` and a `package.json` script → each opens in an editor, and no tab or window runs it.
+- [ ] Reveal in Folder → Directory Opus (or File Explorer) shows the file selected. Copy Command and Copy Path → a toast says so, and the clipboard holds them.

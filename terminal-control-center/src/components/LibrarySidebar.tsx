@@ -8,6 +8,8 @@ import { Sidebar, SidebarGroup, SidebarItem } from "./Sidebar"
 interface LibrarySidebarProps {
   roots: readonly Root[]
   entries: readonly Entry[]
+  /** How many entries are running now. */
+  runningCount: number
   /** The place the list shows; none while a search or Settings shows instead. */
   current: Place | null
   onSelect: (place: Place) => void
@@ -15,7 +17,7 @@ interface LibrarySidebarProps {
 }
 
 /** The sidebar's places: everything, Favorites, Running and Recent, then each root's categories and projects. */
-export function LibrarySidebar({ roots, entries, current, onSelect, className }: LibrarySidebarProps) {
+export function LibrarySidebar({ roots, entries, runningCount, current, onSelect, className }: LibrarySidebarProps) {
   const tree = folderTree(roots, entries)
   const item = (place: Place, label: string, icon: typeof Star, count?: number) => (
     <SidebarItem
@@ -31,7 +33,7 @@ export function LibrarySidebar({ roots, entries, current, onSelect, className }:
       <SidebarGroup title={strings.places.library}>
         {item({ kind: "all" }, strings.places.all, LayoutList, entries.length)}
         {item({ kind: "favorites" }, strings.places.favorites, Star)}
-        {item({ kind: "running" }, strings.places.running, Play)}
+        {item({ kind: "running" }, strings.places.running, Play, runningCount > 0 ? runningCount : undefined)}
         {item({ kind: "recent" }, strings.places.recent, History)}
       </SidebarGroup>
       {tree.length > 0 && (

@@ -7,6 +7,7 @@ use super::session::{Ended, RunOutput, RunSession};
 use super::{
     OutputSink, RunError, RunId, RunInfo, RunListener, RunState, SpawnSpec, TerminalSize, now_ms,
 };
+use crate::index::EntryKey;
 use crate::sync::lock;
 
 /// The app's runs, in progress and finished, until each is closed.
@@ -44,8 +45,14 @@ impl RunManager {
         }
     }
 
-    /// Starts `spec` as a new run named `title`.
-    pub fn start(&self, title: String, spec: SpawnSpec) -> Result<RunInfo, RunError> {
+    /// Starts `spec` as a new run named `title`: a run of `entry` with `arguments` (as typed), or a command line.
+    pub fn start(
+        &self,
+        title: String,
+        spec: SpawnSpec,
+        entry: Option<EntryKey>,
+        arguments: String,
+    ) -> Result<RunInfo, RunError> {
         let mut runs = lock(&self.shared.runs);
         runs.last_id += 1;
         let id = RunId(runs.last_id);
@@ -55,6 +62,8 @@ impl RunManager {
         let info = RunInfo {
             id,
             title,
+            entry,
+            arguments,
             state: RunState::Running,
             started_at: now_ms(),
             ended_at: None,
@@ -172,6 +181,16 @@ impl RunManager {
         if let Some(session) = removed.and_then(|run| run.session) {
             session.stop();
         }
+    }
+
+    /// The newest run of `entry` still running, if any.
+    pub fn running_run_of(&self, entry: &EntryKey) -> Option<RunInfo> {
+        lock(&self.shared.runs)
+            .by_id
+            .values()
+            .rev()
+            .find(|run| run.session.is_some() && run.info.entry.as_ref() == Some(entry))
+            .map(|run| run.info.clone())
     }
 
     /// Every run, oldest first.
@@ -317,7 +336,12 @@ mod tests {
     fn echo_shows_its_text_and_succeeds() {
         within_time_limit(|manager, recorder| {
             let run = manager
-                .start("echo".into(), command_line("echo hello"))
+                .start(
+                    "echo".into(),
+                    command_line("echo hello"),
+                    None,
+                    String::new(),
+                )
                 .expect("starts");
             let output = Collector::default();
             manager
@@ -338,7 +362,7 @@ mod tests {
     fn an_exit_code_is_kept() {
         within_time_limit(|manager, recorder| {
             let run = manager
-                .start("exit".into(), command_line("exit 3"))
+                .start("exit".into(), command_line("exit 3"), None, String::new())
                 .expect("starts");
             let ended = recorder.wait_for_end(run.id, Duration::from_secs(5));
             assert_eq!(ended.state, RunState::Failed);
@@ -352,7 +376,12 @@ mod tests {
         within_time_limit(|manager, recorder| {
             // cmd, then ping as its child.
             let run = manager
-                .start("ping".into(), command_line("ping -n 30 127.0.0.1"))
+                .start(
+                    "ping".into(),
+                    command_line("ping -n 30 127.0.0.1"),
+                    None,
+                    String::new(),
+                )
                 .expect("starts");
             let session = manager.session(run.id).expect("runs");
             thread::sleep(Duration::from_secs(1));
@@ -376,7 +405,12 @@ mod tests {
     fn rerun_starts_again_under_the_same_id() {
         within_time_limit(|manager, recorder| {
             let run = manager
-                .start("echo".into(), command_line("echo again"))
+                .start(
+                    "echo".into(),
+                    command_line("echo again"),
+                    None,
+                    String::new(),
+                )
                 .expect("starts");
             recorder.wait_for_end(run.id, Duration::from_secs(5));
             lock(&recorder.changes).clear();

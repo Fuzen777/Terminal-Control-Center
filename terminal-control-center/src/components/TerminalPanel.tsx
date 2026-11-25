@@ -1,36 +1,15 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react"
-import {
-  ChevronDown,
-  ChevronUp,
-  CircleCheck,
-  CircleStop,
-  CircleX,
-  Loader2,
-  Maximize2,
-  Minimize2,
-  RotateCw,
-  Square,
-  X,
-} from "lucide-react"
+import { useEffect, useRef, type PointerEvent } from "react"
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, RotateCw, Square, X } from "lucide-react"
 import type { RunId } from "../bindings/RunId"
 import type { RunInfo } from "../bindings/RunInfo"
 import { formatDuration } from "../duration"
 import { MINIMUM_HEIGHT, ROOM_KEPT_ABOVE, type PanelLayout } from "../panelLayout"
+import { runStatus } from "../runStatus"
+import { useNow } from "../useNow"
 import { strings } from "../strings"
 import { fitTerminal, showTerminal } from "../terminals"
 import { IconButton } from "./IconButton"
 import { classes } from "./styles"
-
-/** The current time, ticking every second while `ticking`. */
-function useNow(ticking: boolean): number {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (!ticking) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [ticking])
-  return now
-}
 
 interface TerminalPanelProps {
   runs: RunInfo[]
@@ -59,7 +38,10 @@ export function TerminalPanel({
 }: TerminalPanelProps) {
   const host = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
-  const now = useNow(runs.some(({ state }) => state === "running"))
+  const now = useNow(
+    1000,
+    runs.some(({ state }) => state === "running"),
+  )
   const shown = runs.find(({ id }) => id === activeRun)
   const open = !layout.collapsed
 
@@ -154,7 +136,7 @@ interface RunTabProps {
 
 /** A run's tab: how it is (an icon, never color alone), its title and how long it ran. */
 function RunTab({ run, now, selected, onSelect }: RunTabProps) {
-  const state = describeState(run)
+  const state = runStatus(run.state, run.exitCode)
   const StateIcon = state.icon
   const duration = (run.endedAt ?? now) - run.startedAt
   return (
@@ -170,21 +152,9 @@ function RunTab({ run, now, selected, onSelect }: RunTabProps) {
       )}
     >
       <StateIcon size={14} aria-label={state.label} className={classes("shrink-0", state.className)} />
-      <span className="truncate font-mono text-xs">{run.title}</span>
+      {/* A command line typed in development is code; an entry's tab has its name line. */}
+      <span className={classes("truncate text-xs", run.entry === null && "font-mono")}>{run.title}</span>
       <span className="shrink-0 text-xs text-fg-muted tabular-nums">{formatDuration(duration)}</span>
     </button>
   )
-}
-
-function describeState(run: RunInfo) {
-  switch (run.state) {
-    case "running":
-      return { icon: Loader2, label: strings.runs.running, className: "animate-spin text-fg-muted" }
-    case "succeeded":
-      return { icon: CircleCheck, label: strings.runs.succeeded, className: "text-success" }
-    case "failed":
-      return { icon: CircleX, label: strings.runs.failed(run.exitCode), className: "text-danger" }
-    case "stopped":
-      return { icon: CircleStop, label: strings.runs.stopped, className: "text-fg-muted" }
-  }
 }

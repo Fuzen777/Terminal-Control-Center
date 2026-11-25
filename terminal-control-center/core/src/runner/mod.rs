@@ -19,6 +19,8 @@ use ts_rs::TS;
 
 pub use manager::RunManager;
 
+use crate::index::EntryKey;
+
 /// What to start. Arguments are a list, never one glued string: each is quoted for the program as Windows' own rules
 /// need.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +72,10 @@ pub enum RunState {
 pub struct RunInfo {
     pub id: RunId,
     pub title: String,
+    /// The entry it runs; none for a command line typed in development.
+    pub entry: Option<EntryKey>,
+    /// The arguments as they were typed, for the history.
+    pub arguments: String,
     pub state: RunState,
     /// When it started, in milliseconds since 1970 (UTC).
     #[ts(type = "number")]

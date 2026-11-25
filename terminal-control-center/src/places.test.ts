@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Entry } from "./bindings/Entry"
 import type { Root } from "./bindings/Root"
-import { entriesIn, folderTree, placeIsWithin } from "./places"
+import { entriesIn, entryId, folderTree, placeIsWithin } from "./places"
 
 function root(id: string, name: string, enabled = true): Root {
   return { id, path: `C:\\${name}`, name, enabled, projectDepth: 2, configLocation: "inRoot" }
@@ -16,6 +16,8 @@ function entry(rootId: string, project: string[], name: string): Entry {
     subfolders: [],
     summary: "",
     description: "",
+    lastRun: null,
+    runCount: 0,
   }
 }
 
@@ -46,13 +48,23 @@ describe("folderTree", () => {
 
 describe("entriesIn", () => {
   it("narrows to a root, a category or a project", () => {
-    expect(entriesIn({ kind: "folder", root: "a", folders: [] }, entries)).toHaveLength(5)
-    expect(entriesIn({ kind: "folder", root: "a", folders: ["Apps"] }, entries)).toHaveLength(3)
-    expect(entriesIn({ kind: "folder", root: "a", folders: ["Apps", "Tsundoku"] }, entries).map((found) => found.name)).toEqual([
+    const none = new Set<string>()
+    expect(entriesIn({ kind: "folder", root: "a", folders: [] }, entries, none)).toHaveLength(5)
+    expect(entriesIn({ kind: "folder", root: "a", folders: ["Apps"] }, entries, none)).toHaveLength(3)
+    expect(entriesIn({ kind: "folder", root: "a", folders: ["Apps", "Tsundoku"] }, entries, none).map((found) => found.name)).toEqual([
       "Check",
       "Build",
     ])
-    expect(entriesIn({ kind: "favorites" }, entries)).toEqual([])
+    expect(entriesIn({ kind: "favorites" }, entries, none)).toEqual([])
+  })
+
+  it("holds the running entries in Running, and those that ran in Recent", () => {
+    const [check, , release] = entries
+    const running = new Set([entryId(release.key)])
+    expect(entriesIn({ kind: "running" }, entries, running)).toEqual([release])
+    const lastRun = { startedAt: 1, durationMs: 1, outcome: "failed" as const, exitCode: 1, arguments: "" }
+    const ran = { ...check, lastRun, runCount: 1 }
+    expect(entriesIn({ kind: "recent" }, [ran, ...entries.slice(1)], running)).toEqual([ran])
   })
 })
 

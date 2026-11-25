@@ -1,3 +1,4 @@
+import type { EntryError } from "./bindings/EntryError"
 import type { RootError } from "./bindings/RootError"
 import { strings } from "./strings"
 
@@ -13,13 +14,14 @@ export function describeUnexpected(error: unknown): ErrorDescription {
   return { message: strings.errors.unexpected, detail: String(error) }
 }
 
-function isRootError(error: unknown): error is RootError {
+/** Whether a command failed with one of the app's tagged errors. */
+function isTagged<Error extends { kind: string }>(error: unknown): error is Error {
   return typeof error === "object" && error !== null && "kind" in error
 }
 
 /** Why a root couldn't be added, changed or removed. */
 export function describeRootError(error: unknown): ErrorDescription {
-  if (!isRootError(error)) return describeUnexpected(error)
+  if (!isTagged<RootError>(error)) return describeUnexpected(error)
   const messages = strings.roots.errors
   switch (error.kind) {
     case "notAFolder":
@@ -34,5 +36,21 @@ export function describeRootError(error: unknown): ErrorDescription {
       return { message: messages.unknownRoot }
     case "notSaved":
       return { message: messages.notSaved, detail: error.detail }
+  }
+}
+
+/** Why an entry couldn't run or be opened. */
+export function describeEntryError(error: unknown): ErrorDescription {
+  if (!isTagged<EntryError>(error)) return describeUnexpected(error)
+  const messages = strings.entry.errors
+  switch (error.kind) {
+    case "unknownEntry":
+      return { message: messages.unknownEntry }
+    case "unsafeName":
+      return { message: messages.unsafeName(error.name, error.character) }
+    case "notStarted":
+      return { message: messages.notStarted, detail: error.detail }
+    case "notOpened":
+      return { message: messages.notOpened, detail: error.detail }
   }
 }

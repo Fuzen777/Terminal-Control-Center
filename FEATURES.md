@@ -25,8 +25,22 @@ type: Features
 
 - **Folders to search**: Add Folder… (in the empty list or Settings → Roots) adds a folder as a root. Its PowerShell scripts, batch files and npm scripts show in the list within about a second, skipping `node_modules`, `.git`, `target`, `dist`, `.venv`, `venv`, `__pycache__`, `obj` and `.vscode-test`. A folder inside a root, or holding one, is refused with a message.
 - **What each one does**: a row shows the type's icon, where the entry sits then its name (`Game Mods › Enshrouded › My Mods › Grimoire › Build`), and the first sentence of its description, from the script's own header (`.SYNOPSIS`, leading `#`, `rem` or `::` lines) or, for npm, a description of the usual script names. The full description shows on hover.
-- **Browsing**: the sidebar lists All Entries, Favorites, Running and Recent (empty until runs come from the list), then each root's categories and projects; picking one narrows the list to it. The list is sorted by name.
+- **Browsing**: the sidebar lists All Entries, Favorites (empty until M4), Running (the entries in progress, with their count) and Recent (the last 15 entries run), then each root's categories and projects; picking one narrows the list to it.
+- **Sorting**: Recent (latest run first, entries never run after the others by name), Most Used (most runs first) or Name, remembered between starts.
 - **Search**: every word typed must be found in the name, the folders, the description or the path, across every root; the best matches come first. Escape or clearing the field brings the list back.
 - **Type filters**: one toggle per type in the list, remembered between starts.
 - **Fast starts**: the folders are scanned again at every start, reading only the files that changed; Scan Folders Again (the refresh button) does it on demand.
+- **Last run**: a row shows how its latest run went (an icon: check, cross, stop sign, or a spinner while it runs) and when ("3 min ago"); its hover text adds how many times it ran.
 - **Settings → Roots**: each root's name, Enabled, Project Depth (how many folder levels name a project, 0 to 4) and Remove (pressed twice).
+
+## Running Entries
+
+- **Run from the list**: a row's Run button, Enter on the selected row (also from the search field, where a search selects its top hit) or a double-click runs the entry in a new tab titled with its name line (`Apps › Tsundoku › Check`). The arrow keys move the selection; Escape clears the search, then the selection.
+- **One run at a time, unless asked**: running an entry that is already running shows its tab (its Run button reads Show Run). Run Another, in the row's right-click menu, starts a second copy.
+- **How each type runs**: PowerShell with `pwsh -NoProfile -ExecutionPolicy Bypass -File`, batch files with `cmd` from their own folder, npm scripts with `npm run` in their `package.json` folder (arguments after `--`).
+- **Details**: selecting a row opens a panel under the list with the full description, the file's path and the command line (selectable), the Arguments field, Open in Editor, Reveal in Folder and Copy Command, and the last five runs (how each went, when, how long, with which arguments).
+- **Arguments**: the field starts from the arguments of the entry's last run; Run, Enter and the row's Run all use what it holds. They are split as Windows splits a command line (`-Tag "v1 final"` is two arguments).
+- **Right-click menu**: Run, Run Another, Open in Editor, Reveal in Folder, Copy Command, Copy Path.
+- **Open in Editor** never runs the script: it opens it with its type's Edit action (Notepad for batch files, PowerShell ISE for `.ps1` on this PC), or Notepad when the type has none. **Reveal in Folder** shows the file, selected, in the default folder app.
+- **History**: every run of an entry is kept (when, how long, exit code, how it ended, arguments), so Recent, Most Used and the last run survive restarts. A run the app was closed during counts as stopped.
+- **Names `cmd` would misread**: a batch file named with `%` or `^`, or with `&`, `(`, `)`, `,`, `;` or `=` and no space, isn't run: a message names the character to rename. Folder names don't matter.

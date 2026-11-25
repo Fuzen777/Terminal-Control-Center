@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react"
-import { closeRun, listRuns, onRunChanged, restartRun, runCommandLine, stopRun } from "./api"
+import { useQueryClient } from "@tanstack/react-query"
+import { closeRun, listRuns, onRunChanged, queryKeys, restartRun, runCommandLine, runEntry, stopRun } from "./api"
 import type { RunId } from "./bindings/RunId"
 import type { RunInfo } from "./bindings/RunInfo"
+import type { RunRequest } from "./bindings/RunRequest"
 import { disposeTerminal, reattachTerminal } from "./terminals"
 
 /** The runs list with `run` in it, in place of its earlier state, or at the end when it's new. */
@@ -13,6 +15,7 @@ function withRun(runs: RunInfo[], run: RunInfo): RunInfo[] {
 
 /** The app's runs as the terminal panel shows them, the tab shown, and what can be done to them. */
 export function useRuns() {
+  const queryClient = useQueryClient()
   const [runs, setRuns] = useState<RunInfo[]>([])
   const [activeRun, setActiveRun] = useState<RunId | null>(null)
 
@@ -24,11 +27,25 @@ export function useRuns() {
       setRuns(list)
       setActiveRun((active) => active ?? list.at(-1)?.id ?? null)
     })
-    const listening = onRunChanged((run) => setRuns((list) => withRun(list, run)))
+    const listening = onRunChanged((run) => {
+      setRuns((list) => withRun(list, run))
+      // The app records an entry's run before it tells of it: its row, Recent, Most Used and its details read it again.
+      if (run.entry !== null) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
+      }
+    })
     return () => {
       current = false
       void listening.then((unlisten) => unlisten())
     }
+  }, [queryClient])
+
+  /** Runs an entry, or shows its run in progress: either way its tab becomes the one shown. */
+  const startEntry = useCallback(async (request: RunRequest) => {
+    const run = await runEntry(request)
+    setRuns((list) => withRun(list, run))
+    setActiveRun(run.id)
   }, [])
 
   const startCommandLine = useCallback(async (text: string) => {
@@ -58,5 +75,5 @@ export function useRuns() {
     [runs, activeRun],
   )
 
-  return { runs, activeRun, setActiveRun, startCommandLine, stop, rerun, close }
+  return { runs, activeRun, setActiveRun, startEntry, startCommandLine, stop, rerun, close }
 }

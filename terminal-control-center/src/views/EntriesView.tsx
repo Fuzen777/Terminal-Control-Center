@@ -1,26 +1,54 @@
-import { useMemo, useState } from "react"
-import { FolderSearch, History, LoaderCircle, Play, RefreshCw, Search, SearchX, Star, type LucideIcon } from "lucide-react"
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import {
+  ClipboardCopy,
+  Copy,
+  CopyPlus,
+  FilePen,
+  FolderOpen,
+  FolderSearch,
+  History,
+  LoaderCircle,
+  Play,
+  RefreshCw,
+  Search,
+  SearchX,
+  Star,
+  type LucideIcon,
+} from "lucide-react"
 import type { Entry } from "../bindings/Entry"
 import type { IndexSnapshot } from "../bindings/IndexSnapshot"
 import type { ProviderId } from "../bindings/ProviderId"
 import type { Root } from "../bindings/Root"
-import { rescanRoots } from "../api"
+import type { RunInfo } from "../bindings/RunInfo"
+import type { RunRequest } from "../bindings/RunRequest"
+import { entryCommandLine, entryDetails, openInEditor, queryKeys, rescanRoots, revealInFolder } from "../api"
 import { Button } from "../components/Button"
+import { ContextMenu } from "../components/ContextMenu"
+import { DetailsDock } from "../components/DetailsDock"
 import { EmptyState } from "../components/EmptyState"
+import { EntryDetails } from "../components/EntryDetails"
 import { EntryRow } from "../components/EntryRow"
 import { IconButton } from "../components/IconButton"
+import type { MenuItem } from "../components/Menu"
 import { Page } from "../components/Page"
 import { StatusMessage } from "../components/StatusMessage"
-import { ToggleGroup } from "../components/SegmentedControl"
+import { SegmentedControl, ToggleGroup } from "../components/SegmentedControl"
 import { TextInput } from "../components/Field"
-import type { ErrorDescription } from "../errors"
-import { entriesIn, type Place } from "../places"
+import { describeEntryError, describeUnexpected, type ErrorDescription } from "../errors"
+import { entriesIn, entryId, type Place } from "../places"
 import { providerLabel, providerOrder } from "../providers"
-import { searchEntries } from "../search"
+import { entryPlace, searchEntries } from "../search"
+import { compareFor, entrySorts, readSort, saveSort, type EntrySort } from "../sort"
 import { strings } from "../strings"
+import { useOfferToast } from "../undo"
+import { useNow } from "../useNow"
 
 /** Where the types the user filtered out are remembered, per window. */
 const HIDDEN_TYPES_KEY = "tcc.hiddenTypes"
+
+/** How often the rows' "3 min ago" is brought up to date. */
+const TIME_AGO_INTERVAL_MS = 30_000
 
 function readHiddenTypes(): Set<ProviderId> {
   try {
@@ -39,9 +67,26 @@ function saveHiddenTypes(hidden: ReadonlySet<ProviderId>) {
   }
 }
 
+/** An entry's name line, which titles its tab and its details: "Apps › Tsundoku › Check". */
+function entryTitle(entry: Entry): string {
+  return [...entryPlace(entry), entry.name].join(strings.places.separator)
+}
+
+/** The DOM id of an entry's row, which the list names as its selected option. */
+function rowId(id: string): string {
+  return `entry-${id}`
+}
+
+/** A failure that isn't the app's: the clipboard refusing the text. */
+class NotCopiedError extends Error {}
+
 interface EntriesViewProps {
   roots: readonly Root[]
   index: IndexSnapshot
+  /** The app's runs, to know which entries are running. */
+  runs: readonly RunInfo[]
+  /** Runs an entry, or shows its run in progress. Fails with an `EntryError`. */
+  onRun: (request: RunRequest) => Promise<void>
   place: Place
   /** The list's title: where it is, or Search Results. */
   title: string
@@ -52,11 +97,42 @@ interface EntriesViewProps {
   addError: ErrorDescription | null
 }
 
-/** The list of entries: a place's, or every root's matching the search, by name or by best match. */
-export function EntriesView({ roots, index, place, title, query, onQueryChange, onAddFolder, adding, addError }: EntriesViewProps) {
+/**
+ * The list of entries: a place's, or every root's matching the search, by the chosen sort or by best match. A click
+ * selects a row and shows its details below; Enter or a double-click runs it; the arrow keys move the selection from
+ * the search field or the list.
+ */
+export function EntriesView({
+  roots,
+  index,
+  runs,
+  onRun,
+  place,
+  title,
+  query,
+  onQueryChange,
+  onAddFolder,
+  adding,
+  addError,
+}: EntriesViewProps) {
+  const queryClient = useQueryClient()
+  const offerToast = useOfferToast()
+  const now = useNow(TIME_AGO_INTERVAL_MS)
   const [hiddenTypes, setHiddenTypes] = useState(readHiddenTypes)
+  const [sort, setSort] = useState<EntrySort>(readSort)
   const [rescanning, setRescanning] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** The Arguments field's text of each entry whose field was changed, by `entryId`. */
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map())
+  /** Why the last action on an entry failed, shown in its details. */
+  const [failure, setFailure] = useState<{ id: string; error: ErrorDescription } | null>(null)
+  const [menu, setMenu] = useState<{ entry: Entry; at: { x: number; y: number } } | null>(null)
   const searching = query.trim() !== ""
+
+  const running = useMemo(
+    () => new Set(runs.flatMap((run) => (run.state === "running" && run.entry !== null ? [entryId(run.entry)] : []))),
+    [runs],
+  )
 
   // Every type any entry has, so a filter doesn't vanish when the place changes.
   const types = useMemo(() => {
@@ -64,11 +140,126 @@ export function EntriesView({ roots, index, place, title, query, onQueryChange, 
     return providerOrder.filter((type) => present.has(type))
   }, [index.entries])
 
-  const inPlace = useMemo(() => (searching ? index.entries : entriesIn(place, index.entries)), [searching, index.entries, place])
-  const shown = useMemo(
-    () => searchEntries(inPlace, query).filter((entry: Entry) => !hiddenTypes.has(entry.provider)),
-    [inPlace, query, hiddenTypes],
+  const inPlace = useMemo(
+    () => (searching ? index.entries : entriesIn(place, index.entries, running)),
+    [searching, index.entries, place, running],
   )
+  const shown = useMemo(
+    () => searchEntries(inPlace, query, compareFor(sort)).filter((entry: Entry) => !hiddenTypes.has(entry.provider)),
+    [inPlace, query, sort, hiddenTypes],
+  )
+  const selected = shown.find((entry) => entryId(entry.key) === selectedId) ?? null
+
+  // A new search selects its top hit, so Enter runs it.
+  const [searchedFor, setSearchedFor] = useState(query)
+  if (query !== searchedFor) {
+    setSearchedFor(query)
+    if (query.trim() !== "") setSelectedId(shown[0] ? entryId(shown[0].key) : null)
+  }
+
+  useEffect(() => {
+    if (selectedId !== null) document.getElementById(rowId(selectedId))?.scrollIntoView({ block: "nearest" })
+  }, [selectedId])
+
+  const select = (entry: Entry | undefined) => {
+    if (entry) setSelectedId(entryId(entry.key))
+  }
+
+  /** Does `action` on `entry`, saying in its details why when it fails. */
+  const attempt = async (entry: Entry, action: () => Promise<void>) => {
+    const id = entryId(entry.key)
+    setFailure((current) => (current?.id === id ? null : current))
+    try {
+      await action()
+    } catch (error) {
+      setSelectedId(id)
+      setFailure({
+        id,
+        error:
+          error instanceof NotCopiedError
+            ? { message: strings.entry.errors.notCopied, detail: error.message }
+            : describeEntryError(error),
+      })
+    }
+  }
+
+  const run = (entry: Entry, another = false) =>
+    attempt(entry, () =>
+      onRun({ entry: entry.key, arguments: drafts.get(entryId(entry.key)) ?? null, another, title: entryTitle(entry) }),
+    )
+
+  /** Copies the text `read` gives, then says so in a toast. */
+  const copy = (entry: Entry, read: () => Promise<string>, copied: string) =>
+    attempt(entry, async () => {
+      const text = await read()
+      try {
+        await navigator.clipboard.writeText(text)
+      } catch (error) {
+        throw new NotCopiedError(describeUnexpected(error).detail)
+      }
+      offerToast({ message: copied })
+    })
+
+  const copyCommand = (entry: Entry) =>
+    copy(entry, () => entryCommandLine(entry.key, drafts.get(entryId(entry.key)) ?? null), strings.entry.commandCopied)
+
+  const copyPath = (entry: Entry) =>
+    copy(
+      entry,
+      async () => {
+        const details = await queryClient.fetchQuery({
+          queryKey: [...queryKeys.entryDetails, entryId(entry.key)],
+          queryFn: () => entryDetails(entry.key),
+        })
+        return details.path
+      },
+      strings.entry.pathCopied,
+    )
+
+  const openEditor = (entry: Entry) => attempt(entry, () => openInEditor(entry.key))
+  const reveal = (entry: Entry) => attempt(entry, () => revealInFolder(entry.key))
+
+  const menuItems = (entry: Entry): MenuItem[] => [
+    { label: strings.entry.run, icon: Play, onSelect: () => void run(entry) },
+    { label: strings.entry.runAnother, icon: CopyPlus, onSelect: () => void run(entry, true) },
+    { label: strings.entry.openInEditor, icon: FilePen, onSelect: () => void openEditor(entry) },
+    { label: strings.entry.revealInFolder, icon: FolderOpen, onSelect: () => void reveal(entry) },
+    { label: strings.entry.copyCommand, icon: ClipboardCopy, onSelect: () => void copyCommand(entry) },
+    { label: strings.entry.copyPath, icon: Copy, onSelect: () => void copyPath(entry) },
+  ]
+
+  /** The list's keys, from the search field or the list itself: the arrows move the selection, Enter runs it, Escape
+   * clears the search, then the selection. */
+  const onListKeyDown = (event: KeyboardEvent<HTMLElement>, fromSearch: boolean) => {
+    const position = selected ? shown.indexOf(selected) : -1
+    switch (event.key) {
+      case "ArrowDown":
+        select(shown[position === -1 ? 0 : Math.min(position + 1, shown.length - 1)])
+        break
+      case "ArrowUp":
+        select(shown[position === -1 ? shown.length - 1 : Math.max(position - 1, 0)])
+        break
+      case "Home":
+      case "End":
+        // In the search field, they move the cursor.
+        if (fromSearch) return
+        select(event.key === "Home" ? shown[0] : shown.at(-1))
+        break
+      case "Enter":
+        if (!selected) return
+        void run(selected)
+        break
+      case "Escape":
+        if (fromSearch && query !== "") onQueryChange("")
+        else if (selectedId !== null) setSelectedId(null)
+        else return
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+  }
 
   const setTypeShown = (type: ProviderId, visible: boolean) => {
     const next = new Set(hiddenTypes)
@@ -84,6 +275,11 @@ export function EntriesView({ roots, index, place, title, query, onQueryChange, 
     saveHiddenTypes(new Set())
   }
 
+  const chooseSort = (next: EntrySort) => {
+    setSort(next)
+    saveSort(next)
+  }
+
   const rescan = async () => {
     setRescanning(true)
     try {
@@ -95,6 +291,8 @@ export function EntriesView({ roots, index, place, title, query, onQueryChange, 
     }
   }
 
+  const activeRow = selectedId !== null && selected ? rowId(selectedId) : undefined
+
   const actions = (
     <>
       <div className="relative">
@@ -105,12 +303,9 @@ export function EntriesView({ roots, index, place, title, query, onQueryChange, 
           placeholder={strings.entries.searchPlaceholder}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && query !== "") {
-              event.stopPropagation()
-              onQueryChange("")
-            }
-          }}
+          onKeyDown={(event) => onListKeyDown(event, true)}
+          aria-controls="entry-list"
+          aria-activedescendant={activeRow}
           className="h-7 w-60 pl-8 text-xs"
         />
       </div>
@@ -132,8 +327,25 @@ export function EntriesView({ roots, index, place, title, query, onQueryChange, 
     </>
   )
 
+  const sortControl = (
+    <SegmentedControl
+      label={strings.entries.sort}
+      options={entrySorts.map((value) => ({
+        value,
+        label: strings.entries.sorts[value],
+        hint: strings.entries.sortHints[value],
+      }))}
+      value={sort}
+      onChange={chooseSort}
+    />
+  )
+
   return (
-    <Page title={title} actions={roots.length > 0 ? actions : undefined}>
+    <Page
+      title={title}
+      actions={roots.length > 0 ? actions : undefined}
+      viewControls={roots.length > 0 ? sortControl : undefined}
+    >
       {roots.length === 0 ? (
         <EmptyState icon={FolderSearch} title={strings.noRoots.title} body={strings.noRoots.body}>
           <div className="flex flex-col items-center gap-3">
@@ -144,10 +356,35 @@ export function EntriesView({ roots, index, place, title, query, onQueryChange, 
           </div>
         </EmptyState>
       ) : shown.length > 0 ? (
-        <ul aria-label={strings.entries.list} className="flex flex-col">
-          {shown.map((entry) => (
-            <EntryRow key={`${entry.key.root}/${entry.key.path}#${entry.key.task ?? ""}`} entry={entry} />
-          ))}
+        <ul
+          id="entry-list"
+          role="listbox"
+          tabIndex={0}
+          aria-label={strings.entries.list}
+          aria-activedescendant={activeRow}
+          onKeyDown={(event) => onListKeyDown(event, false)}
+          className="flex flex-col rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {shown.map((entry) => {
+            const id = entryId(entry.key)
+            return (
+              <EntryRow
+                key={id}
+                id={rowId(id)}
+                entry={entry}
+                selected={id === selectedId}
+                running={running.has(id)}
+                now={now}
+                onSelect={() => setSelectedId(id)}
+                onRun={() => void run(entry)}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setSelectedId(id)
+                  setMenu({ entry, at: { x: event.clientX, y: event.clientY } })
+                }}
+              />
+            )
+          })}
         </ul>
       ) : (
         <EmptyList
@@ -158,6 +395,26 @@ export function EntriesView({ roots, index, place, title, query, onQueryChange, 
           onClearFilters={clearFilters}
         />
       )}
+      {menu && (
+        <ContextMenu label={strings.entry.menu} items={menuItems(menu.entry)} at={menu.at} onClose={() => setMenu(null)} />
+      )}
+      <DetailsDock>
+        {selected && (
+          <EntryDetails
+            entry={selected}
+            title={entryTitle(selected)}
+            draft={drafts.get(entryId(selected.key))}
+            onDraftChange={(text) => setDrafts(new Map(drafts).set(entryId(selected.key), text))}
+            running={running.has(entryId(selected.key))}
+            onRun={() => void run(selected)}
+            onOpenInEditor={() => void openEditor(selected)}
+            onRevealInFolder={() => void reveal(selected)}
+            onCopyCommand={() => void copyCommand(selected)}
+            failure={failure?.id === entryId(selected.key) ? failure.error : null}
+            now={now}
+          />
+        )}
+      </DetailsDock>
     </Page>
   )
 }

@@ -5,8 +5,14 @@ mod batch;
 mod npm;
 mod powershell;
 
+use std::ffi::OsString;
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::launch::EntryError;
+use crate::runner::SpawnSpec;
 
 pub use batch::Batch;
 pub use npm::Npm;
@@ -115,6 +121,38 @@ pub trait Provider: Sync {
     fn claims(&self, file_name: &str) -> bool;
     /// The entries a file holds: one for a script, one per task for a manifest.
     fn parse(&self, file: &ParsedFile) -> Vec<FoundEntry>;
+    /// How the entry in `file` (its `task`, for a manifest) starts with `arguments`.
+    fn spawn_spec(
+        &self,
+        file: &Path,
+        task: Option<&str>,
+        arguments: &[String],
+    ) -> Result<SpawnSpec, EntryError>;
+}
+
+/// The folder holding `file`, where its entry runs.
+fn folder_of(file: &Path) -> std::path::PathBuf {
+    file.parent().unwrap_or(file).to_path_buf()
+}
+
+/// `fixed` then `arguments`, as a program's argument list.
+fn argument_list(fixed: &[&str], arguments: &[String]) -> Vec<OsString> {
+    fixed
+        .iter()
+        .map(OsString::from)
+        .chain(arguments.iter().map(OsString::from))
+        .collect()
+}
+
+/// The character in `text` that `cmd` would read as its own when `text` is one of its arguments, if any. A run's
+/// arguments are quoted only when they hold a space (portable-pty), and `cmd` splits an unquoted one at `&`, `(`, `)`,
+/// `,`, `;` and `=`; it expands `%` and doubles `^` (after `call`) even inside quotes.
+fn cmd_unsafe_character(text: &str) -> Option<char> {
+    let quoted = text.chars().any(char::is_whitespace);
+    text.chars().find(|&character| {
+        matches!(character, '%' | '^')
+            || (!quoted && matches!(character, '&' | '(' | ')' | ',' | ';' | '='))
+    })
 }
 
 /// Every provider built so far.
@@ -154,6 +192,25 @@ mod tests {
         assert_eq!(entry.name, "Check");
         assert_eq!(entry.summary, "Checks.");
         assert_eq!(entry.task, None);
+    }
+
+    #[test]
+    fn finds_what_cmd_would_read_as_its_own() {
+        assert_eq!(cmd_unsafe_character("Deploy.cmd"), None);
+        assert_eq!(cmd_unsafe_character("a&b.cmd"), Some('&'));
+        assert_eq!(cmd_unsafe_character("a(b).cmd"), Some('('));
+        assert_eq!(cmd_unsafe_character("x y & (z).cmd"), None, "quoted whole");
+        assert_eq!(
+            cmd_unsafe_character("x 100% y.cmd"),
+            Some('%'),
+            "expanded even quoted"
+        );
+        assert_eq!(
+            cmd_unsafe_character("x ^ y.cmd"),
+            Some('^'),
+            "doubled even quoted"
+        );
+        assert_eq!(cmd_unsafe_character("a!b'c[d].cmd"), None);
     }
 
     #[test]

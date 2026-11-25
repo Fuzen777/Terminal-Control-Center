@@ -44,11 +44,16 @@ function rankOf(word: string, [name, place, description, path]: ReturnType<typeo
 /**
  * The entries matching `query`, best first. The query splits on spaces and every word must be found, without regard
  * to case, in the name, the project and subfolders, the description or the path. Results rank by where the first word
- * was found (name start, name, project, description, path), then by name. An empty query keeps every entry, by name.
+ * was found (name start, name, project, description, path), then by `compare` (the list's sort). An empty query keeps
+ * every entry, in that order.
  */
-export function searchEntries(entries: readonly Entry[], query: string): Entry[] {
+export function searchEntries(
+  entries: readonly Entry[],
+  query: string,
+  compare: (a: Entry, b: Entry) => number = compareByName,
+): Entry[] {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return [...entries].sort(compareByName)
+  if (words.length === 0) return [...entries].sort(compare)
   const ranked: { entry: Entry; rank: MatchRank }[] = []
   for (const entry of entries) {
     const fields = searchableFields(entry)
@@ -56,6 +61,6 @@ export function searchEntries(entries: readonly Entry[], query: string): Entry[]
     if (firstRank === null || firstRank === undefined || otherRanks.includes(null)) continue
     ranked.push({ entry, rank: firstRank })
   }
-  ranked.sort((a, b) => a.rank - b.rank || compareByName(a.entry, b.entry))
+  ranked.sort((a, b) => a.rank - b.rank || compare(a.entry, b.entry))
   return ranked.map(({ entry }) => entry)
 }
