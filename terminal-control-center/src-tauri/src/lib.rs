@@ -1,9 +1,11 @@
 //! The Tauri app: the window, the plugins, and the commands that expose `tcc_core` to the UI.
 
+mod library;
 mod runs;
 mod title_bar;
 mod tray;
 
+use std::fs;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -11,7 +13,10 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 use tcc_core::app_info::AppInfo;
+use tcc_core::database::Database;
+use tcc_core::index::Index;
 use tcc_core::runner::RunManager;
+use tcc_core::settings::SettingsStore;
 use tcc_core::windows_build::windows_build;
 
 /// How long the hidden main window waits for the UI to show it before showing itself, so a UI that fails to start
@@ -78,9 +83,17 @@ pub fn run() {
             app.manage(runs::Runs(RunManager::new(Arc::new(runs::RunEvents(
                 app.handle().clone(),
             )))));
-            app.manage(runs::Runs(RunManager::new(Arc::new(runs::RunEvents(
-                app.handle().clone(),
-            )))));
+            let data_folder = app.path().app_local_data_dir()?;
+            fs::create_dir_all(&data_folder)?;
+            let library = library::Library {
+                settings: Arc::new(SettingsStore::open(data_folder.join("settings.json"))?),
+                index: Arc::new(Index::new(
+                    Arc::new(Database::open(&data_folder.join("tcc.db"))?),
+                    Arc::new(library::IndexEvents(app.handle().clone())),
+                )),
+            };
+            library.rescan_all_in_background();
+            app.manage(library);
             // Without a tray icon the window could never come back once hidden, so closing it then quits (below).
             app.manage(tray::Tray {
                 shown: tray::show(app.handle()).is_ok(),
@@ -110,6 +123,12 @@ pub fn run() {
             runs::stop_run,
             runs::restart_run,
             runs::close_run,
+            library::list_roots,
+            library::add_root,
+            library::update_root,
+            library::remove_root,
+            library::list_entries,
+            library::rescan_roots,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

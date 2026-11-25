@@ -42,8 +42,8 @@ interface SidebarItemProps {
   count?: number
   /** Whether it's the one shown. */
   current?: boolean
-  /** One level further in, under the item above. */
-  nested?: boolean
+  /** How many levels in it sits, under the items above (a project under its category). */
+  depth?: number
   /** Its hover text, when the label alone doesn't say enough. */
   hint?: string
   onSelect: () => void
@@ -51,7 +51,7 @@ interface SidebarItemProps {
 
 /** One of the sidebar's items: a long label cut short, then how many it holds. A plain button rather than a `<Button>`,
  * since it's a full-width row (DESIGN.md → Buttons). */
-export function SidebarItem({ label, icon: Icon, count, current = false, nested = false, hint, onSelect }: SidebarItemProps) {
+export function SidebarItem({ label, icon: Icon, count, current = false, depth = 0, hint, onSelect }: SidebarItemProps) {
   return (
     <li>
       <button
@@ -59,9 +59,10 @@ export function SidebarItem({ label, icon: Icon, count, current = false, nested 
         aria-current={current ? "location" : undefined}
         title={hint ?? label}
         onClick={onSelect}
+        // 12 px at the first level, then 16 px a level, so a nested label starts under its parent's.
+        style={{ paddingLeft: 12 + depth * 16 }}
         className={classes(
           "flex h-7 w-full items-center gap-2 rounded-md pr-3 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-          nested ? "pl-7" : "pl-3",
           current ? "font-medium text-fg" : "text-fg-muted hover:bg-input hover:text-fg",
         )}
       >

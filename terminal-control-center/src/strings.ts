@@ -61,4 +61,87 @@ export const strings = {
     title: "No Folders Yet",
     body: "Folders you add are searched for scripts and tasks, which then show here.",
   },
+  /** The sidebar's places and the list's titles. */
+  places: {
+    all: "All Entries",
+    favorites: "Favorites",
+    running: "Running",
+    recent: "Recent",
+    folders: "Folders",
+    library: "Library",
+    settings: "Settings",
+    searchResults: "Search Results",
+    /** Between the folders of an entry's place and its name: "Apps › Tsundoku › Check". */
+    separator: " › ",
+  },
+  entries: {
+    /** The list of entries, as screen readers name it. */
+    list: "Entries",
+    search: "Search",
+    searchPlaceholder: "Search Entries…",
+    /** The type filters, as screen readers name them. */
+    types: "Types",
+    showType: (type: string) => `Show ${type}`,
+    rescan: "Scan Folders Again",
+    scanning: {
+      title: "Scanning Folders",
+      body: "Scripts and tasks show here once the scan ends.",
+    },
+    empty: {
+      title: "No Entries Found",
+      body: "No script or task was found in this folder.",
+    },
+    noMatches: {
+      title: "No Matches",
+      body: "No entry matches the search or the type filters.",
+      clear: "Clear Filters",
+    },
+    noFavorites: {
+      title: "No Favorites Yet",
+      body: "Entries marked as favorites show here.",
+    },
+    nothingRunning: {
+      title: "Nothing Running",
+      body: "Entries in progress show here.",
+    },
+    noRecent: {
+      title: "No Recent Runs",
+      body: "Entries run lately show here.",
+    },
+  },
+  /** The script types, as Settings → Sources and the type filters name them. Brand names keep their own case. */
+  providers: {
+    powerShell: "PowerShell",
+    batch: "Batch",
+    registry: "Registry",
+    vbScript: "VBScript",
+    autoHotkey: "AutoHotkey",
+    bash: "Bash",
+    python: "Python",
+    npm: "npm",
+    cargo: "Cargo",
+    dotNet: ".NET",
+    custom: "Custom",
+  },
+  roots: {
+    title: "Roots",
+    addFolder: "Add Folder…",
+    /** The folder dialog's title. */
+    pickFolder: "Add a Folder",
+    name: "Name",
+    enabled: "Enabled",
+    projectDepth: "Project Depth",
+    projectDepthHint: "How many folder levels under the root name a project.",
+    remove: "Remove",
+    confirmRemove: "Confirm",
+    none: "No folder added yet.",
+    errors: {
+      notAFolder: "This folder can't be found. Pick another one.",
+      alreadyAdded: (root: string) => `This folder is already added, as ${root}.`,
+      insideRoot: (root: string) => `This folder is inside ${root}, which is already added. Its scripts already show.`,
+      holdsRoot: (root: string) => `This folder holds ${root}, which is already added. Remove ${root} first to add it.`,
+      unknownRoot: "This folder was already removed.",
+      notSaved: "Couldn't save the settings. Try again.",
+    },
+  },
 }

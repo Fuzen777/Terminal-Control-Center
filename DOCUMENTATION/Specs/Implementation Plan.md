@@ -20,7 +20,7 @@ type: Spec
 
 - [x] M0 Scaffold and Shell
 - [x] M1 Runner and Terminal
-- [ ] M2 Roots, Index and Entry List
+- [x] M2 Roots, Index and Entry List
 - [ ] M3 Running Entries and History
 - [ ] M4 Root Config
 - [ ] M5 Remaining Providers and Detached Runs

@@ -28,9 +28,9 @@ title: AGENTS
 
 | Path | Contents |
 | --- | --- |
-| `terminal-control-center/core` | `tcc-core`: `app_info` (what the UI reads at startup), `title_bar` (where the UI drew its maximize button, and the pointer's state on it), `windows_build` (Windows' build number, for xterm.js), `runner/` (runs in pseudo-consoles: `manager`, `session`, `job`, `environment`, `scrollback`, `arguments`), `sync` (poison-tolerant `lock`) |
-| `terminal-control-center/src-tauri` | The Tauri app: `lib.rs` (plugins, the window, `app_info`, closing to the tray), `tray.rs` (the tray icon and its menu), `title_bar.rs` (the window over the UI's Maximize, for Snap Layouts), `runs.rs` (the run commands, `run-changed`, and the forwarder carrying output over a channel), `tauri.conf.json`, `tauri.dev.conf.json`, `capabilities/`, `icons/` (`source.svg` is the placeholder icon's source) |
-| `terminal-control-center/src` | The React UI: `App.tsx` (the window's layout), `main.tsx`, `api.ts`, `strings.ts`, `shortcuts.ts` (the window's keyboard handling and right-click menu), `errors.ts`, `undo.ts` (the toast's state), `motion.ts` (reduced motion, things opening and closing), `detailsDock.ts` (where the details panel goes), `terminals.ts` (the runs' xterm.js terminals, outside React), `terminalTheme.ts`, `useRuns.ts`, `panelLayout.ts`, `duration.ts`, `components/` (the primitives copied from Tsundoku), `bindings/` (generated) |
+| `terminal-control-center/core` | `tcc-core`: `settings` (`settings.json`: roots and Sources), `roots` (add, change, remove; the nesting check), `database` (`tcc.db` and its migrations), `providers/` (one module per script type: `powershell`, `batch`, `npm`), `describe` and `text` (header comments, encodings, first sentences), `index/` (`walk`, `cache`, `names`, and `Index` itself), `app_info` (what the UI reads at startup), `title_bar` (where the UI drew its maximize button, and the pointer's state on it), `windows_build` (Windows' build number, for xterm.js), `runner/` (runs in pseudo-consoles: `manager`, `session`, `job`, `environment`, `scrollback`, `arguments`), `sync` (poison-tolerant `lock`) |
+| `terminal-control-center/src-tauri` | The Tauri app: `lib.rs` (plugins, the window, `app_info`, closing to the tray), `tray.rs` (the tray icon and its menu), `title_bar.rs` (the window over the UI's Maximize, for Snap Layouts), `runs.rs` (the run commands, `run-changed`, and the forwarder carrying output over a channel), `library.rs` (the root and index commands, `index-changed`, the startup scan), `tauri.conf.json`, `tauri.dev.conf.json`, `capabilities/`, `icons/` (`source.svg` is the placeholder icon's source) |
+| `terminal-control-center/src` | The React UI: `App.tsx` (the window's layout), `main.tsx`, `api.ts`, `strings.ts`, `shortcuts.ts` (the window's keyboard handling and right-click menu), `errors.ts`, `undo.ts` (the toast's state), `motion.ts` (reduced motion, things opening and closing), `detailsDock.ts` (where the details panel goes), `terminals.ts` (the runs' xterm.js terminals, outside React), `terminalTheme.ts`, `useRuns.ts`, `useLibrary.ts` (roots and entries through TanStack Query, Add Folder…), `places.ts` (the sidebar's places and tree), `search.ts`, `providers.ts` (each type's icon and name), `panelLayout.ts`, `duration.ts`, `views/` (`EntriesView`, `SettingsView`), `components/` (the primitives copied from Tsundoku, plus `EntryRow`, `LibrarySidebar`, `ConfirmButton`), `bindings/` (generated) |
 | `Scripts` | `Dev.cmd`, `Check.cmd`, `Build.cmd` |
 | `tests` | One-off and prototype scripts |
 | `DOCUMENTATION/Specs` | The Implementation Plan |
@@ -76,6 +76,15 @@ title: AGENTS
 - `run_command_line` (development only) splits the text with `CommandLineToArgvW` and runs `cmd /d /c` with the parts, so quoted parts reach `cmd` whole.
 - `terminals.ts` exposes the terminals as `window.tccTerminals` in development builds only, so a driving script can read a terminal's buffer.
 - `.xterm .xterm-viewport` is made transparent in `index.css`: the WebGL renderer leaves xterm.css's black there.
+
+### Roots and the Index
+
+- `settings.json` and `tcc.db` are in the data folder, opened in `lib.rs`'s setup. `Library` (src-tauri) holds the `SettingsStore` and the `Index`; every enabled root is scanned at startup on a thread of its own.
+- A scan walks the root once (`ignore`, parallel, no `.gitignore`), keeping the files an enabled provider claims by name; `IndexCache` reuses a file's cached entries while its size and modified time match. Development builds print `Scanned <root>: <files> files, <parsed> parsed…` to the console: a second start of an unchanged root parses nothing.
+- Rows of the cache are keyed by root id, so removing and re-adding a folder (a new id) reads everything again.
+- Root errors cross to the UI as a tagged `RootError` (`kind`); `errors.ts` words them from `strings.ts`.
+- The roots query isn't refreshed by `index-changed`: a root added behind the UI's back (a script calling `add_root`) shows after a reload.
+- Per-root ignore globs are wired into the walk but stay empty until `.tcc.toml` (M4), so this repository's own `core/tests/fixtures/scripts` show as entries under Coding.
 
 ## Verified Behaviour
 

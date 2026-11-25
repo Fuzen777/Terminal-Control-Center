@@ -63,6 +63,13 @@ export function SegmentedControl<Value extends string>({
   )
 }
 
+/** The look of a toggle drawn in a segmented control's frame, on or off. */
+function toggleClasses(pressed: boolean): string {
+  return `h-6 rounded px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 ${
+    pressed ? "bg-accent-fill text-on-accent" : "text-fg-secondary hover:text-fg"
+  }`
+}
+
 interface ToggleButtonProps {
   label: string
   /** What it does, as its hover text. */
@@ -82,12 +89,42 @@ export function ToggleButton({ label, hint, pressed, onChange, disabled = false 
         title={hint}
         disabled={disabled}
         onClick={() => onChange(!pressed)}
-        className={`h-6 rounded px-3 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 ${
-          pressed ? "bg-accent-fill text-on-accent" : "text-fg-secondary hover:text-fg"
-        }`}
+        className={toggleClasses(pressed)}
       >
         {label}
       </button>
+    </div>
+  )
+}
+
+interface ToggleGroupProps<Value extends string> {
+  /** What the toggles choose, for screen readers. */
+  label: string
+  options: readonly { value: Value; label: string; hint?: string }[]
+  /** The options that are on. */
+  pressed: ReadonlySet<Value>
+  onChange: (value: Value, pressed: boolean) => void
+}
+
+/** Several choices each on or off on its own, such as the types a list shows, in one segmented control's frame. */
+export function ToggleGroup<Value extends string>({ label, options, pressed, onChange }: ToggleGroupProps<Value>) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex w-fit rounded-md border border-line bg-input p-0.5">
+      {options.map((option) => {
+        const on = pressed.has(option.value)
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={on}
+            title={option.hint}
+            onClick={() => onChange(option.value, !on)}
+            className={toggleClasses(on)}
+          >
+            {option.label}
+          </button>
+        )
+      })}
     </div>
   )
 }

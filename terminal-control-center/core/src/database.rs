@@ -1,0 +1,123 @@
+//! `tcc.db`: the SQLite database holding the index cache (and, from later milestones, the runs and the registry
+//! snapshots), and its migrations.
+
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+use rusqlite::Connection;
+
+use crate::sync::lock;
+
+/// Each entry upgrades the database by one version, recorded in `PRAGMA user_version`. Never change an entry once
+/// released; add one.
+const MIGRATIONS: &[&str] = &[
+    // 1: what each file a provider reads held when it was last read (index/cache.rs), so a start re-reads only the
+    // files that changed. `modified` is in milliseconds since 1970; `entries_json` is the file's `FoundEntry` list.
+    "CREATE TABLE index_cache (
+        root_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        modified INTEGER NOT NULL,
+        entries_json TEXT NOT NULL,
+        PRIMARY KEY (root_id, path, provider)
+    );",
+];
+
+#[derive(Debug, thiserror::Error, PartialEq)]
+pub enum DatabaseError {
+    #[error("the database is from a newer version of Terminal Control Center (version {version})")]
+    NewerVersion { version: i64 },
+    #[error(transparent)]
+    Sqlite(#[from] rusqlite::Error),
+}
+
+pub struct Database {
+    connection: Mutex<Connection>,
+}
+
+impl Database {
+    /// Opens the database, creating or upgrading it as needed. A database from a newer version of the app is refused
+    /// rather than read.
+    pub fn open(path: &Path) -> Result<Self, DatabaseError> {
+        Self::with_connection(Connection::open(path)?)
+    }
+
+    /// A database kept in memory, for tests.
+    pub fn open_in_memory() -> Result<Self, DatabaseError> {
+        Self::with_connection(Connection::open_in_memory()?)
+    }
+
+    fn with_connection(mut connection: Connection) -> Result<Self, DatabaseError> {
+        connection.pragma_update(None, "foreign_keys", true)?;
+        // Write-ahead logging: a crash mid-write can't damage the database, and reads don't wait on writes.
+        connection
+            .pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
+        migrate(&mut connection)?;
+        Ok(Self {
+            connection: Mutex::new(connection),
+        })
+    }
+
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Connection> {
+        lock(&self.connection)
+    }
+}
+
+fn migrate(connection: &mut Connection) -> Result<(), DatabaseError> {
+    let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let latest = MIGRATIONS.len() as i64;
+    if version > latest {
+        return Err(DatabaseError::NewerVersion { version });
+    }
+    for (index, migration) in MIGRATIONS.iter().enumerate().skip(version as usize) {
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(migration)?;
+        transaction.pragma_update(None, "user_version", index as i64 + 1)?;
+        transaction.commit()?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn version(database: &Database) -> i64 {
+        database
+            .lock()
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn creates_the_database_at_the_latest_version() {
+        let database = Database::open_in_memory().unwrap();
+        assert_eq!(version(&database), MIGRATIONS.len() as i64);
+    }
+
+    #[test]
+    fn reopens_a_database_it_made() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tcc.db");
+        drop(Database::open(&path).unwrap());
+        assert_eq!(
+            version(&Database::open(&path).unwrap()),
+            MIGRATIONS.len() as i64
+        );
+    }
+
+    #[test]
+    fn refuses_a_database_from_a_newer_version() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tcc.db");
+        Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", 99)
+            .unwrap();
+        assert_eq!(
+            Database::open(&path).err(),
+            Some(DatabaseError::NewerVersion { version: 99 })
+        );
+    }
+}

@@ -5,7 +5,7 @@ type: Testing
 
 What to check by hand in the real app. Every change here passed `Scripts\Check.cmd`. Tick a box once it works; when something is off, tell Claude in the Terminal Control Center project with the item's number and what you saw.
 
-Up to date with 0.0.2 (2026-11-25).
+Up to date with 0.0.3 (2026-11-25).
 
 ## Before You Start
 
@@ -50,3 +50,22 @@ In a development build, type a command line in the field above the terminal pane
 
 **7. sudo** · 0.0.2 · Claude tried with Fuzen approving the prompts: the elevated `whoami` printed High Mandatory Level in the tab; Stop ended an elevated `ping -t`
 - [ ] `sudo cmd /c "whoami /groups | findstr High"` → Windows asks; after approving, `High Mandatory Level` shows in the tab.
+
+## Entries
+
+**8. Adding a folder** · 0.0.3 · Claude tried by script, adding through the app's command rather than the folder dialog: `C:\Users\Fuzen\Coding` listed 196 entries in 0.4 s, none from `node_modules` or `Quartz\.vscode-test`; `Coding\Apps` and `C:\Users\Fuzen` were refused as nested
+- [ ] On a fresh development build, Add Folder… in the empty list → Windows' folder dialog; pick `C:\Users\Fuzen\Coding` → the entries show within a second.
+- [ ] Settings → Roots → Add Folder…, pick `C:\Users\Fuzen\Coding\Apps` → a message says it's inside Coding, which is already added.
+- [ ] The many `Build.ps1` rows each show their mod's folders (`Game Mods › Enshrouded › My Mods › Grimoire › Build`).
+- [ ] Hover a row's summary → the whole description shows.
+
+**9. Browsing and search** · 0.0.3 · Claude tried by script: picking Apps then Tsundoku narrowed the list to its 14 entries; `tsun check` listed `Apps › Tsundoku › Check` first, with the first sentence of its `rem` header; clearing the search brought all 196 back
+- [ ] Pick a category, then a project, in the sidebar → the list narrows, and the title says where it is.
+- [ ] Type `tsun check` → `Apps › Tsundoku › Check` comes first. Escape clears the search and brings the place's list back.
+- [ ] Turn a type's toggle off → its rows go; restart → it's still off.
+
+**10. Roots in Settings and later starts** · 0.0.3 · Claude tried by script: Remove turned into Confirm and back on a click elsewhere; a second start read none of the 117 unchanged files (development log: `0 parsed`)
+- [ ] Rename a root, then empty its name → it goes back to the folder's name. Uncheck Enabled → its entries leave the list; check it → they come back.
+- [ ] Set Project Depth to 1 → the sidebar lists Apps, Game Mods… with nothing under them; back to 2 → their projects come back.
+- [ ] Remove, then Confirm → the root and its entries go. Remove, then click elsewhere → nothing happens.
+- [ ] Edit a script's header, press Scan Folders Again → the row shows the new summary.

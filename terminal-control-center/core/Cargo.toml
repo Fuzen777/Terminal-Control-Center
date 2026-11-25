@@ -10,6 +10,9 @@ publish = false
 
 [dependencies]
 dirs = "7"
+encoding_rs = "0.8.44"
+globset = "0.4.22"
+ignore = "0.4.35"
 # The pseudo-consoles runs are shown through (runner/session.rs).
 portable-pty = "0.9.0"
 rusqlite = { version = "0.41", features = ["bundled"] }

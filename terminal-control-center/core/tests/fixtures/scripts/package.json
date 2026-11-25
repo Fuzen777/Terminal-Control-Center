@@ -1,0 +1,12 @@
+{
+  "name": "fixture",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/prepare.js",
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "postbuild": "node scripts/after.js",
+    "prettier": "prettier --write .",
+    "test:e2e": "playwright test"
+  }
+}

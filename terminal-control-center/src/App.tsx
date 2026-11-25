@@ -1,16 +1,38 @@
 import { useEffect, useState } from "react"
-import { FolderSearch } from "lucide-react"
+import { Settings } from "lucide-react"
 import { showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
-import { EmptyState } from "./components/EmptyState"
 import { CommandLineField } from "./components/CommandLineField"
-import { Sidebar } from "./components/Sidebar"
+import { LibrarySidebar } from "./components/LibrarySidebar"
+import { SidebarItem } from "./components/Sidebar"
 import { TerminalPanel } from "./components/TerminalPanel"
 import { WindowControls } from "./components/WindowControls"
 import { DetailsDockContext } from "./detailsDock"
 import { usePanelLayout } from "./panelLayout"
+import { ALL_ENTRIES, type Place } from "./places"
 import { strings } from "./strings"
+import { useAddFolder, useEntries, useRoots } from "./useLibrary"
 import { useRuns } from "./useRuns"
+import { EntriesView } from "./views/EntriesView"
+import { SettingsView } from "./views/SettingsView"
+
+type ViewId = "entries" | "settings"
+
+/** The list's title for a place: its name, or a category's or project's folders (`Apps › Tsundoku`). */
+function placeTitle(place: Place, rootName: string | undefined): string {
+  switch (place.kind) {
+    case "all":
+      return strings.places.all
+    case "favorites":
+      return strings.places.favorites
+    case "running":
+      return strings.places.running
+    case "recent":
+      return strings.places.recent
+    case "folder":
+      return place.folders.length > 0 ? place.folders.join(strings.places.separator) : (rootName ?? strings.places.all)
+  }
+}
 
 /**
  * The window: the sidebar on the left under the app's name, and the content layer on the right under the rest of the
@@ -23,6 +45,23 @@ export function App() {
   const runs = useRuns()
   const [panelLayout, setPanelLayout] = usePanelLayout()
   const panelShown = runs.runs.length > 0
+  const roots = useRoots().data ?? []
+  const index = useEntries().data ?? { entries: [], scanning: [] }
+  const { addFolder, adding, error: addError } = useAddFolder()
+  const [view, setView] = useState<ViewId>("entries")
+  const [chosenPlace, setPlace] = useState<Place>(ALL_ENTRIES)
+  const [query, setQuery] = useState("")
+  // A root that was removed or disabled takes the list back to every entry.
+  const placeRoot = chosenPlace.kind === "folder" ? roots.find((root) => root.id === chosenPlace.root) : undefined
+  const place = chosenPlace.kind === "folder" && !placeRoot?.enabled ? ALL_ENTRIES : chosenPlace
+  const searching = query.trim() !== ""
+  const listTitle = searching ? strings.places.searchResults : placeTitle(place, placeRoot?.name)
+
+  const selectPlace = (next: Place) => {
+    setPlace(next)
+    setQuery("")
+    setView("entries")
+  }
 
   useEffect(() => {
     // After the first frame is painted, so the hidden window never shows blank.
@@ -38,7 +77,21 @@ export function App() {
             <AppTitle />
           </div>
         </div>
-        <Sidebar label={strings.nav.sidebar} className="flex-1" />
+        <LibrarySidebar
+          roots={roots}
+          entries={index.entries}
+          current={view === "entries" && !searching ? place : null}
+          onSelect={selectPlace}
+          className="flex-1"
+        />
+        <ul className="shrink-0 px-2 pb-3">
+          <SidebarItem
+            label={strings.places.settings}
+            icon={Settings}
+            current={view === "settings"}
+            onSelect={() => setView("settings")}
+          />
+        </ul>
       </div>
       <div className="flex min-h-0 flex-col">
         <div data-tauri-drag-region="deep" className="flex h-14 shrink-0 items-center justify-end gap-2">
@@ -48,9 +101,23 @@ export function App() {
           <DetailsDockContext value={detailsDock}>
             <div
               hidden={panelShown && panelLayout.maximized}
-              className="relative min-h-0 flex-1 overflow-auto px-6 py-5"
+              className="relative min-h-0 flex-1"
             >
-              <EmptyState icon={FolderSearch} title={strings.noRoots.title} body={strings.noRoots.body} />
+              {view === "settings" ? (
+                <SettingsView roots={roots} onAddFolder={() => void addFolder()} adding={adding} addError={addError} />
+              ) : (
+                <EntriesView
+                  roots={roots}
+                  index={index}
+                  place={place}
+                  title={listTitle}
+                  query={query}
+                  onQueryChange={setQuery}
+                  onAddFolder={() => void addFolder()}
+                  adding={adding}
+                  addError={addError}
+                />
+              )}
             </div>
             {import.meta.env.DEV && <CommandLineField onRun={runs.startCommandLine} />}
             {panelShown && (

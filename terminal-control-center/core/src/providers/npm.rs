@@ -1,0 +1,132 @@
+//! npm scripts: one entry per script in a `package.json`, described from a list of the usual names.
+
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+use super::{FoundEntry, ParsedFile, Provider, ProviderId};
+
+pub struct Npm;
+
+impl Provider for Npm {
+    fn id(&self) -> ProviderId {
+        ProviderId::Npm
+    }
+
+    fn claims(&self, file_name: &str) -> bool {
+        file_name.eq_ignore_ascii_case("package.json")
+    }
+
+    fn parse(&self, file: &ParsedFile) -> Vec<FoundEntry> {
+        let Ok(manifest) = serde_json::from_str::<Manifest>(file.text) else {
+            return Vec::new();
+        };
+        let scripts = manifest.scripts;
+        scripts
+            .iter()
+            .filter(|(name, _)| !is_lifecycle_script(name, &scripts))
+            .map(|(name, command)| {
+                let (summary, description) = match known_description(name) {
+                    Some(known) => (known.clone(), format!("{known}\n\n{command}")),
+                    None => (command.clone(), command.clone()),
+                };
+                FoundEntry {
+                    task: Some(name.clone()),
+                    name: name.clone(),
+                    summary,
+                    description,
+                }
+            })
+            .collect()
+    }
+}
+
+#[derive(Deserialize)]
+struct Manifest {
+    /// A script that isn't text (never seen, but JSON allows it) leaves the whole list out.
+    #[serde(default)]
+    scripts: BTreeMap<String, String>,
+}
+
+/// `pre<x>` and `post<x>` where `<x>` is another script: npm runs them with it, so they aren't entries of their own.
+fn is_lifecycle_script(name: &str, scripts: &BTreeMap<String, String>) -> bool {
+    ["pre", "post"].iter().any(|prefix| {
+        name.strip_prefix(prefix)
+            .is_some_and(|main| !main.is_empty() && scripts.contains_key(main))
+    })
+}
+
+/// What the usual script names do. `test:<x>`, `build:<x>` and `lint:<x>` are variants of their main name.
+fn known_description(name: &str) -> Option<String> {
+    let known = match name {
+        "dev" => "Starts the development server.",
+        "start" => "Starts the app.",
+        "build" => "Builds for production.",
+        "preview" => "Serves the production build to look at.",
+        "test" => "Runs the tests.",
+        "lint" => "Checks the code with the linter.",
+        "format" => "Formats the code.",
+        "check" => "Runs the checks.",
+        "tauri" => "Runs the Tauri command line.",
+        "clean" => "Removes what builds left behind.",
+        "typecheck" => "Checks the types.",
+        _ => {
+            let (main, variant) = name.split_once(':')?;
+            return match main {
+                "test" => Some(format!("Runs the {variant} tests.")),
+                "build" => Some(format!("Builds {variant}.")),
+                "lint" => Some(format!("Lints {variant}.")),
+                _ => None,
+            };
+        }
+    };
+    Some(known.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::providers::tests_support::fixture;
+
+    fn parse(text: &str) -> Vec<FoundEntry> {
+        Npm.parse(&ParsedFile {
+            path: "Apps/Tsundoku/tsundoku/package.json",
+            text,
+        })
+    }
+
+    #[test]
+    fn claims_package_json_only() {
+        assert!(Npm.claims("package.json"));
+        assert!(!Npm.claims("package-lock.json"));
+    }
+
+    #[test]
+    fn lists_scripts_without_their_lifecycle_scripts() {
+        let entries = parse(&fixture("package.json"));
+        let names: Vec<_> = entries.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, ["build", "dev", "prettier", "test:e2e"]);
+        assert!(
+            entries
+                .iter()
+                .all(|entry| entry.task.as_deref() == Some(&entry.name))
+        );
+    }
+
+    #[test]
+    fn describes_the_usual_names_and_shows_the_command() {
+        let entries = parse(&fixture("package.json"));
+        let dev = &entries[1];
+        assert_eq!(dev.summary, "Starts the development server.");
+        assert_eq!(dev.description, "Starts the development server.\n\nvite");
+        assert_eq!(entries[3].summary, "Runs the e2e tests.");
+        let unknown = &entries[2];
+        assert_eq!(unknown.summary, "prettier --write .");
+        assert_eq!(unknown.description, "prettier --write .");
+    }
+
+    #[test]
+    fn a_manifest_without_scripts_or_that_isnt_json_has_no_entries() {
+        assert!(parse(r#"{ "name": "x" }"#).is_empty());
+        assert!(parse("not json").is_empty());
+    }
+}

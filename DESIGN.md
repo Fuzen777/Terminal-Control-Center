@@ -53,8 +53,18 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 ## Layout
 
 - The window has no frame of its own: the UI draws the title bar, 56 px high. The app's name sits at the top left over the sidebar; Minimize, Maximize and Close sit at the top right, with Windows' own glyphs. The title bar's empty space moves the window.
-- The sidebar is a 240 px column under the app's name. It will hold Favorites, Running, Recent and the roots' tree (M2).
-- The content layer fills the rest, under the title bar: `--color-surface` with a Border along its top and left and a rounded top-left corner, as in Windows' own Settings app. The entry list goes there (M2), the terminal panel along its bottom, and the details panel (`DetailsDock`) along its bottom edge.
+- The sidebar is a 240 px column under the app's name: Library (All Entries with its count, Favorites, Running, Recent), then Folders, each enabled root with its categories and projects, 16 px further in a level. A root always shows its first level; a category opens when it or something in it is the current place. Settings sits at the column's foot, outside the scrolling part.
+- The content layer fills the rest, under the title bar: `--color-surface` with a Border along its top and left and a rounded top-left corner, as in Windows' own Settings app. The entry list or Settings goes there, the terminal panel along its bottom, and the details panel (`DetailsDock`) along its bottom edge.
+
+## Entry List
+
+- A `Page` titled with the place (`Apps › Tsundoku`), or Search Results while a search is typed. On the title's right: the search field (240 px, 28 px high, a search icon inside), the type filters (one `ToggleGroup`, shown when the list has more than one type) and Scan Folders Again (a `ghost` icon button, loading while it scans).
+- A row: the type's lucide icon in Text Muted (16 px), then two lines cut short with an ellipsis: where it sits in Text Secondary and its name in Text Primary (14 px), then the summary in Text Muted (12 px, kept when empty so rows keep one height). Rows don't react to the pointer until they can be run (M3).
+- Empty states: no root (Add Folder…, the view's one `primary`), a scan in progress, a place with no entry, Favorites, Running and Recent until M3, and No Matches with Clear Filters.
+
+## Settings
+
+- A `Page` with sections, at most 768 px wide. Roots: Add Folder… (`primary`) on the section's right, then a `Card` per root: its name in a text field saved when left (Enter saves, Escape reverts), its path in monospace Text Muted, then Enabled, Project Depth (a segmented control, 0 to 4) and Remove (`ConfirmButton`: a `secondary` Remove, then a `danger` Confirm that reverts when focus leaves).
 
 ## App Icon
 

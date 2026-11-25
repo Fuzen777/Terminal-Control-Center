@@ -1,0 +1,191 @@
+//! `settings.json` in the data folder: what the user chose, kept across launches.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::atomic_file::write_atomically;
+use crate::providers::ProviderId;
+use crate::roots::Root;
+use crate::sync::lock;
+
+/// Everything stored in `settings.json`. Missing fields take their defaults and unknown ones are ignored, so a file
+/// from an older or newer version still opens.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    /// The folders searched for entries, in the order they were added.
+    pub roots: Vec<Root>,
+    pub sources: Sources,
+}
+
+/// Which script types are on (Settings → Sources). A type the file doesn't name takes its default, so a type added
+/// in a later version starts as it should, and one this version doesn't know is left out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "BTreeMap<String, bool>")]
+pub struct Sources(BTreeMap<ProviderId, bool>);
+
+impl From<BTreeMap<String, bool>> for Sources {
+    fn from(stored: BTreeMap<String, bool>) -> Self {
+        let known = stored.into_iter().filter_map(|(key, enabled)| {
+            let provider = ProviderId::ALL
+                .into_iter()
+                .find(|provider| provider.key() == key)?;
+            Some((provider, enabled))
+        });
+        Self(known.collect())
+    }
+}
+
+impl Sources {
+    pub fn enabled(&self, provider: ProviderId) -> bool {
+        self.0
+            .get(&provider)
+            .copied()
+            .unwrap_or_else(|| provider.on_by_default())
+    }
+
+    pub fn set(&mut self, provider: ProviderId, enabled: bool) {
+        self.0.insert(provider, enabled);
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsError {
+    #[error("couldn't read {path}: {source}")]
+    Read { path: PathBuf, source: io::Error },
+    #[error("couldn't save {path}: {source}")]
+    Write { path: PathBuf, source: io::Error },
+}
+
+/// The settings in memory, saved to `settings.json` after every change.
+#[derive(Debug)]
+pub struct SettingsStore {
+    path: PathBuf,
+    current: Mutex<Settings>,
+}
+
+impl SettingsStore {
+    /// Opens the settings file, or starts from the defaults when there is none yet. A file that can't be read as
+    /// settings is renamed to `settings.invalid.json`, kept for a look, and the app starts from the defaults.
+    pub fn open(path: PathBuf) -> Result<Self, SettingsError> {
+        let settings = match fs::read(&path) {
+            Ok(contents) => serde_json::from_slice(&contents).unwrap_or_else(|_| {
+                let _ = fs::rename(&path, path.with_extension("invalid.json"));
+                Settings::default()
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Settings::default(),
+            Err(source) => return Err(SettingsError::Read { path, source }),
+        };
+        Ok(Self {
+            path,
+            current: Mutex::new(settings),
+        })
+    }
+
+    pub fn get(&self) -> Settings {
+        lock(&self.current).clone()
+    }
+
+    /// Changes the settings and saves them. If saving fails, the settings in memory stay as they were.
+    pub fn update<R>(&self, change: impl FnOnce(&mut Settings) -> R) -> Result<R, SettingsError> {
+        // The settings stay whole even after a panic here: `change` works on a copy.
+        let mut current = lock(&self.current);
+        let mut changed = current.clone();
+        let result = change(&mut changed);
+        let contents =
+            serde_json::to_vec_pretty(&changed).expect("settings always serialize to JSON");
+        write_atomically(&self.path, &contents).map_err(|source| SettingsError::Write {
+            path: self.path.clone(),
+            source,
+        })?;
+        *current = changed;
+        Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::roots::{ConfigLocation, RootId};
+
+    fn store_in(folder: &tempfile::TempDir) -> SettingsStore {
+        SettingsStore::open(folder.path().join("settings.json")).unwrap()
+    }
+
+    #[test]
+    fn starts_from_the_defaults_without_a_file() {
+        let folder = tempfile::tempdir().unwrap();
+        assert_eq!(store_in(&folder).get(), Settings::default());
+    }
+
+    #[test]
+    fn saved_settings_come_back() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = store_in(&folder);
+        store
+            .update(|settings| {
+                settings.roots.push(Root {
+                    id: RootId("0123abcd".into()),
+                    path: r"C:\Users\Fuzen\Coding".into(),
+                    name: "Coding".into(),
+                    enabled: true,
+                    project_depth: 2,
+                    config_location: ConfigLocation::InRoot,
+                });
+                settings.sources.set(ProviderId::Python, true);
+            })
+            .unwrap();
+        assert_eq!(store_in(&folder).get(), store.get());
+    }
+
+    #[test]
+    fn sources_start_with_the_usual_types_on() {
+        let sources = Sources::default();
+        let on: Vec<_> = ProviderId::ALL
+            .into_iter()
+            .filter(|&provider| sources.enabled(provider))
+            .collect();
+        assert_eq!(
+            on,
+            [
+                ProviderId::PowerShell,
+                ProviderId::Batch,
+                ProviderId::Registry,
+                ProviderId::VbScript,
+                ProviderId::AutoHotkey,
+                ProviderId::Npm,
+                ProviderId::Custom
+            ]
+        );
+    }
+
+    #[test]
+    fn ignores_unknown_fields_and_fills_missing_ones() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(
+            folder.path().join("settings.json"),
+            r#"{ "fromTheFuture": 1, "sources": { "npm": false, "typeFromTheFuture": true } }"#,
+        )
+        .unwrap();
+        let settings = store_in(&folder).get();
+        assert!(!settings.sources.enabled(ProviderId::Npm));
+        assert!(settings.sources.enabled(ProviderId::Batch));
+        assert!(settings.roots.is_empty());
+    }
+
+    #[test]
+    fn sets_an_unreadable_file_aside() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("settings.json"), "not json").unwrap();
+        assert_eq!(store_in(&folder).get(), Settings::default());
+        assert_eq!(
+            fs::read_to_string(folder.path().join("settings.invalid.json")).unwrap(),
+            "not json"
+        );
+    }
+}

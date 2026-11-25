@@ -1,9 +1,14 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
+import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import type { AppInfo } from "./bindings/AppInfo"
 import type { ButtonPlace } from "./bindings/ButtonPlace"
+import type { IndexSnapshot } from "./bindings/IndexSnapshot"
 import type { MaximizeButtonState } from "./bindings/MaximizeButtonState"
+import type { Root } from "./bindings/Root"
+import type { RootChanges } from "./bindings/RootChanges"
+import type { RootId } from "./bindings/RootId"
 import type { RunId } from "./bindings/RunId"
 import type { RunInfo } from "./bindings/RunInfo"
 import { strings } from "./strings"
@@ -16,6 +21,8 @@ import { strings } from "./strings"
 
 export const queryKeys = {
   appInfo: ["app-info"],
+  roots: ["roots"],
+  entries: ["entries"],
 } as const
 
 /** Sent by the app when the pointer comes onto the maximize button, presses it or leaves: a window of the app's lies
@@ -163,4 +170,54 @@ export async function restartRun(run: RunId): Promise<RunInfo> {
 export async function closeRun(run: RunId): Promise<void> {
   if (!isTauri()) return
   await invoke("close_run", { run })
+}
+/** Sent by the app, with nothing more, when the entries change or a scan starts or ends. */
+const INDEX_CHANGED_EVENT = "index-changed"
+
+/** The folders searched for entries, in the order they were added. */
+export function listRoots(): Promise<Root[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<Root[]>("list_roots")
+}
+
+/** Asks for a folder with Windows' folder dialog; null when the user cancels. */
+export async function pickFolder(title: string): Promise<string | null> {
+  if (!isTauri()) return null
+  return openDialog({ directory: true, multiple: false, title })
+}
+
+/** Adds a folder as a root, which the app then scans. Fails with a `RootError`. */
+export function addRoot(path: string): Promise<Root> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<Root>("add_root", { path })
+}
+
+/** Changes a root's name, Enabled or Project Depth. Fails with a `RootError`. */
+export function updateRoot(id: RootId, changes: RootChanges): Promise<Root> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<Root>("update_root", { id, changes })
+}
+
+/** Removes a root and its entries. Fails with a `RootError`. */
+export async function removeRoot(id: RootId): Promise<void> {
+  if (!isTauri()) return
+  await invoke("remove_root", { id })
+}
+
+/** Every entry of every enabled root, and the roots being scanned. */
+export function listEntries(): Promise<IndexSnapshot> {
+  if (!isTauri()) return Promise.resolve({ entries: [], scanning: [] })
+  return invoke<IndexSnapshot>("list_entries")
+}
+
+/** Scans every enabled root again; resolves once done. */
+export async function rescanRoots(): Promise<void> {
+  if (!isTauri()) return
+  await invoke("rescan_roots")
+}
+
+/** Calls `handler` when the entries change or a scan starts or ends. */
+export function onIndexChanged(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen(INDEX_CHANGED_EVENT, () => handler())
 }
