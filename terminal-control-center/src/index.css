@@ -167,3 +167,9 @@ optgroup {
   border-width: 2px;
   background-color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5));
 }
+
+/* The terminals are transparent (terminalTheme.ts), so the content layer shows through. xterm.js paints its viewport
+   black by default, and only its own renderer replaces that with the theme's background, not the WebGL one. */
+.xterm .xterm-viewport {
+  background-color: transparent;
+}

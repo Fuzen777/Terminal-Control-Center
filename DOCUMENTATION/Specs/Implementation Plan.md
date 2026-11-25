@@ -19,7 +19,7 @@ type: Spec
 ### Progress
 
 - [x] M0 Scaffold and Shell
-- [ ] M1 Runner and Terminal
+- [x] M1 Runner and Terminal
 - [ ] M2 Roots, Index and Entry List
 - [ ] M3 Running Entries and History
 - [ ] M4 Root Config

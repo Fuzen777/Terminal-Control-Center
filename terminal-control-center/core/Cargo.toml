@@ -10,15 +10,27 @@ publish = false
 
 [dependencies]
 dirs = "7"
+# The pseudo-consoles runs are shown through (runner/session.rs).
+portable-pty = "0.9.0"
 rusqlite = { version = "0.41", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror = "2"
 ts-rs = "12.0.1"
 
-# Windows' build number, which xterm.js needs to read the pseudo-console's output right (windows_build.rs).
+# Windows' build number, which xterm.js needs to read the pseudo-console's output right (windows_build.rs); the job
+# objects that hold each run's processes (runner/job.rs); the user's current environment (runner/environment.rs);
+# splitting typed arguments as Windows does (runner/arguments.rs).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Environment",
+    "Win32_System_JobObjects",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+] }
 
 [dev-dependencies]
 tempfile = "3"

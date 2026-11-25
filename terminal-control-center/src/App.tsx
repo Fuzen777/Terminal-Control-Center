@@ -3,10 +3,14 @@ import { FolderSearch } from "lucide-react"
 import { showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
 import { EmptyState } from "./components/EmptyState"
+import { CommandLineField } from "./components/CommandLineField"
 import { Sidebar } from "./components/Sidebar"
+import { TerminalPanel } from "./components/TerminalPanel"
 import { WindowControls } from "./components/WindowControls"
 import { DetailsDockContext } from "./detailsDock"
+import { usePanelLayout } from "./panelLayout"
 import { strings } from "./strings"
+import { useRuns } from "./useRuns"
 
 /**
  * The window: the sidebar on the left under the app's name, and the content layer on the right under the rest of the
@@ -16,6 +20,9 @@ import { strings } from "./strings"
 export function App() {
   // Where the details panel goes, along the bottom of the content layer (`DetailsDock`).
   const [detailsDock, setDetailsDock] = useState<HTMLElement | null>(null)
+  const runs = useRuns()
+  const [panelLayout, setPanelLayout] = usePanelLayout()
+  const panelShown = runs.runs.length > 0
 
   useEffect(() => {
     // After the first frame is painted, so the hidden window never shows blank.
@@ -39,9 +46,25 @@ export function App() {
         </div>
         <main className="flex min-h-0 flex-1 flex-col rounded-tl-lg border-t border-l border-line bg-surface">
           <DetailsDockContext value={detailsDock}>
-            <div className="relative min-h-0 flex-1 overflow-auto px-6 py-5">
+            <div
+              hidden={panelShown && panelLayout.maximized}
+              className="relative min-h-0 flex-1 overflow-auto px-6 py-5"
+            >
               <EmptyState icon={FolderSearch} title={strings.noRoots.title} body={strings.noRoots.body} />
             </div>
+            {import.meta.env.DEV && <CommandLineField onRun={runs.startCommandLine} />}
+            {panelShown && (
+              <TerminalPanel
+                runs={runs.runs}
+                activeRun={runs.activeRun}
+                onSelect={runs.setActiveRun}
+                onStop={runs.stop}
+                onRerun={(run) => void runs.rerun(run)}
+                onClose={(run) => void runs.close(run)}
+                layout={panelLayout}
+                onLayoutChange={setPanelLayout}
+              />
+            )}
           </DetailsDockContext>
           <div ref={setDetailsDock} />
         </main>

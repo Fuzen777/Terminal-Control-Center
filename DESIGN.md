@@ -54,8 +54,15 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 
 - The window has no frame of its own: the UI draws the title bar, 56 px high. The app's name sits at the top left over the sidebar; Minimize, Maximize and Close sit at the top right, with Windows' own glyphs. The title bar's empty space moves the window.
 - The sidebar is a 240 px column under the app's name. It will hold Favorites, Running, Recent and the roots' tree (M2).
-- The content layer fills the rest, under the title bar: `--color-surface` with a Border along its top and left and a rounded top-left corner, as in Windows' own Settings app. The entry list goes there (M2), the terminal panel along its bottom (M1), and the details panel (`DetailsDock`) along its bottom edge.
+- The content layer fills the rest, under the title bar: `--color-surface` with a Border along its top and left and a rounded top-left corner, as in Windows' own Settings app. The entry list goes there (M2), the terminal panel along its bottom, and the details panel (`DetailsDock`) along its bottom edge.
 
 ## App Icon
 
 A placeholder until Fuzen provides one: a `>_` prompt in the signature blue on a dark rounded square (`src-tauri/icons/source.svg`, rendered to 1024 px, then `npm run tauri icon`).
+
+## Terminal Panel
+
+- Along the bottom of the content layer, under a Border, shown once there is a run. Its top edge drags to resize it (120 px at least, leaving 120 px above); its state is kept in `localStorage`.
+- A 40 px bar: the run tabs on the left, then the shown run's actions (Stop while it runs; Rerun and Close once it ended), Collapse or Expand, and Maximize or Restore (`aria-pressed`). All are `ghost` icon buttons.
+- A tab is the run's state icon (a spinning loader; a green check; a red cross, with its exit code in the hover text; a muted stop sign), its title in monospace 12 px, and its duration in tabular figures. The selected tab takes the Control fill and Text Primary, as hovered tabs do.
+- The terminal is Cascadia Mono 13 px over a transparent background, so the content layer shows through. Its palette is One Half Dark or One Half Light (`src/terminalTheme.ts`), the programs' colors rather than the app's.

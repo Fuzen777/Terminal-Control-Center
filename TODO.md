@@ -36,6 +36,17 @@ rules:
 
 ---
 
+## Fixes
+
+### Terminal
+
+- [ ] **High priority once v1 runs.** Capital letters typed with Shift don't answer `choice` (`choice /c YN` ignores Shift+N; lowercase works, so `Apps › Poids Vesta Venus › Deploy` takes `y` but not `Y`). The pseudo-console turns xterm.js's plain text back into key presses and adds a Shift press of its own, which `choice` takes badly. The fix is Windows Terminal's: send every key press and release as a win32-input-mode sequence (`ESC [ Vk ; Sc ; Uc ; Kd ; Cs ; Rc _`), leaving to xterm.js only copy, paste, IME composition and dead keys (BÉPO's). Found in M1 (2026-11-25):
+  - Sending `ESC[78;49;78;1;16;1_` by hand answers `choice`.
+  - Encoding only printable characters that way breaks Escape (a lone `ESC` then runs into the next sequence), so it has to be every key or none.
+  - Creating the pseudo-console without `PSEUDOCONSOLE_WIN32_INPUT_MODE` doesn't help.
+
+---
+
 ## Features in Consideration
 
 ### Elevation

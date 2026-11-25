@@ -1,0 +1,390 @@
+//! Every run of the app, by id: started, attached to terminals, stopped, rerun and closed.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, Weak};
+
+use super::session::{Ended, RunOutput, RunSession};
+use super::{
+    OutputSink, RunError, RunId, RunInfo, RunListener, RunState, SpawnSpec, TerminalSize, now_ms,
+};
+use crate::sync::lock;
+
+/// The app's runs, in progress and finished, until each is closed.
+pub struct RunManager {
+    shared: Arc<Shared>,
+}
+
+struct Shared {
+    runs: Mutex<Runs>,
+    listener: Arc<dyn RunListener>,
+}
+
+#[derive(Default)]
+struct Runs {
+    last_id: u32,
+    by_id: BTreeMap<RunId, Run>,
+}
+
+struct Run {
+    info: RunInfo,
+    spec: SpawnSpec,
+    size: TerminalSize,
+    output: Arc<Mutex<RunOutput>>,
+    /// While it runs.
+    session: Option<Arc<RunSession>>,
+}
+
+impl RunManager {
+    pub fn new(listener: Arc<dyn RunListener>) -> Self {
+        Self {
+            shared: Arc::new(Shared {
+                runs: Mutex::default(),
+                listener,
+            }),
+        }
+    }
+
+    /// Starts `spec` as a new run named `title`.
+    pub fn start(&self, title: String, spec: SpawnSpec) -> Result<RunInfo, RunError> {
+        let mut runs = lock(&self.shared.runs);
+        runs.last_id += 1;
+        let id = RunId(runs.last_id);
+        let size = TerminalSize::default();
+        let output = Arc::default();
+        let session = self.launch(id, &spec, size, &output)?;
+        let info = RunInfo {
+            id,
+            title,
+            state: RunState::Running,
+            started_at: now_ms(),
+            ended_at: None,
+            exit_code: None,
+        };
+        runs.by_id.insert(
+            id,
+            Run {
+                info: info.clone(),
+                spec,
+                size,
+                output,
+                session: Some(session),
+            },
+        );
+        drop(runs);
+        self.shared.listener.changed(&info);
+        Ok(info)
+    }
+
+    /// Starts a finished run again, under the same id, with its output cleared. Its terminal is detached and attaches
+    /// again to show the new run from its start.
+    pub fn restart(&self, id: RunId) -> Result<RunInfo, RunError> {
+        let mut runs = lock(&self.shared.runs);
+        let run = runs.by_id.get(&id).ok_or(RunError::UnknownRun)?;
+        if run.session.is_some() {
+            return Err(RunError::StillRunning);
+        }
+        let output = Arc::clone(&run.output);
+        lock(&output).reset();
+        let session = self.launch(id, &run.spec.clone(), run.size, &output)?;
+        let run = runs.by_id.get_mut(&id).ok_or(RunError::UnknownRun)?;
+        run.session = Some(session);
+        run.info.state = RunState::Running;
+        run.info.started_at = now_ms();
+        run.info.ended_at = None;
+        run.info.exit_code = None;
+        let info = run.info.clone();
+        drop(runs);
+        self.shared.listener.changed(&info);
+        Ok(info)
+    }
+
+    fn launch(
+        &self,
+        id: RunId,
+        spec: &SpawnSpec,
+        size: TerminalSize,
+        output: &Arc<Mutex<RunOutput>>,
+    ) -> Result<Arc<RunSession>, RunError> {
+        let shared = Arc::downgrade(&self.shared);
+        RunSession::start(spec, size, Arc::clone(output), move |ended| {
+            Shared::ended(&shared, id, ended);
+        })
+    }
+
+    /// Ends a run and everything it started. Its state turns to Stopped once it has ended.
+    pub fn stop(&self, id: RunId) {
+        if let Some(session) = self.session(id) {
+            session.stop();
+        }
+    }
+
+    pub fn stop_all(&self) {
+        let sessions: Vec<_> = lock(&self.shared.runs)
+            .by_id
+            .values()
+            .filter_map(|run| run.session.clone())
+            .collect();
+        for session in sessions {
+            session.stop();
+        }
+    }
+
+    /// Sends typed input to a run. Input to a finished run goes nowhere.
+    pub fn write(&self, id: RunId, bytes: &[u8]) -> Result<(), RunError> {
+        match self.session(id) {
+            Some(session) => session.write(bytes),
+            None => Ok(()),
+        }
+    }
+
+    /// Resizes a run's pseudo-console to its terminal's new size. A Rerun starts at the last size.
+    pub fn resize(&self, id: RunId, size: TerminalSize) {
+        let session = {
+            let mut runs = lock(&self.shared.runs);
+            let Some(run) = runs.by_id.get_mut(&id) else {
+                return;
+            };
+            run.size = size;
+            run.session.clone()
+        };
+        if let Some(session) = session {
+            session.resize(size);
+        }
+    }
+
+    /// Gives `sink` the run's output so far, then its output as it comes, replacing the sink attached before.
+    pub fn attach(&self, id: RunId, sink: Box<dyn OutputSink>) -> Result<(), RunError> {
+        let output = self.output(id).ok_or(RunError::UnknownRun)?;
+        lock(&output).attach(sink);
+        Ok(())
+    }
+
+    /// Stops passing the run's output on. It is still kept for the next attach.
+    pub fn detach(&self, id: RunId) {
+        if let Some(output) = self.output(id) {
+            lock(&output).detach();
+        }
+    }
+
+    /// Forgets a run, stopping it first if it still runs.
+    pub fn close(&self, id: RunId) {
+        let removed = lock(&self.shared.runs).by_id.remove(&id);
+        if let Some(session) = removed.and_then(|run| run.session) {
+            session.stop();
+        }
+    }
+
+    /// Every run, oldest first.
+    pub fn list(&self) -> Vec<RunInfo> {
+        lock(&self.shared.runs)
+            .by_id
+            .values()
+            .map(|run| run.info.clone())
+            .collect()
+    }
+
+    fn session(&self, id: RunId) -> Option<Arc<RunSession>> {
+        lock(&self.shared.runs).by_id.get(&id)?.session.clone()
+    }
+
+    fn output(&self, id: RunId) -> Option<Arc<Mutex<RunOutput>>> {
+        lock(&self.shared.runs)
+            .by_id
+            .get(&id)
+            .map(|run| Arc::clone(&run.output))
+    }
+}
+
+impl Shared {
+    /// Records how a run ended and tells the listener. A run closed meanwhile is already forgotten.
+    fn ended(shared: &Weak<Self>, id: RunId, ended: Ended) {
+        let Some(shared) = shared.upgrade() else {
+            return;
+        };
+        let info = {
+            let mut runs = lock(&shared.runs);
+            let Some(run) = runs.by_id.get_mut(&id) else {
+                return;
+            };
+            run.session = None;
+            run.info.state = match ended {
+                Ended { stopped: true, .. } => RunState::Stopped,
+                Ended {
+                    exit_code: Some(0), ..
+                } => RunState::Succeeded,
+                Ended { .. } => RunState::Failed,
+            };
+            run.info.exit_code = ended.exit_code;
+            run.info.ended_at = Some(now_ms());
+            run.info.clone()
+        };
+        shared.listener.changed(&info);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Condvar;
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    /// Every test that starts a program ends within this, or fails and stops its runs.
+    const TIME_LIMIT: Duration = Duration::from_secs(10);
+
+    #[derive(Default)]
+    struct Recorder {
+        changes: Mutex<Vec<RunInfo>>,
+        changed: Condvar,
+    }
+
+    impl RunListener for Recorder {
+        fn changed(&self, run: &RunInfo) {
+            lock(&self.changes).push(run.clone());
+            self.changed.notify_all();
+        }
+    }
+
+    impl Recorder {
+        /// The run's state once it has ended, or a failure after `limit`.
+        fn wait_for_end(&self, id: RunId, limit: Duration) -> RunInfo {
+            let deadline = Instant::now() + limit;
+            let mut changes = lock(&self.changes);
+            loop {
+                if let Some(ended) = changes
+                    .iter()
+                    .find(|change| change.id == id && change.state != RunState::Running)
+                {
+                    return ended.clone();
+                }
+                let left = deadline.saturating_duration_since(Instant::now());
+                assert!(!left.is_zero(), "the run didn't end within {limit:?}");
+                changes = self
+                    .changed
+                    .wait_timeout(changes, left)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .0;
+            }
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Collector(Arc<Mutex<Vec<u8>>>);
+
+    impl OutputSink for Collector {
+        fn scrollback(&mut self, bytes: Vec<u8>) {
+            lock(&self.0).extend(bytes);
+        }
+
+        fn output(&mut self, bytes: &[u8]) {
+            lock(&self.0).extend_from_slice(bytes);
+        }
+    }
+
+    impl Collector {
+        fn text(&self) -> String {
+            String::from_utf8_lossy(&lock(&self.0)).into_owned()
+        }
+    }
+
+    /// Runs `test` with a new manager, failing it and stopping its runs if it takes longer than `TIME_LIMIT`.
+    fn within_time_limit(test: impl FnOnce(&RunManager, &Recorder) + Send + 'static) {
+        let recorder = Arc::new(Recorder::default());
+        let manager = Arc::new(RunManager::new(recorder.clone()));
+        let (done, finished) = mpsc::channel();
+        let tested = Arc::clone(&manager);
+        thread::spawn(move || {
+            test(&tested, &recorder);
+            let _ = done.send(());
+        });
+        match finished.recv_timeout(TIME_LIMIT) {
+            Ok(()) => {}
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                manager.stop_all();
+                panic!("the test didn't finish within {TIME_LIMIT:?}");
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => panic!("the test failed"),
+        }
+    }
+
+    fn command_line(text: &str) -> SpawnSpec {
+        SpawnSpec::command_line(text, std::env::temp_dir())
+    }
+
+    #[test]
+    fn echo_shows_its_text_and_succeeds() {
+        within_time_limit(|manager, recorder| {
+            let run = manager
+                .start("echo".into(), command_line("echo hello"))
+                .expect("starts");
+            let output = Collector::default();
+            manager
+                .attach(run.id, Box::new(output.clone()))
+                .expect("attaches");
+            let ended = recorder.wait_for_end(run.id, Duration::from_secs(5));
+            assert_eq!(ended.state, RunState::Succeeded);
+            assert_eq!(ended.exit_code, Some(0));
+            assert!(
+                output.text().contains("hello"),
+                "output: {:?}",
+                output.text()
+            );
+        });
+    }
+
+    #[test]
+    fn an_exit_code_is_kept() {
+        within_time_limit(|manager, recorder| {
+            let run = manager
+                .start("exit".into(), command_line("exit 3"))
+                .expect("starts");
+            let ended = recorder.wait_for_end(run.id, Duration::from_secs(5));
+            assert_eq!(ended.state, RunState::Failed);
+            assert_eq!(ended.exit_code, Some(3));
+        });
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stop_ends_the_run_and_everything_it_started() {
+        within_time_limit(|manager, recorder| {
+            // cmd, then ping as its child.
+            let run = manager
+                .start("ping".into(), command_line("ping -n 30 127.0.0.1"))
+                .expect("starts");
+            let session = manager.session(run.id).expect("runs");
+            thread::sleep(Duration::from_secs(1));
+            assert!(session.active_processes() >= 2, "ping has started");
+
+            let stopped_at = Instant::now();
+            manager.stop(run.id);
+            let ended = recorder.wait_for_end(run.id, Duration::from_secs(2));
+            assert_eq!(ended.state, RunState::Stopped);
+            while session.active_processes() > 0 {
+                assert!(
+                    stopped_at.elapsed() < Duration::from_secs(2),
+                    "a process outlived Stop"
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+    }
+
+    #[test]
+    fn rerun_starts_again_under_the_same_id() {
+        within_time_limit(|manager, recorder| {
+            let run = manager
+                .start("echo".into(), command_line("echo again"))
+                .expect("starts");
+            recorder.wait_for_end(run.id, Duration::from_secs(5));
+            lock(&recorder.changes).clear();
+            let rerun = manager.restart(run.id).expect("restarts");
+            assert_eq!(rerun.id, run.id);
+            assert_eq!(rerun.state, RunState::Running);
+            let ended = recorder.wait_for_end(run.id, Duration::from_secs(5));
+            assert_eq!(ended.state, RunState::Succeeded);
+        });
+    }
+}

@@ -4,5 +4,7 @@
 //! Types the UI reads derive `ts_rs::TS` with `#[ts(export)]`: `cargo test` writes them to the UI's `src/bindings`.
 
 pub mod app_info;
+pub mod runner;
+mod sync;
 pub mod title_bar;
 pub mod windows_build;

@@ -28,9 +28,9 @@ title: AGENTS
 
 | Path | Contents |
 | --- | --- |
-| `terminal-control-center/core` | `tcc-core`: `app_info` (what the UI reads at startup), `title_bar` (where the UI drew its maximize button, and the pointer's state on it), `windows_build` (Windows' build number, for xterm.js) |
-| `terminal-control-center/src-tauri` | The Tauri app: `lib.rs` (plugins, the window, `app_info`, closing to the tray), `tray.rs` (the tray icon and its menu), `title_bar.rs` (the window over the UI's Maximize, for Snap Layouts), `tauri.conf.json`, `tauri.dev.conf.json`, `capabilities/`, `icons/` (`source.svg` is the placeholder icon's source) |
-| `terminal-control-center/src` | The React UI: `App.tsx` (the window's layout), `main.tsx`, `api.ts`, `strings.ts`, `shortcuts.ts` (the window's keyboard handling and right-click menu), `errors.ts`, `undo.ts` (the toast's state), `motion.ts` (reduced motion, things opening and closing), `detailsDock.ts` (where the details panel goes), `components/` (the primitives copied from Tsundoku), `bindings/` (generated) |
+| `terminal-control-center/core` | `tcc-core`: `app_info` (what the UI reads at startup), `title_bar` (where the UI drew its maximize button, and the pointer's state on it), `windows_build` (Windows' build number, for xterm.js), `runner/` (runs in pseudo-consoles: `manager`, `session`, `job`, `environment`, `scrollback`, `arguments`), `sync` (poison-tolerant `lock`) |
+| `terminal-control-center/src-tauri` | The Tauri app: `lib.rs` (plugins, the window, `app_info`, closing to the tray), `tray.rs` (the tray icon and its menu), `title_bar.rs` (the window over the UI's Maximize, for Snap Layouts), `runs.rs` (the run commands, `run-changed`, and the forwarder carrying output over a channel), `tauri.conf.json`, `tauri.dev.conf.json`, `capabilities/`, `icons/` (`source.svg` is the placeholder icon's source) |
+| `terminal-control-center/src` | The React UI: `App.tsx` (the window's layout), `main.tsx`, `api.ts`, `strings.ts`, `shortcuts.ts` (the window's keyboard handling and right-click menu), `errors.ts`, `undo.ts` (the toast's state), `motion.ts` (reduced motion, things opening and closing), `detailsDock.ts` (where the details panel goes), `terminals.ts` (the runs' xterm.js terminals, outside React), `terminalTheme.ts`, `useRuns.ts`, `panelLayout.ts`, `duration.ts`, `components/` (the primitives copied from Tsundoku), `bindings/` (generated) |
 | `Scripts` | `Dev.cmd`, `Check.cmd`, `Build.cmd` |
 | `tests` | One-off and prototype scripts |
 | `DOCUMENTATION/Specs` | The Implementation Plan |
@@ -67,6 +67,26 @@ title: AGENTS
 - **Closing to the tray**: `on_window_event` prevents the main window's close request and hides it, as long as the tray icon was made (`tray::Tray`); without a tray icon, closing quits, since the window could never come back. The tray's left click and Show bring the window back (`focus_main_window`); Quit exits.
 - Every Tauri permission the UI uses is listed in `src-tauri/capabilities/default.json`; `core:window:allow-show` is there for the hidden start.
 
+### Runs
+
+- `RunManager` (core) holds every run by `RunId` until it's closed. The app crate implements `RunListener` (emits `run-changed`) and `OutputSink` (one per attached terminal). `attach` hands the sink the scrollback and registers it under the run's output lock, so no byte is lost or doubled. The plan's table has no Rerun command: it's `restart_run`, which restarts a finished run under the same id, clears its scrollback and detaches its terminal; the UI then attaches again.
+- `session.rs`: the waiter thread waits for the program, waits 150 ms, closes the pseudo-console (which ends the output pipe), joins the reader, then reports the end. A program that ends by itself has its job released (`ProcessTree::release` clears kill-on-close), so what it started in the background (an app a script opened) outlives its tab; after Stop, the job is ended.
+- **ConPTY asks for the cursor position first.** portable-pty creates the pseudo-console with `PSEUDOCONSOLE_INHERIT_CURSOR`, so it writes `ESC[6n` and holds the program until it hears back. The session answers `ESC[1;1R` itself and strips the request from the output, so a run starts with no terminal attached and xterm.js never answers twice.
+- Commands that take run ids are `async`, so a slow write never blocks the window's thread.
+- `run_command_line` (development only) splits the text with `CommandLineToArgvW` and runs `cmd /d /c` with the parts, so quoted parts reach `cmd` whole.
+- `terminals.ts` exposes the terminals as `window.tccTerminals` in development builds only, so a driving script can read a terminal's buffer.
+- `.xterm .xterm-viewport` is made transparent in `index.css`: the WebGL renderer leaves xterm.css's black there.
+
 ## Verified Behaviour
 
-Results of the Implementation Plan's spikes go here, from M1.
+M1 spikes, 2026-11-25, in the development build driven over WebView2's DevTools port:
+
+| Spike | Result |
+| --- | --- |
+| S1 | A raw channel message arrives as an `ArrayBuffer` |
+| S2 | `echo hi` shows `hi` and the tab ends Succeeded about 0.45 s after Enter |
+| S3 | Stop on `ping -t 127.0.0.1` and on `pwsh -NoProfile -Command "cmd /c ping -t 127.0.0.1"` leaves no `ping.exe`. Joining the job right after spawning (not suspended) held |
+| S4 | `pwsh -NoProfile` works: colors, history, Ctrl+C on `ping -t`, reflow on resize. `choice /c YN` takes a lowercase answer but ignores Shift+N: known limit, fix in TODO → Fixes → Terminal |
+| S5 | `sudo` is stored at `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Sudo`, `Enabled` (3 is Inline, as `sudo config` confirms). Inline `sudo cmd /c "whoami /groups \| findstr High"` asks through Windows' prompt and prints High Mandatory Level in the tab; Stop ends an elevated `ping -t` with no `ping.exe` left |
+
+- The WebView doesn't fire `visibilitychange` when the window is hidden to the tray, so terminals stay attached while hidden; the output still arrives whole (20 of 20 `ping` replies, once each).

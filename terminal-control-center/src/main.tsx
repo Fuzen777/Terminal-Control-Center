@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { App } from "./App"
 import { getAppInfo, queryKeys } from "./api"
 import { limitPageMenu } from "./shortcuts"
+import { configureTerminals } from "./terminals"
 import "./index.css"
 
 const queryClient = new QueryClient()
@@ -12,6 +13,7 @@ const queryClient = new QueryClient()
 const appInfo = await getAppInfo()
 queryClient.setQueryData(queryKeys.appInfo, appInfo)
 document.documentElement.dataset.backdrop = appInfo.hasMicaBackdrop ? "mica" : "solid"
+configureTerminals(appInfo.windowsBuild)
 
 limitPageMenu()
 

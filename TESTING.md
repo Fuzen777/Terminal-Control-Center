@@ -5,7 +5,7 @@ type: Testing
 
 What to check by hand in the real app. Every change here passed `Scripts\Check.cmd`. Tick a box once it works; when something is off, tell Claude in the Terminal Control Center project with the item's number and what you saw.
 
-Up to date with 0.0.1 (2026-11-25).
+Up to date with 0.0.2 (2026-11-25).
 
 ## Before You Start
 
@@ -27,3 +27,26 @@ Up to date with 0.0.1 (2026-11-25).
 **3. One copy and window state** · 0.0.1 · Claude tried: a second launch shows the hidden window, with one window; the release exe kept its size and position across a Quit and a restart
 - [ ] Starting the app again while it runs (hidden or not) brings the running window to the front, with no second tray icon.
 - [ ] Move and resize the window, quit from the tray, start again → it opens where and as large as it was; maximized, it opens maximized.
+
+## Runs
+
+In a development build, type a command line in the field above the terminal panel and press Enter.
+
+**4. Terminal** · 0.0.2 · Claude tried by script: `pwsh -NoProfile` gives a prompt, red text is red, Up recalls the last command, Ctrl+C interrupts `ping -t`, `choice /c YN` takes a lowercase answer, dragging the panel reflows the program
+- [ ] `pwsh -NoProfile` → a prompt; type and run a few commands, use the arrow keys and history.
+- [ ] Select text with the mouse, Ctrl+C → it's copied; Ctrl+C with nothing selected interrupts `ping -t 127.0.0.1`. Ctrl+V pastes.
+- [ ] `choice /c YN` → `y` answers it. (A capital `Y` typed with Shift doesn't yet: a known limit.)
+- [ ] Drag the panel's top edge, collapse it, maximize it, restart the app → it comes back as you left it.
+- [ ] The terminal follows the light or dark theme and lets the window's background show through.
+
+**5. Stop, Rerun, Close** · 0.0.2 · Claude tried by script: Stop ended a `ping -t` nested under pwsh and cmd with no `ping.exe` left, Rerun restarted it in the same tab, Close removed the tab
+- [ ] Run `ping -t 127.0.0.1`, Stop → the tab shows Stopped at once and Task Manager has no `PING.EXE`.
+- [ ] Rerun → it starts again in the same tab from a clean screen. Close on a finished tab removes it.
+- [ ] Two runs at once (`ping -n 10 127.0.0.1` twice) → each tab keeps its own output and state.
+
+**6. Hidden window and quitting** · 0.0.2 · Claude tried by script: all 20 replies of `ping -n 20` showed once after hiding and showing the window; forcing the app's process to end during a run left no process (Quit from the tray not tried)
+- [ ] Run `ping -n 20 127.0.0.1`, close the window to the tray, bring it back after a few seconds → every reply is there, in order, once.
+- [ ] Run `ping -t 127.0.0.1`, Quit from the tray → no `PING.EXE` or `cmd.exe` of it is left.
+
+**7. sudo** · 0.0.2 · Claude tried with Fuzen approving the prompts: the elevated `whoami` printed High Mandatory Level in the tab; Stop ended an elevated `ping -t`
+- [ ] `sudo cmd /c "whoami /groups | findstr High"` → Windows asks; after approving, `High Mandatory Level` shows in the tab.

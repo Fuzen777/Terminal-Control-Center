@@ -1,14 +1,17 @@
 //! The Tauri app: the window, the plugins, and the commands that expose `tcc_core` to the UI.
 
+mod runs;
 mod title_bar;
 mod tray;
 
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 use tcc_core::app_info::AppInfo;
+use tcc_core::runner::RunManager;
 use tcc_core::windows_build::windows_build;
 
 /// How long the hidden main window waits for the UI to show it before showing itself, so a UI that fails to start
@@ -72,6 +75,12 @@ pub fn run() {
             // Mica needs Windows 11; on Windows 10 this fails and the UI paints its own background.
             let has_mica = window_vibrancy::apply_mica(&window, None).is_ok();
             app.manage(Backdrop { has_mica });
+            app.manage(runs::Runs(RunManager::new(Arc::new(runs::RunEvents(
+                app.handle().clone(),
+            )))));
+            app.manage(runs::Runs(RunManager::new(Arc::new(runs::RunEvents(
+                app.handle().clone(),
+            )))));
             // Without a tray icon the window could never come back once hidden, so closing it then quits (below).
             app.manage(tray::Tray {
                 shown: tray::show(app.handle()).is_ok(),
@@ -92,7 +101,22 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             title_bar::place_maximize_button,
+            runs::list_runs,
+            runs::run_command_line,
+            runs::attach_run,
+            runs::detach_run,
+            runs::write_run,
+            runs::resize_run,
+            runs::stop_run,
+            runs::restart_run,
+            runs::close_run,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Runs end with the app in any case, as their jobs close; stopping them first is the orderly way.
+            if let RunEvent::Exit = event {
+                app.state::<runs::Runs>().0.stop_all();
+            }
+        });
 }

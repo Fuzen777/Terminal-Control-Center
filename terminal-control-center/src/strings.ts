@@ -7,6 +7,30 @@ export const strings = {
   version: (version: string) => `Version ${version}`,
   errors: {
     unexpected: "Something went wrong.",
+    /** In a plain browser, where the UI is only looked at. */
+    needsApp: "Runs need the app.",
+  },
+  runs: {
+    /** The panel of run tabs, as screen readers name it. */
+    panel: "Runs",
+    stop: "Stop",
+    rerun: "Rerun",
+    close: "Close",
+    collapse: "Collapse",
+    expand: "Expand",
+    maximize: "Maximize",
+    restore: "Restore",
+    /** The line between the list and the panel, which drags to resize it. */
+    resize: "Resize",
+    running: "Running",
+    succeeded: "Succeeded",
+    failed: (exitCode: number | null) => (exitCode === null ? "Failed" : `Failed with Exit Code ${exitCode}`),
+    stopped: "Stopped",
+  },
+  /** Development builds only: the field above the terminal panel. */
+  commandLine: {
+    label: "Command Line",
+    placeholder: "Run with cmd…",
   },
   window: {
     minimize: "Minimize",
