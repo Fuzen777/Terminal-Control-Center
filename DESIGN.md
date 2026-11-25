@@ -1,0 +1,61 @@
+---
+type: Agent Instructions
+---
+# Terminal Control Center Design Reference
+
+> [!abstract]
+> This app's declarations and surfaces. Everything else follows the workspace's shared `DESIGN.md` (`C:\Users\Fuzen\Coding\DESIGN.md`); where the two differ, this file wins.
+
+## Declarations
+
+| Declaration | Choice |
+| --- | --- |
+| Signature color | Blue: Fill `#155dfc`, Text `#51a2ff`. Settings → Appearance → Accent Color as in Tsundoku, with Blue as the default (M8) |
+| Density | Compact |
+| Icon set | lucide |
+| Touch support | No |
+| Themes | Dark and light, following Windows by default, as in Tsundoku: the tokens carry both |
+| Deviations | Tsundoku's Windows 11 layout (Mica, title bar drawn by the app), with its translucent layers rather than the shared neutral ladder. The terminal's ANSI colors are the script's own output, not design tokens; it has one palette per theme |
+
+---
+
+## Color
+
+Every color is a token in the `@theme` block of `terminal-control-center/src/index.css`, written `light-dark(light, dark)`. Tailwind turns each one into utilities (`bg-surface`, `text-fg-muted`, `border-line`…). Never write a raw color in a component.
+
+Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `dark` picks one, and without it both stay, following Windows. Never use `prefers-color-scheme` or Tailwind's `dark:` variant; a color that differs between themes is a token.
+
+> [!info]
+> With Mica, the window itself is the background: surfaces are translucent so it shows through. `<html data-backdrop="mica">` makes the page transparent; `solid` (Windows 10) paints `--color-bg` instead.
+
+### Role Mapping
+
+| Role | Token | Usage |
+| --- | --- | --- |
+| Page | `--color-bg` | Painted only without Mica (Windows 10) |
+| Content layer | `--color-surface` | The content area, panels: sunk below the window in both themes |
+| Surface | `--color-card` | Cards, one step above the content area |
+| Control | `--color-input`, `--color-input-hover` | Inputs, secondary buttons, hovered and selected rows |
+| Border | `--color-line`, `--color-line-strong` | Dividers and outlines; strong for emphasis |
+| Text Primary, Secondary, Muted | `--color-fg`, `--color-fg-secondary`, `--color-fg-muted` | Primary text; supporting details; labels, empty states and placeholders |
+| Signature Text | `--color-accent`, `--color-accent-hover` | `light-dark(#1447e6, #51a2ff)`: focus outlines, the current navigation item's pill, links, the favorite star |
+| Signature Fill | `--color-accent-fill`, `--color-accent-fill-hover`, `--color-on-accent` | `#155dfc`, under white text: primary buttons, the selected segment, count badges |
+| Error | `--color-danger`, `--color-danger-fill`, `--color-danger-fill-hover`, `--color-on-danger` | Errors, a failed run, destructive actions |
+| Close | `--color-close`, `--color-close-pressed`, `--color-on-close` | The title bar's Close under the pointer: Windows' own red |
+| Warning | `--color-warning` | Warnings that don't block |
+| Success | `--color-success` | A run that succeeded, always with an icon |
+
+> [!tip]
+> When one color would serve two distinct roles, add a token rather than sharing one.
+
+---
+
+## Layout
+
+- The window has no frame of its own: the UI draws the title bar, 56 px high. The app's name sits at the top left over the sidebar; Minimize, Maximize and Close sit at the top right, with Windows' own glyphs. The title bar's empty space moves the window.
+- The sidebar is a 240 px column under the app's name. It will hold Favorites, Running, Recent and the roots' tree (M2).
+- The content layer fills the rest, under the title bar: `--color-surface` with a Border along its top and left and a rounded top-left corner, as in Windows' own Settings app. The entry list goes there (M2), the terminal panel along its bottom (M1), and the details panel (`DetailsDock`) along its bottom edge.
+
+## App Icon
+
+A placeholder until Fuzen provides one: a `>_` prompt in the signature blue on a dark rounded square (`src-tauri/icons/source.svg`, rendered to 1024 px, then `npm run tauri icon`).

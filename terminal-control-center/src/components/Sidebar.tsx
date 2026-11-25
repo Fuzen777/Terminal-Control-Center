@@ -1,0 +1,74 @@
+import type { ReactNode } from "react"
+import type { LucideIcon } from "lucide-react"
+import { classes } from "./styles"
+
+interface SidebarProps {
+  /** What the sidebar lists, as screen readers name it. */
+  label: string
+  /** Its groups (`SidebarGroup`). */
+  children?: ReactNode
+  /** Its place in the window's grid. */
+  className?: string
+}
+
+/** The column under the app's name: groups of items to jump to, scrolling when they don't fit. */
+export function Sidebar({ label, children, className }: SidebarProps) {
+  return (
+    <nav aria-label={label} className={classes("flex min-h-0 flex-col gap-3 overflow-y-auto px-2 pb-3 *:shrink-0", className)}>
+      {children}
+    </nav>
+  )
+}
+
+interface SidebarGroupProps {
+  title: string
+  children?: ReactNode
+}
+
+/** A titled group of the sidebar's items. */
+export function SidebarGroup({ title, children }: SidebarGroupProps) {
+  return (
+    <section className="flex flex-col gap-0.5">
+      <h2 className="truncate px-3 pt-1 pb-0.5 text-xs font-semibold text-fg-secondary">{title}</h2>
+      <ul className="flex flex-col gap-0.5">{children}</ul>
+    </section>
+  )
+}
+
+interface SidebarItemProps {
+  label: string
+  icon?: LucideIcon
+  /** How many it holds, at its right end. */
+  count?: number
+  /** Whether it's the one shown. */
+  current?: boolean
+  /** One level further in, under the item above. */
+  nested?: boolean
+  /** Its hover text, when the label alone doesn't say enough. */
+  hint?: string
+  onSelect: () => void
+}
+
+/** One of the sidebar's items: a long label cut short, then how many it holds. A plain button rather than a `<Button>`,
+ * since it's a full-width row (DESIGN.md → Buttons). */
+export function SidebarItem({ label, icon: Icon, count, current = false, nested = false, hint, onSelect }: SidebarItemProps) {
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={current ? "location" : undefined}
+        title={hint ?? label}
+        onClick={onSelect}
+        className={classes(
+          "flex h-7 w-full items-center gap-2 rounded-md pr-3 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+          nested ? "pl-7" : "pl-3",
+          current ? "font-medium text-fg" : "text-fg-muted hover:bg-input hover:text-fg",
+        )}
+      >
+        {Icon && <Icon size={14} className="shrink-0" />}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {count !== undefined && <span className="shrink-0 text-xs font-normal text-fg-muted tabular-nums">{count}</span>}
+      </button>
+    </li>
+  )
+}

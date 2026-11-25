@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+/*
+  Theme tokens (DESIGN.md → Color). Each value is light-dark(light, dark), so the UI follows the theme picked in
+  Settings → Appearance, or Windows' (data-theme, below).
+  Defining them in @theme makes Tailwind generate utilities from them: bg-surface, text-fg-muted, border-line…
+*/
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  /* Windows' icon font, for the caption buttons' glyphs (WindowControls.tsx): Segoe MDL2 Assets on Windows 10 */
+  --font-caption: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+
+  /* Window background, only painted without Mica (Windows 10) */
+  --color-bg: light-dark(#f3f3f3, #202020);
+  /* The content area and panels: sunk below the window in both themes, a light gray well in light mode
+     (DESIGN.md → Light Mode, Dark Mode) */
+  --color-surface: light-dark(rgb(0 0 0 / 0.035), rgb(0 0 0 / 0.45));
+  /* Cards, one step above the content area: nearly white in light mode */
+  --color-card: light-dark(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.04));
+  /* Inputs, secondary buttons, hovered and selected rows: a gray step on a card in light mode */
+  --color-input: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.075));
+  --color-input-hover: light-dark(rgb(0 0 0 / 0.075), rgb(255 255 255 / 0.11));
+  /* Borders and dividers */
+  --color-line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
+  --color-line-strong: light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.24));
+  /* Text: primary, secondary (supporting details), muted (labels, empty states, placeholders) */
+  --color-fg: light-dark(#1b1b1b, #f2f2f2);
+  --color-fg-secondary: light-dark(#575757, #a3a3a3);
+  --color-fg-muted: light-dark(#767676, #808080);
+  /* Accent, the signature blue (DESIGN.md → Signature Color), for marks and text: focus outlines, the selected
+     navigation item's pill, progress bars, links, checkboxes, the favorite star */
+  --color-accent: light-dark(#1447e6, #51a2ff);
+  --color-accent-hover: light-dark(#193cb8, #8ec5ff);
+  /* Filled accent, under text-on-accent: primary buttons, the selected segment, count badges */
+  --color-accent-fill: light-dark(#155dfc, #155dfc);
+  --color-accent-fill-hover: light-dark(#1447e6, #2b7fff);
+  --color-on-accent: light-dark(#ffffff, #ffffff);
+  /* Destructive, for text and icons: an error under a field, a destructive menu item, an error message's icon */
+  --color-danger: light-dark(#b3261e, #f87171);
+  /* Filled destructive, under text-on-danger: the danger button */
+  --color-danger-fill: light-dark(#b3261e, #8f1d1d);
+  --color-danger-fill-hover: light-dark(#931f19, #a32424);
+  --color-on-danger: light-dark(#ffffff, #ffffff);
+  /* Close in the title bar under the pointer, and pressed: Windows' own red, in both themes */
+  --color-close: light-dark(#c42b1c, #c42b1c);
+  --color-close-pressed: light-dark(rgb(196 43 28 / 0.9), rgb(196 43 28 / 0.9));
+  --color-on-close: light-dark(#ffffff, #ffffff);
+  /* Needs attention without blocking */
+  --color-warning: light-dark(#9a5b00, #e8b04a);
+  /* Something finished well, such as a run that exited with 0 */
+  --color-success: light-dark(#0f7b0f, #6ccb5f);
+
+  /* A progress bar's slider, for work whose length isn't known (ProgressBar.tsx) */
+  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+  @keyframes indeterminate {
+    from {
+      translate: -100%;
+    }
+    to {
+      translate: 300%;
+    }
+  }
+
+  /* A tooltip fading in (Tooltip.tsx) */
+  --animate-tooltip-in: tooltip-in 100ms ease-out;
+  @keyframes tooltip-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* A view fading in as its tab opens it (App.tsx) */
+  --animate-view-in: view-in 150ms ease-out;
+  @keyframes view-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Fluent's decelerate curve, as Windows' panes open: quick at first, then settling. What opens and closes
+     (ease-decelerate): the sidebar, folds, the details panel, the tabs' line (DESIGN.md → Motion) */
+  --ease-decelerate: cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+/* Light or Dark picks one side of every light-dark(); without data-theme both stay, so the UI follows Windows.
+   Settings → Appearance sets it (M8). */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--color-fg);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  /* An app, not a document: text isn't selectable unless a component opts in with select-text. */
+  user-select: none;
+  cursor: default;
+}
+
+/* With Mica the window itself is the background (src-tauri/src/lib.rs, src/main.tsx). */
+:root[data-backdrop="mica"] body {
+  background: transparent;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+/*
+  A native select's list is painted from its options' colors, not the theme's. The select's own
+  background (--color-input) is see-through, so in dark mode the list fell back to white under
+  light text. Opaque theme colors keep it readable either way; the hovered option keeps Windows' highlight.
+*/
+option,
+optgroup {
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+}
+
+/*
+  Scrollbars, as Windows 11's own: a slim rounded thumb with no rail or arrows under it, widening under the pointer
+  (DESIGN.md → Layout). The bar keeps its 10 px of room, which `scrollbar-gutter: stable` reserves in the views, so
+  the thumb's width never moves what's beside it.
+*/
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* 4 px wide inside its 10 px (a transparent border around it), 6 px under the pointer or while it's dragged. */
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: padding-box;
+  background-color: light-dark(rgb(0 0 0 / 0.3), rgb(255 255 255 / 0.3));
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5));
+}

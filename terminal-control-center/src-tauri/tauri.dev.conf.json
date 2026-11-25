@@ -1,0 +1,5 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Terminal Control Center Dev",
+  "identifier": "io.github.fuzen777.terminal-control-center.dev"
+}

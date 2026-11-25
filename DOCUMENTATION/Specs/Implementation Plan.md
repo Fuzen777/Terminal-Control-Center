@@ -18,7 +18,7 @@ type: Spec
 
 ### Progress
 
-- [ ] M0 Scaffold and Shell
+- [x] M0 Scaffold and Shell
 - [ ] M1 Runner and Terminal
 - [ ] M2 Roots, Index and Entry List
 - [ ] M3 Running Entries and History
