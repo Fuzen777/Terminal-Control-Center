@@ -165,8 +165,7 @@ mod tests {
         FoundEntry {
             task: None,
             name: name.into(),
-            summary: String::new(),
-            description: String::new(),
+            ..FoundEntry::default()
         }
     }
 

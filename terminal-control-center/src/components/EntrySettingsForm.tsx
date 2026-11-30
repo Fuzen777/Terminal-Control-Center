@@ -1,17 +1,31 @@
 import { useId, useState } from "react"
 import type { Entry } from "../bindings/Entry"
 import type { EntrySetting } from "../bindings/EntrySetting"
+import type { ProviderId } from "../bindings/ProviderId"
 import type { RunMode } from "../bindings/RunMode"
 import { strings } from "../strings"
 import { Checkbox, TextInput } from "./Field"
 import { SegmentedControl } from "./SegmentedControl"
 
-/** The run modes, with those the app can't run yet (Detached comes in M5, Elevated in M6). */
-const RUN_MODES: readonly { value: RunMode; ready: boolean }[] = [
-  { value: "terminal", ready: true },
-  { value: "detached", ready: false },
-  { value: "elevated", ready: false },
-]
+/** The run modes, in their segmented control's order. */
+const RUN_MODES: readonly RunMode[] = ["terminal", "detached", "elevated"]
+
+/** Why a run mode can't be picked for an entry of `provider`, as its hover text; none when it can. Elevated comes in
+ * M6; an AutoHotkey script only ever opens through its file association, with no terminal. */
+function unavailableMode(mode: RunMode, provider: ProviderId): string | undefined {
+  if (mode === "elevated") return strings.entrySettings.comingLater
+  if (provider === "autoHotkey" && mode !== "detached") return strings.entrySettings.notForThisType
+  return undefined
+}
+
+/** The types whose Interpreter can be set. */
+const WITH_INTERPRETER = ["powerShell", "python"] as const
+
+type TypeWithInterpreter = (typeof WITH_INTERPRETER)[number]
+
+function hasInterpreter(provider: ProviderId): provider is TypeWithInterpreter {
+  return (WITH_INTERPRETER as readonly ProviderId[]).includes(provider)
+}
 
 interface EntrySettingsFormProps {
   entry: Entry
@@ -51,12 +65,12 @@ export function EntrySettingsForm({ entry, onChange }: EntrySettingsFormProps) {
               monospace
               onSave={(value) => onChange({ kind: "folder", value: text(value) })}
             />
-            {entry.provider === "powerShell" && (
+            {hasInterpreter(entry.provider) && (
               <SavedTextField
                 label={strings.entrySettings.interpreter}
-                hint={strings.entrySettings.interpreterHint}
+                hint={strings.entrySettings.interpreterHints[entry.provider]}
                 value={settings.interpreter ?? ""}
-                placeholder={strings.entrySettings.interpreterPlaceholder}
+                placeholder={strings.entrySettings.interpreterPlaceholders[entry.provider]}
                 monospace
                 onSave={(value) => onChange({ kind: "interpreter", value: text(value) })}
               />
@@ -66,12 +80,15 @@ export function EntrySettingsForm({ entry, onChange }: EntrySettingsFormProps) {
         <span className="text-fg-muted">{strings.entrySettings.runMode}</span>
         <SegmentedControl
           label={strings.entrySettings.runMode}
-          options={RUN_MODES.map(({ value, ready }) => ({
-            value,
-            label: strings.entrySettings.modes[value],
-            hint: ready ? undefined : strings.entrySettings.comingLater,
-            disabled: !ready,
-          }))}
+          options={RUN_MODES.map((value) => {
+            const unavailable = unavailableMode(value, entry.provider)
+            return {
+              value,
+              label: strings.entrySettings.modes[value],
+              hint: unavailable,
+              disabled: unavailable !== undefined,
+            }
+          })}
           value={entry.mode}
           onChange={(mode) => onChange({ kind: "mode", value: mode })}
         />

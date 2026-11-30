@@ -25,7 +25,7 @@ const MIGRATIONS: &[&str] = &[
     // 2: the runs of entries (history.rs), and the arguments each entry last ran with. `task` is '' for an entry that
     // isn't a task, so it can be part of a key. `started` is UTC, ISO 8601 with milliseconds, which sorts by time;
     // `duration_ms` and `exit_code` are null while it runs, and `exit_code` also when it couldn't be read. `outcome` is
-    // `running`, `succeeded`, `failed` or `stopped` (later `cancelled` and `detached`).
+    // `running`, `succeeded`, `failed` or `stopped` (later `cancelled`, and `detached` from version 3 on).
     "CREATE TABLE runs (
         id INTEGER PRIMARY KEY,
         root_id TEXT NOT NULL,
@@ -46,6 +46,9 @@ const MIGRATIONS: &[&str] = &[
         arguments TEXT NOT NULL,
         PRIMARY KEY (root_id, path, task)
     );",
+    // 3: entries cached before 0.0.6 lack what M5's scan reads (a batch file's wrapped script, a Cargo workspace), so
+    // every file is read once more.
+    "DELETE FROM index_cache;",
 ];
 
 #[derive(Debug, thiserror::Error, PartialEq)]

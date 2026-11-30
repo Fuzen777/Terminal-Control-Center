@@ -3,8 +3,7 @@
 
 use tauri::State;
 use tcc_core::index::EntryKey;
-use tcc_core::launch::{EntryDetails, EntryError, Launcher, RunRequest};
-use tcc_core::runner::RunInfo;
+use tcc_core::launch::{EntryDetails, EntryError, Launcher, RunRequest, RunStart};
 
 use crate::library::Library;
 use crate::runs::Runs;
@@ -19,13 +18,14 @@ fn launcher<'a>(library: &'a Library, runs: &'a Runs) -> Launcher<'a> {
     }
 }
 
-/// Starts the entry in a new tab, or returns its run in progress for the UI to show (unless Run Another).
+/// Starts the entry in a new tab, or returns its run in progress for the UI to show (unless Run Another); a Detached
+/// entry starts with no tab.
 #[tauri::command]
 pub async fn run_entry(
     library: State<'_, Library>,
     runs: State<'_, Runs>,
     request: RunRequest,
-) -> Result<RunInfo, EntryError> {
+) -> Result<RunStart, EntryError> {
     launcher(&library, &runs).run(request)
 }
 

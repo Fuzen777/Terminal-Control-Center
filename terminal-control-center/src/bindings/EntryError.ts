@@ -3,4 +3,4 @@
 /**
  * Why an entry couldn't run or be opened. The UI words each kind.
  */
-export type EntryError = { "kind": "unknownEntry" } | { "kind": "unsafeName", name: string, character: string, } | { "kind": "notStarted", detail: string, } | { "kind": "notOpened", detail: string, };
+export type EntryError = { "kind": "unknownEntry" } | { "kind": "unsafeName", name: string, character: string, } | { "kind": "missingProgram", program: string, } | { "kind": "notStarted", detail: string, } | { "kind": "notOpened", detail: string, };

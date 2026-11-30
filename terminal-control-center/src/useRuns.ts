@@ -4,6 +4,7 @@ import { closeRun, listRuns, onRunChanged, queryKeys, restartRun, runCommandLine
 import type { RunId } from "./bindings/RunId"
 import type { RunInfo } from "./bindings/RunInfo"
 import type { RunRequest } from "./bindings/RunRequest"
+import type { RunStart } from "./bindings/RunStart"
 import { disposeTerminal, reattachTerminal } from "./terminals"
 
 /** The runs list with `run` in it, in place of its earlier state, or at the end when it's new. */
@@ -41,12 +42,23 @@ export function useRuns() {
     }
   }, [queryClient])
 
-  /** Runs an entry, or shows its run in progress: either way its tab becomes the one shown. */
-  const startEntry = useCallback(async (request: RunRequest) => {
-    const run = await runEntry(request)
-    setRuns((list) => withRun(list, run))
-    setActiveRun(run.id)
-  }, [])
+  /** Runs an entry, or shows its run in progress: either way its tab becomes the one shown. A Detached entry opens no
+   * tab; its row and details read the history again, since no `run-changed` follows. Gives what the run did. */
+  const startEntry = useCallback(
+    async (request: RunRequest): Promise<RunStart> => {
+      const started = await runEntry(request)
+      if (started.kind === "detached") {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
+        void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
+        return started
+      }
+      const { run } = started
+      setRuns((list) => withRun(list, run))
+      setActiveRun(run.id)
+      return started
+    },
+    [queryClient],
+  )
 
   const startCommandLine = useCallback(async (text: string) => {
     const run = await runCommandLine(text)

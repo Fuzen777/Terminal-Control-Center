@@ -7,11 +7,14 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::config::RunMode;
 use crate::history::{EntryHistory, History};
 use crate::index::{Entry, EntryKey, Index};
 use crate::providers::{self, RunOverrides};
 use crate::roots::Root;
-use crate::runner::{RunInfo, RunManager, SpawnSpec, arguments};
+use crate::runner::environment::fresh_environment;
+use crate::runner::interpreters::{self, MissingProgram};
+use crate::runner::{RunInfo, RunManager, SpawnSpec, arguments, detached};
 use crate::settings::SettingsStore;
 
 /// Why an entry couldn't run or be opened. The UI words each kind.
@@ -28,6 +31,9 @@ pub enum EntryError {
     /// `cmd` would read `character` in `name` (a file's or a task's) as its own.
     #[error("{name} holds {character}, which cmd misreads")]
     UnsafeName { name: String, character: String },
+    /// The program the run needs (`py`, `bash`, `AutoHotkey`) isn't installed.
+    #[error("{program} isn't installed")]
+    MissingProgram { program: String },
     #[error("{detail}")]
     NotStarted { detail: String },
     #[error("{detail}")]
@@ -57,6 +63,17 @@ pub struct RunRequest {
     pub another: bool,
     /// The tab's title: the entry's name line.
     pub title: String,
+}
+
+/// What running an entry did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[ts(export)]
+pub enum RunStart {
+    /// It runs in a tab: a new run, or the one already in progress.
+    Tab { run: RunInfo },
+    /// It was started Detached: no tab, nothing more to hear of it.
+    Detached,
 }
 
 /// The file an entry is in.
@@ -112,6 +129,7 @@ pub fn spawn_spec(root: &Root, entry: &Entry, arguments: &str) -> Result<SpawnSp
             .as_deref()
             .map(|folder| config_folder(root, folder)),
         interpreter: entry.settings.interpreter.clone(),
+        mode: entry.mode,
     };
     provider.spawn_spec(
         &entry_file(root, &entry.key),
@@ -172,21 +190,62 @@ impl Launcher<'_> {
             .unwrap_or_default()
     }
 
-    /// Starts the entry, or, when it is already running and `another` isn't asked, returns that run for the UI to show.
-    pub fn run(&self, request: RunRequest) -> Result<RunInfo, EntryError> {
+    /// Starts the entry, or, when it is already running in a tab and `another` isn't asked, returns that run for the
+    /// UI to show. A Detached entry (and an AutoHotkey script, always) starts with no tab, every time.
+    pub fn run(&self, request: RunRequest) -> Result<RunStart, EntryError> {
         if !request.another
             && let Some(running) = self.runs.running_run_of(&request.entry)
         {
-            return Ok(running);
+            return Ok(RunStart::Tab { run: running });
         }
         let (root, entry) = self.find(&request.entry)?;
         let arguments = self.arguments(&request.entry, request.arguments);
-        let spec = spawn_spec(&root, &entry, &arguments)?;
+        let mut spec = spawn_spec(&root, &entry, &arguments)?;
+        let provider = providers::of(entry.provider);
+        if provider.is_some_and(|provider| provider.opens_by_association()) {
+            detached::open(&spec.program, &spec.arguments, &spec.folder).map_err(|error| {
+                match error {
+                    // Only AutoHotkey scripts open by association.
+                    detached::OpenError::NoAssociation => EntryError::MissingProgram {
+                        program: "AutoHotkey".to_owned(),
+                    },
+                    detached::OpenError::Failed(detail) => EntryError::NotStarted { detail },
+                }
+            })?;
+            return self.record_detached(&request.entry, &arguments);
+        }
+        let environment = fresh_environment();
+        let path_variable = interpreters::path_variable(&environment);
+        let missing = |MissingProgram(program)| EntryError::MissingProgram { program };
+        if let Some(needed) = provider.and_then(|provider| provider.needs()) {
+            interpreters::resolve(Path::new(needed), path_variable, &spec.folder)
+                .map_err(missing)?;
+        }
+        spec.program =
+            interpreters::resolve(&spec.program, path_variable, &spec.folder).map_err(missing)?;
+        if entry.mode == RunMode::Detached {
+            detached::start(&spec).map_err(|error| EntryError::NotStarted {
+                detail: error.to_string(),
+            })?;
+            return self.record_detached(&request.entry, &arguments);
+        }
         self.runs
             .start(request.title, spec, Some(request.entry), arguments)
+            .map(|run| RunStart::Tab { run })
             .map_err(|error| EntryError::NotStarted {
                 detail: error.to_string(),
             })
+    }
+
+    fn record_detached(&self, key: &EntryKey, arguments: &str) -> Result<RunStart, EntryError> {
+        if let Err(error) = self
+            .history
+            .detached(key, arguments, crate::runner::now_ms())
+        {
+            // It runs; only its line in the history is missing.
+            eprintln!("Couldn't record the run of {}: {error}", key.path);
+        }
+        Ok(RunStart::Detached)
     }
 
     /// What the details show of `key`.
@@ -341,14 +400,17 @@ mod tests {
         };
         let key = index.snapshot().entries[0].key.clone();
 
-        let run = launcher
+        let RunStart::Tab { run } = launcher
             .run(RunRequest {
                 entry: key.clone(),
                 arguments: Some(r#""two words""#.into()),
                 another: false,
                 title: "Where".into(),
             })
-            .unwrap();
+            .unwrap()
+        else {
+            panic!("a batch file runs in a tab");
+        };
         let output = Collector::default();
         runs.attach(run.id, Box::new(output.clone())).unwrap();
         let ended = ends.recv_timeout(TIME_LIMIT).unwrap_or_else(|_| {

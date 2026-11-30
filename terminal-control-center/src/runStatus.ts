@@ -1,4 +1,4 @@
-import { CircleCheck, CircleStop, CircleX, Loader2, type LucideIcon } from "lucide-react"
+import { CircleArrowOutUpRight, CircleCheck, CircleStop, CircleX, Loader2, type LucideIcon } from "lucide-react"
 import type { RunOutcome } from "./bindings/RunOutcome"
 import type { RunState } from "./bindings/RunState"
 import { strings } from "./strings"
@@ -21,5 +21,7 @@ export function runStatus(state: RunState | RunOutcome, exitCode: number | null)
       return { icon: CircleX, label: strings.runs.failed(exitCode), className: "text-danger" }
     case "stopped":
       return { icon: CircleStop, label: strings.runs.stopped, className: "text-fg-muted" }
+    case "detached":
+      return { icon: CircleArrowOutUpRight, label: strings.runs.started, className: "text-fg-muted" }
   }
 }

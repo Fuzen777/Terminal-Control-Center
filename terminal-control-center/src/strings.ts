@@ -26,6 +26,10 @@ export const strings = {
     succeeded: "Succeeded",
     failed: (exitCode: number | null) => (exitCode === null ? "Failed" : `Failed with Exit Code ${exitCode}`),
     stopped: "Stopped",
+    /** A Detached run, which has no end the app hears of. */
+    started: "Started",
+    /** The toast after a Detached run starts. */
+    startedEntry: (name: string) => `Started ${name}`,
   },
   /** When something happened, as the list and the details say it. */
   time: {
@@ -169,6 +173,8 @@ export const strings = {
       unsafeName: (name: string, character: string) =>
         `cmd misreads the ${character} in ${name}. Rename it without ${character} to run it.`,
       notStarted: "Couldn't start the run.",
+      missingProgram: (program: string) =>
+        `Couldn't find ${program}. Install ${installName(program)}, then try again.`,
       notOpened: "Couldn't open it.",
       notCopied: "Couldn't copy to the clipboard.",
     },
@@ -205,9 +211,15 @@ export const strings = {
     },
     /** A run mode the app can't run yet, as its hover text. */
     comingLater: "Coming Later",
+    /** A run mode the entry's type can't run in, as its hover text. */
+    notForThisType: "Not for This Type",
     interpreter: "Interpreter",
-    interpreterPlaceholder: "pwsh",
-    interpreterHint: "The program it runs with: pwsh is PowerShell 7.",
+    /** What the Interpreter field holds when empty, per type that has one. */
+    interpreterPlaceholders: { powerShell: "pwsh", python: "py" },
+    interpreterHints: {
+      powerShell: "The program it runs with: pwsh is PowerShell 7.",
+      python: "The program it runs with: py, python, or a virtual environment's python.exe.",
+    },
     confirm: "Confirm Before Running",
   },
   presets: {
@@ -287,4 +299,28 @@ export const strings = {
       notSaved: "Couldn't save the settings. Try again.",
     },
   },
+  /** Settings → Sources: each script type on or off. */
+  sources: {
+    title: "Sources",
+    hint: "A type that is off is never searched for or read. A root's .tcc.toml can override these in its [types] table.",
+    entryCount: (count: number) => (count === 1 ? "1 Entry" : `${count} Entries`),
+    off: "Off",
+    notSaved: "Couldn't save the setting. Try again.",
+  },
+}
+
+/** What to install when a run's program is missing, by the name the run gave it. */
+function installName(program: string): string {
+  const known: Record<string, string> = {
+    pwsh: "PowerShell 7",
+    powershell: "Windows PowerShell",
+    py: "Python with its py launcher",
+    python: "Python",
+    bash: "Git for Windows",
+    cargo: "Rust",
+    dotnet: "the .NET SDK",
+    npm: "Node.js",
+    AutoHotkey: "AutoHotkey",
+  }
+  return known[program] ?? program
 }

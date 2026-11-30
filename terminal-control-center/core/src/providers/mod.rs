@@ -1,9 +1,15 @@
 //! The script types: each provider says which files it reads and how a file becomes entries, with their
 //! descriptions. A new type is one module here, added to `ALL`.
 
+mod autohotkey;
+mod bash;
 mod batch;
+mod cargo;
+mod dotnet;
 mod npm;
 mod powershell;
+mod python;
+mod vbscript;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -11,12 +17,19 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::config::RunMode;
 use crate::launch::EntryError;
 use crate::runner::SpawnSpec;
 
+pub use autohotkey::AutoHotkey;
+pub use bash::Bash;
 pub use batch::Batch;
+pub use cargo::Cargo;
+pub use dotnet::DotNet;
 pub use npm::Npm;
 pub use powershell::PowerShell;
+pub use python::Python;
+pub use vbscript::VbScript;
 
 /// A script type, which Settings → Sources switches on or off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
@@ -83,18 +96,22 @@ impl ProviderId {
 pub struct ParsedFile<'a> {
     /// Relative to the root, with forward slashes.
     pub path: &'a str,
+    /// The whole path, for a provider whose entries depend on the files beside this one (Cargo's `src/main.rs`).
+    pub absolute: &'a Path,
     pub text: &'a str,
 }
 
-/// What an entry's settings change in how it starts: where it runs, and what runs a PowerShell script.
+/// What an entry's settings change in how it starts: where it runs, what runs a PowerShell or Python script, and the
+/// mode it runs in (VBScript runs with another program in a terminal).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunOverrides {
     pub folder: Option<std::path::PathBuf>,
     pub interpreter: Option<String>,
+    pub mode: RunMode,
 }
 
 /// An entry as a provider finds it in a file, before the index gives it its root and its place.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FoundEntry {
     /// The task inside a manifest (an npm script); none for a script, which is one entry.
@@ -103,6 +120,14 @@ pub struct FoundEntry {
     /// The description's first sentence, for the list.
     pub summary: String,
     pub description: String,
+    /// For a batch file that only starts a PowerShell script beside it: that script's file name. The index leaves the
+    /// batch file out when it has the script (`Index::scan`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wraps: Option<String>,
+    /// For a Cargo task: whether its `Cargo.toml` holds a `[workspace]`, whose folders' own manifests then give no
+    /// entries.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub workspace: bool,
 }
 
 impl FoundEntry {
@@ -118,6 +143,18 @@ impl FoundEntry {
             name,
             summary: crate::text::first_sentence(&description),
             description,
+            ..Self::default()
+        }
+    }
+
+    /// A task with a stock description (`cargo build`, `dotnet test`), named after the task.
+    fn stock_task(task: &str, description: &str) -> Self {
+        Self {
+            task: Some(task.to_owned()),
+            name: task.to_owned(),
+            summary: crate::text::first_sentence(description),
+            description: description.to_owned(),
+            ..Self::default()
         }
     }
 }
@@ -128,6 +165,19 @@ pub trait Provider: Sync {
     fn claims(&self, file_name: &str) -> bool;
     /// The entries a file holds: one for a script, one per task for a manifest.
     fn parse(&self, file: &ParsedFile) -> Vec<FoundEntry>;
+    /// The mode its entries run in unless their settings say otherwise.
+    fn default_mode(&self) -> RunMode {
+        RunMode::Terminal
+    }
+    /// A program its runs need besides the one they start: `npm`, which runs through `cmd`.
+    fn needs(&self) -> Option<&'static str> {
+        None
+    }
+    /// Whether its entries start through Windows' file association rather than a program of their own (AutoHotkey):
+    /// such a run is always Detached, and its spec's program is the file itself.
+    fn opens_by_association(&self) -> bool {
+        false
+    }
     /// How the entry in `file` (its `task`, for a manifest) starts with `arguments` and its settings' `overrides`.
     fn spawn_spec(
         &self,
@@ -166,8 +216,28 @@ fn cmd_unsafe_character(text: &str) -> Option<char> {
     })
 }
 
-/// Every provider built so far.
-pub static ALL: [&dyn Provider; 3] = [&PowerShell, &Batch, &Npm];
+/// Every provider of a file type: all but registry files (M6) and custom commands, which come from the config.
+pub static ALL: [&dyn Provider; 9] = [
+    &PowerShell,
+    &Batch,
+    &VbScript,
+    &AutoHotkey,
+    &Bash,
+    &Python,
+    &Npm,
+    &Cargo,
+    &DotNet,
+];
+
+/// The provider of `id`, if it reads files.
+pub fn of(id: ProviderId) -> Option<&'static dyn Provider> {
+    ALL.iter().copied().find(|provider| provider.id() == id)
+}
+
+/// The script's name as its folder's files call it: the part after the last `/`.
+fn file_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
 
 /// Whether `file_name` ends with `extension` (with its dot), whatever its case.
 fn has_extension(file_name: &str, extension: &str) -> bool {

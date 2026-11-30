@@ -68,6 +68,10 @@ pub struct Entry {
     #[serde(skip)]
     #[ts(skip)]
     pub confirm_by_default: bool,
+    /// What `mode` is when the config doesn't say: its type's (`Provider::default_mode`).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub mode_by_default: RunMode,
     /// Its latest run, from the history (`History::annotate`).
     pub last_run: Option<PastRun>,
     pub run_count: u32,
@@ -254,9 +258,11 @@ impl Index {
         let files = walk::walk(&root.path, &enabled, &configure::ignore_set(ignore));
         let file_count = files.len();
         let (read_files, refreshed) = self.cache.refresh(&root.id, files, read_entries)?;
-        let entries = read_files
+        let entries = without_redundant_files(read_files)
             .into_iter()
             .flat_map(|read| {
+                let mode = providers::of(read.file.provider)
+                    .map_or(RunMode::Terminal, |provider| provider.default_mode());
                 let (project, subfolders) = names::place(&read.file.path, root.project_depth);
                 read.entries.into_iter().map(move |found| Entry {
                     key: EntryKey {
@@ -270,7 +276,7 @@ impl Index {
                     subfolders: subfolders.clone(),
                     summary: found.summary,
                     description: found.description,
-                    mode: RunMode::Terminal,
+                    mode,
                     confirm: false,
                     favorite: false,
                     hidden: false,
@@ -278,6 +284,7 @@ impl Index {
                     settings: EntrySettings::default(),
                     command: None,
                     confirm_by_default: false,
+                    mode_by_default: mode,
                     last_run: None,
                     run_count: 0,
                 })
@@ -287,14 +294,63 @@ impl Index {
     }
 }
 
+/// The folder part of a path relative to the root (`""` at the root).
+fn folder_of(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(folder, _)| folder)
+}
+
+/// The files whose entries would only repeat others': a batch file that does nothing but start a PowerShell script
+/// the scan found beside it (`FoundEntry::wraps`), and a `Cargo.toml` in a folder under a workspace's.
+fn without_redundant_files(read_files: Vec<cache::ReadFile>) -> Vec<cache::ReadFile> {
+    let scripts: HashSet<&str> = read_files
+        .iter()
+        .filter(|read| read.file.provider == ProviderId::PowerShell)
+        .map(|read| read.file.path.as_str())
+        .collect();
+    let workspaces: HashSet<&str> = read_files
+        .iter()
+        .filter(|read| read.entries.iter().any(|entry| entry.workspace))
+        .map(|read| folder_of(&read.file.path))
+        .collect();
+    let redundant: HashSet<(String, ProviderId)> = read_files
+        .iter()
+        .filter(|read| {
+            let path = &read.file.path;
+            let folder = folder_of(path);
+            let folds = read.entries.iter().any(|entry| {
+                entry.wraps.as_deref().is_some_and(|script| {
+                    let beside = if folder.is_empty() {
+                        script.to_owned()
+                    } else {
+                        format!("{folder}/{script}")
+                    };
+                    scripts.contains(beside.as_str())
+                })
+            });
+            let under_workspace = read.file.provider == ProviderId::Cargo
+                && workspaces.iter().any(|workspace| {
+                    workspace.is_empty() && !folder.is_empty()
+                        || folder.len() > workspace.len()
+                            && folder.starts_with(workspace)
+                            && folder.as_bytes()[workspace.len()] == b'/'
+                });
+            folds || under_workspace
+        })
+        .map(|read| (read.file.path.clone(), read.file.provider))
+        .collect();
+    read_files
+        .into_iter()
+        .filter(|read| !redundant.contains(&(read.file.path.clone(), read.file.provider)))
+        .collect()
+}
+
 /// Reads a file and has its provider parse it; none when it can't be read.
 fn read_entries(file: &FoundFile) -> Option<Vec<FoundEntry>> {
-    let provider = providers::ALL
-        .iter()
-        .find(|provider| provider.id() == file.provider)?;
+    let provider = providers::of(file.provider)?;
     let text = decode(&fs::read(&file.absolute).ok()?);
     Some(provider.parse(&ParsedFile {
         path: &file.path,
+        absolute: &file.absolute,
         text: &text,
     }))
 }
@@ -590,5 +646,117 @@ hidden = true
             ],
             "a file whose type is off isn't orphaned"
         );
+    }
+
+    fn scanned(folder: &std::path::Path, sources: &Sources) -> Vec<Entry> {
+        let index = Index::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(CountingListener::default()),
+        );
+        index
+            .rescan(&root(folder), sources, &RootConfig::default())
+            .unwrap();
+        let mut entries = index.snapshot().entries;
+        entries.sort_by(|a, b| (&a.key.path, &a.key.task).cmp(&(&b.key.path, &b.key.task)));
+        entries
+    }
+
+    fn paths(entries: &[Entry]) -> Vec<&str> {
+        let mut paths: Vec<&str> = entries
+            .iter()
+            .map(|entry| entry.key.path.as_str())
+            .collect();
+        paths.dedup();
+        paths
+    }
+
+    #[test]
+    fn a_wrapper_folds_into_the_script_beside_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let wrapper = "@echo off\r\npowershell -NoProfile -File \"%~dp0Restart Explorer.ps1\"\r\n";
+        write(folder.path(), "PowerShell/Restart Explorer.bat", wrapper);
+        write(
+            folder.path(),
+            "PowerShell/Restart Explorer.ps1",
+            "# Restarts Explorer.\r\n",
+        );
+        write(
+            folder.path(),
+            "Other/Lonely.cmd",
+            "pwsh -File \"%~dp0Lonely.ps1\"\r\r\n",
+        );
+        let entries = scanned(folder.path(), &Sources::default());
+        assert_eq!(
+            paths(&entries),
+            ["Other/Lonely.cmd", "PowerShell/Restart Explorer.ps1"]
+        );
+
+        let mut without_powershell = Sources::default();
+        without_powershell.set(ProviderId::PowerShell, false);
+        let entries = scanned(folder.path(), &without_powershell);
+        assert_eq!(
+            paths(&entries),
+            ["Other/Lonely.cmd", "PowerShell/Restart Explorer.bat"]
+        );
+    }
+
+    #[test]
+    fn a_crate_inside_a_workspace_gives_no_entries() {
+        let folder = tempfile::tempdir().unwrap();
+        write(
+            folder.path(),
+            "Apps/Tsundoku/tsundoku/Cargo.toml",
+            "[workspace]\r\nmembers = [\"core\"]\r\n",
+        );
+        write(
+            folder.path(),
+            "Apps/Tsundoku/tsundoku/core/Cargo.toml",
+            "[package]\r\nname = \"core\"\r\n",
+        );
+        write(
+            folder.path(),
+            "Apps/Tsundokusan/Cargo.toml",
+            "[package]\r\nname = \"beside\"\r\n",
+        );
+        let mut sources = Sources::default();
+        sources.set(ProviderId::Cargo, true);
+        let entries = scanned(folder.path(), &sources);
+        assert_eq!(
+            paths(&entries),
+            [
+                "Apps/Tsundoku/tsundoku/Cargo.toml",
+                "Apps/Tsundokusan/Cargo.toml"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_type_that_is_off_is_never_read() {
+        let folder = tempfile::tempdir().unwrap();
+        write(folder.path(), "Tools/scripts/fetch.py", "print()\r\n");
+        write(folder.path(), "Tools/tray.vbs", "' Starts the tray.\r\n");
+        let index = Index::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(CountingListener::default()),
+        );
+        let report = index
+            .rescan(
+                &root(folder.path()),
+                &Sources::default(),
+                &RootConfig::default(),
+            )
+            .unwrap();
+        assert_eq!(
+            (report.files, report.parsed),
+            (1, 1),
+            "Python is off by default"
+        );
+        let entries = index.snapshot().entries;
+        assert_eq!(
+            entries[0].mode,
+            RunMode::Detached,
+            "VBScript runs Detached by default"
+        );
+        assert_eq!(entries[0].mode_by_default, RunMode::Detached);
     }
 }

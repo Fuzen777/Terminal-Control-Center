@@ -33,25 +33,36 @@ type: Features
 - **Last run**: a row shows how its latest run went (an icon: check, cross, stop sign, or a spinner while it runs) and when ("3 min ago"); its hover text adds how many times it ran.
 - **Settings → Roots**: each root's name, Enabled, Project Depth (how many folder levels name a project, 0 to 4) and Remove (pressed twice).
 
+## Script Types
+
+- **PowerShell, batch, VBScript, AutoHotkey and npm** are listed from the start; **Bash, Python, Cargo and .NET** once switched on in Settings → Sources. Each row of Sources is a checkbox with how many entries the type has; a type that is off is never searched for or read, and switching one rescans every root.
+- **Descriptions**: VBScript's leading `'` lines, AutoHotkey's leading `;` lines (past `#Requires` and `#SingleInstance`), Bash's `#` lines after the shebang, Python's module docstring (else its leading `#` lines), and stock descriptions for Cargo and .NET tasks.
+- **Python** lists only scripts meant to be run: a file with an `if __name__ == "__main__":` line, or one sitting in a `scripts` or `tools` folder. `test_*.py`, `*_test.py` and `conftest.py` never show.
+- **Cargo** gives `build`, `check`, `test`, `clippy` and `fmt`, and `run` for a crate with a `[[bin]]` or a `src/main.rs`. A `Cargo.toml` inside a workspace gives nothing: the workspace's own lists the commands once.
+- **.NET**: a solution (`.sln`, `.slnx`) gives `build` and `test`; a project (`.csproj`) whose output is a program gives `run`.
+- **Wrappers fold**: a `.cmd` or `.bat` that does nothing but start the `.ps1` beside it (`powershell … -File "%~dp0Restart Explorer.ps1"`, optionally passing `%*`) is left out when that script is listed. One that passes arguments of its own (`-Visible`) stays.
+
 ## Root Config
 
 - **Settings that live with the scripts**: an entry's settings are kept in its root's `.tcc.toml`, at the root's top (or in the app's data with Settings → Roots → Keep Config in the App). The app writes only the key that changed, keeping the file's comments and order, and removes a key set back to its default and a table left empty, so `git diff` shows just the change.
 - **Hand edits apply live**: editing `.tcc.toml` by hand changes the list within a second. A file that doesn't parse is never overwritten: its last good settings stay in use and a notice above the list gives the file, the line and the parser's message.
 - **Favorites**: the star on a row (in the signature blue when on), or Add to Favorites in its right-click menu; Favorites in the sidebar lists them.
-- **Entry settings**, in the details panel, saved as they change: Display Name and Description (in place of the file's own), Working Folder (relative to the root, or absolute), Interpreter for PowerShell (`pwsh`, PowerShell 7, unless set), Run Mode (Terminal for now; Detached and Elevated come later), Confirm Before Running and Hidden.
+- **Entry settings**, in the details panel, saved as they change: Display Name and Description (in place of the file's own), Working Folder (relative to the root, or absolute), Interpreter for PowerShell (`pwsh`, PowerShell 7, unless set) and Python (`py` unless set), Run Mode (Terminal or Detached; Elevated comes later; an AutoHotkey script is always Detached), Confirm Before Running and Hidden.
 - **Confirm Before Running**: on by default for entries whose name or file says deploy, publish, release, delete, remove or uninstall; switching it off writes `confirm = false`. Run then turns into a red Confirm, which reverts on a click elsewhere; Enter needs a second Enter.
 - **Hidden entries** leave the list, search and the sidebar's counts. Show Hidden in the toolbar brings them back, dimmed, with Show Again in their right-click menu.
 - **Argument presets**: the bookmark beside the Arguments field lists the entry's presets (one fills the field), Save as Preset… and Remove for each.
 - **Custom commands**: New Command…, in the right-click menu of a root, category or project in the sidebar, asks for a name, a command, a folder (the place right-clicked) and a description. The command runs with `pwsh -NoProfile -Command` in its folder, shows under the project its folder names, and has Edit Command… and Remove Command.
 - **Watching**: every enabled root is watched; a script added, changed, renamed or deleted shows within about a second, without a rescan. Events under `node_modules`, `target` and the other skipped folders are dropped.
 - **Settings → Roots** per root: Ignore Globs (one per line, such as `Old/**` or `**/gradlew.bat`, saved when the field is left), Keep Config in the App (moving the file; when both places have one, a dialog asks which to keep and renames the other with `.bak`), and Settings Without an Entry: settings whose script was moved, renamed or deleted, with Relink (to a file of the same name elsewhere, or of the same type in the same folder) and Remove.
-- **Per-root types**: `[types]` in `.tcc.toml` (`python = false`) switches a type on or off for that root over the app-wide default. There's no UI for it yet.
+- **Per-root types**: `[types]` in `.tcc.toml` (`python = false`) switches a type on or off for that root over Settings → Sources. There's no UI for it.
 
 ## Running Entries
 
 - **Run from the list**: a row's Run button, Enter on the selected row (also from the search field, where a search selects its top hit) or a double-click runs the entry in a new tab titled with its name line (`Apps › Tsundoku › Check`). The arrow keys move the selection; Escape clears the search, then the selection.
 - **One run at a time, unless asked**: running an entry that is already running shows its tab (its Run button reads Show Run). Run Another, in the row's right-click menu, starts a second copy.
-- **How each type runs**: PowerShell with `pwsh -NoProfile -ExecutionPolicy Bypass -File`, batch files with `cmd` from their own folder, npm scripts with `npm run` in their `package.json` folder (arguments after `--`).
+- **How each type runs**: PowerShell with `pwsh -NoProfile -ExecutionPolicy Bypass -File`, batch files with `cmd` from their own folder, npm scripts with `npm run` in their `package.json` folder (arguments after `--`), VBScript with `wscript` (Detached) or `cscript //nologo` (Terminal), AutoHotkey through its file association, Bash with Git Bash's `bash` (never WSL's), Python with `py`, Cargo with `cargo <task>` in the manifest's folder, .NET with `dotnet build`, `dotnet test` or `dotnet run --project` on the file.
+- **Detached runs**: an entry whose Run Mode is Detached starts with no window and no tab, and keeps running after the app quits. A toast says "Started …"; its row and history show Started, with no exit code.
+- **Missing programs**: a run whose program isn't on the PATH (read fresh, so a tool installed after sign-in is found) fails with a message naming what to install.
 - **Details**: selecting a row opens a panel under the list with the full description, the file's path and the command line (selectable), the Arguments field, Open in Editor, Reveal in Folder and Copy Command, and the last five runs (how each went, when, how long, with which arguments).
 - **Arguments**: the field starts from the arguments of the entry's last run; Run, Enter and the row's Run all use what it holds. They are split as Windows splits a command line (`-Tag "v1 final"` is two arguments).
 - **Right-click menu**: Run, Run Another, Open in Editor, Reveal in Folder, Copy Command, Copy Path.

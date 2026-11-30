@@ -22,6 +22,10 @@ impl Provider for Npm {
         file_name.eq_ignore_ascii_case("package.json")
     }
 
+    fn needs(&self) -> Option<&'static str> {
+        Some("npm")
+    }
+
     fn parse(&self, file: &ParsedFile) -> Vec<FoundEntry> {
         let Ok(manifest) = serde_json::from_str::<Manifest>(file.text) else {
             return Vec::new();
@@ -40,6 +44,7 @@ impl Provider for Npm {
                     name: name.clone(),
                     summary,
                     description,
+                    ..FoundEntry::default()
                 }
             })
             .collect()
@@ -149,6 +154,7 @@ mod tests {
     fn parse(text: &str) -> Vec<FoundEntry> {
         Npm.parse(&ParsedFile {
             path: "Apps/Tsundoku/tsundoku/package.json",
+            absolute: Path::new("package.json"),
             text,
         })
     }

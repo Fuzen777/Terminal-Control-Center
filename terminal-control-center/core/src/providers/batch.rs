@@ -1,6 +1,9 @@
 //! Batch files (`*.cmd`, `*.bat`), described by their leading `rem` or `::` lines.
 
 use std::path::Path;
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 use super::{
     FoundEntry, ParsedFile, Provider, ProviderId, RunOverrides, argument_list,
@@ -23,7 +26,9 @@ impl Provider for Batch {
 
     fn parse(&self, file: &ParsedFile) -> Vec<FoundEntry> {
         let description = leading_comment(file.text, &["@rem ", "rem ", "::"], is_setup_line);
-        vec![FoundEntry::script(file.path, description)]
+        let mut entry = FoundEntry::script(file.path, description);
+        entry.wraps = wrapped_script(file.text);
+        vec![entry]
     }
 
     /// `cmd /d /c call .\<name> <arguments…>` in the file's folder. Called by its name alone, so no folder name on the
@@ -62,6 +67,42 @@ impl Provider for Batch {
     }
 }
 
+/// A line starting PowerShell on a script beside the batch file, passing on at most the batch file's own arguments:
+/// `pwsh -NoProfile -File "%~dp0Restart Explorer.ps1" %*`. Options before `-File` are PowerShell's own.
+static STARTS_A_SCRIPT_BESIDE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)^(?:pwsh|powershell)(?:\.exe)?\s(?:.*\s)?-File\s+"%~dp0([^"\\/]+\.ps1)"(?:\s+%\*)?$"#)
+        .expect("a valid pattern")
+});
+
+/// The PowerShell script a batch file does nothing but start, by its file name: once its comments and the lines that
+/// change nothing (`@echo off`, `title`, `setlocal`, `endlocal`, `pause`, `exit`) are left out, exactly one line is
+/// left, and it starts the script beside it.
+fn wrapped_script(text: &str) -> Option<String> {
+    let mut lines = text
+        .lines()
+        .map(|line| line.trim().trim_start_matches('@').trim())
+        .filter(|line| !line.is_empty() && !changes_nothing(line));
+    let only = lines.next()?;
+    if lines.next().is_some() {
+        return None;
+    }
+    STARTS_A_SCRIPT_BESIDE
+        .captures(only)
+        .map(|captures| captures[1].to_owned())
+}
+
+/// A line of a batch file that neither runs anything nor passes anything on.
+fn changes_nothing(line: &str) -> bool {
+    let lower = line.to_ascii_lowercase();
+    let word = lower.split_whitespace().next().unwrap_or_default();
+    lower.starts_with("::")
+        || matches!(
+            word,
+            "rem" | "title" | "setlocal" | "endlocal" | "pause" | "exit"
+        )
+        || lower == "echo off"
+}
+
 /// The lines a batch file starts with before saying what it does: `@echo off`, `setlocal …`, `title …`, `chcp …`.
 fn is_setup_line(line: &str) -> bool {
     let lower = line.to_ascii_lowercase();
@@ -83,6 +124,7 @@ mod tests {
         Batch
             .parse(&ParsedFile {
                 path: &format!("Apps/Tsundoku/Scripts/{name}"),
+                absolute: Path::new(name),
                 text: &text,
             })
             .remove(0)
@@ -115,7 +157,7 @@ mod tests {
     fn run_from_another_folder_it_is_called_by_its_whole_path() {
         let overrides = RunOverrides {
             folder: Some(r"C:\Coding".into()),
-            interpreter: None,
+            ..RunOverrides::default()
         };
         let spec = Batch
             .spawn_spec(
@@ -176,6 +218,36 @@ mod tests {
                 )
                 .is_err()
         );
+    }
+
+    #[test]
+    fn a_wrapper_names_the_script_it_starts() {
+        assert_eq!(
+            wrapped_script(&fixture("Restart Explorer.bat")).as_deref(),
+            Some("Restart Explorer.ps1")
+        );
+        assert_eq!(
+            wrapped_script(
+                "@echo off\nrem Builds.\npwsh -File \"%~dp0Build.ps1\" %*\npause\nexit /b\n"
+            )
+            .as_deref(),
+            Some("Build.ps1")
+        );
+    }
+
+    #[test]
+    fn a_wrapper_passing_more_stays_itself() {
+        assert_eq!(wrapped_script(&fixture("start-app-visible.cmd")), None);
+        assert_eq!(
+            wrapped_script("pwsh -File \"%~dp0Build.ps1\" -Release"),
+            None
+        );
+        assert_eq!(
+            wrapped_script(r#"pwsh -File "%~dp0..\Build.ps1""#),
+            None,
+            "not beside it"
+        );
+        assert_eq!(wrapped_script("node build.js"), None);
     }
 
     #[test]

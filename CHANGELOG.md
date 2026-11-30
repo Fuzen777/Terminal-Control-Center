@@ -2,6 +2,22 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.0.6 · 2026-11-30
+
+### Added
+
+- **Six more script types**: VBScript (`.vbs`), AutoHotkey (`.ahk`), Bash (`.sh`, with Git Bash), Python (`.py`, with `py`), Cargo (`Cargo.toml`: build, check, test, clippy, fmt, and run for a program) and .NET (a solution's build and test, a program's run). Each is described from its own header, or with stock descriptions for Cargo and .NET tasks.
+- **Detached runs**: Run Mode → Detached starts an entry with no window and no tab, outliving the app; a toast says it started, and its row shows Started. VBScript and AutoHotkey run Detached by default; AutoHotkey scripts open through their file association, so the right AutoHotkey version runs them.
+- **Settings → Sources**: one checkbox per type, with how many entries it has. A type that is off is never searched for or read; Bash, Python, Cargo and .NET start off.
+- **Interpreter for Python**: `py` unless set, such as `python` or a virtual environment's `python.exe`.
+- **Missing programs**: a run whose program isn't installed (PowerShell 7, Python, Git Bash, Rust, the .NET SDK, Node.js, AutoHotkey) fails with a message saying what to install.
+
+### Changed
+
+- **Wrappers fold into their script**: a batch file that only starts the PowerShell script beside it (`Restart Explorer.bat`) leaves the list when that script is listed. One that passes arguments of its own stays.
+- **A crate inside a workspace** gives no entries of its own: the workspace lists its commands once.
+- Every file is read once more on the first start of this version, for what the new scan reads.
+
 ## 0.0.5 · 2026-11-30
 
 ### Added

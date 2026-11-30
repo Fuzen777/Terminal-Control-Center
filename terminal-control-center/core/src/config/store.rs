@@ -334,7 +334,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
-    use crate::config::edit::{EntrySetting, Section, set_entry_setting};
+    use crate::config::edit::{Defaults, EntrySetting, Section, set_entry_setting};
 
     #[derive(Default)]
     struct Counting(AtomicUsize);
@@ -362,7 +362,10 @@ mod tests {
             Section::Entries,
             "A.cmd",
             EntrySetting::Favorite(true),
-            false,
+            Defaults {
+                confirm: false,
+                ..Defaults::default()
+            },
         );
         Ok(())
     }

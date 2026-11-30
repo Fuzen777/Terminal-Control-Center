@@ -67,9 +67,14 @@ export function App() {
 
   const toasts = useToasts()
 
-  /** Runs an entry, or shows its run in progress, with the terminal panel open on its tab. */
+  /** Runs an entry, or shows its run in progress, with the terminal panel open on its tab. A Detached run opens no tab:
+   * a toast says it started. */
   const runEntry = async (request: RunRequest) => {
-    await runs.startEntry(request)
+    const started = await runs.startEntry(request)
+    if (started.kind === "detached") {
+      toasts.show({ message: strings.runs.startedEntry(request.title) })
+      return
+    }
     if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
   }
 

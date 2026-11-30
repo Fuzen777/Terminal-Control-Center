@@ -5,7 +5,7 @@ type: Testing
 
 What to check by hand in the real app. Every change here passed `Scripts\Check.cmd`. Tick a box once it works; when something is off, tell Claude in the Terminal Control Center project with the item's number and what you saw.
 
-Up to date with 0.0.5 (2026-11-30).
+Up to date with 0.0.6 (2026-11-30).
 
 ## Before You Start
 
@@ -112,3 +112,23 @@ In a development build, type a command line in the field above the terminal pane
 - [ ] Rename a script that has a setting → Settings → Roots lists its old path under Settings Without an Entry; Relink → pick the new name → its settings are back. Remove on another one deletes its settings.
 - [ ] Add `**/gradlew.bat` to Ignore Globs and leave the field → those entries go. Clear it → they come back.
 - [ ] Tick Keep Config in the App → `.tcc.toml` moves to the app's data (`%LocalAppData%\io.github.fuzen777.terminal-control-center.dev\roots`) and the settings stay. Put a `.tcc.toml` back in the folder by hand, then untick → a dialog asks which to keep.
+
+## Script Types and Detached Runs
+
+**19. Sources** · 0.0.6 · Claude tried by script in the development build: switching on Bash, Python, Cargo and .NET listed 300 Bash, 245 Python, 36 Cargo and 60 .NET entries beside the others; switching Python off again left it unwalked (the scan's file count dropped and parsed nothing)
+- [ ] Settings → Sources → tick Python → its scripts appear in the list within a few seconds, and the row says how many. Untick it → they go, and the row says Off.
+- [ ] The type filters above the list offer only the types that are on and have entries.
+
+**20. Folding and workspaces** · 0.0.6 · Claude tried by script: `PowerShell › Restart Explorer` showed once, from its `.ps1`; `start-app-visible.cmd` stayed; Cargo listed Tsundoku's workspace once and only the top workspaces under `Game Mods`
+- [ ] Search `restart explorer` → one entry, described by its `.ps1`.
+- [ ] With Cargo on, `Apps › Tsundoku` shows `build`, `check`, `test`, `clippy`, `fmt` once, and no entries for `core` or `src-tauri`.
+
+**21. Detached runs** · 0.0.6 · Claude tried by script: Kotodama's `start-tray.vbs` started its `tray.ps1` with no tab, recorded as Started; `AutoHotkey.ahk` showed the toast "Started AutoHotkey › AutoHotkey" and opened through AutoHotkey's launcher, which then waited on a dialog of its own (the script has no `#Requires` and uses v1 syntax), so its reload wasn't seen
+- [ ] Run `Apps › Kotodama › start-tray` → a toast says Started, no tab opens, the Kotodama dev tray appears; the row shows Started.
+- [ ] Run an `.ahk` that is already running (`AutoHotkey › Typography`) → it reloads. In its details, Run Mode shows Detached with Terminal and Elevated greyed out.
+- [ ] Set a `.ps1`'s Run Mode to Detached and run it → no window flashes, no tab opens. Set it back to Terminal → the `mode` line leaves `.tcc.toml`. Set a `.vbs` to Terminal → `mode = "terminal"` is written, and it runs in a tab with `cscript`.
+
+**22. Missing programs and new types' runs** · 0.0.6 · Claude tried by script: `cargo check` on Tsundoku's workspace ran in a tab and Succeeded; a Python entry with the interpreter `no-such-python` failed with the missing-program error. A missing Git Bash was only tried in the unit tests (a faked registry and PATH)
+- [ ] With Cargo on, run Tsundoku's `check` → it runs in a tab and succeeds.
+- [ ] Set a Python script's Interpreter to `nothing-here` and run it → "Couldn't find nothing-here…" shows and nothing starts. Clear the field → it runs with `py`.
+- [ ] With Bash on, run a `.sh` → it runs in a tab with Git Bash.

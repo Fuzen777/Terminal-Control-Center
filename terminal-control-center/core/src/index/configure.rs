@@ -11,7 +11,9 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use super::{CustomCommand, Entry, EntryKey, names};
-use crate::config::{CommandSettings, EntrySettings, RootConfig, entry_key, split_entry_key};
+use crate::config::{
+    CommandSettings, EntrySettings, RootConfig, RunMode, entry_key, split_entry_key,
+};
 use crate::providers::ProviderId;
 use crate::roots::Root;
 use crate::settings::Sources;
@@ -65,7 +67,7 @@ fn apply(found: &Entry, settings: Option<&EntrySettings>) -> Entry {
     }
     entry.favorite = settings.favorite;
     entry.hidden = settings.hidden;
-    entry.mode = settings.mode.unwrap_or_default();
+    entry.mode = settings.mode.unwrap_or(found.mode_by_default);
     entry.confirm = settings.confirm.unwrap_or(confirm_by_default);
     entry.confirm_by_default = confirm_by_default;
     entry.presets = settings.presets.clone();
@@ -104,6 +106,7 @@ fn command_entry(root: &Root, name: &str, command: &CommandSettings) -> Entry {
         mode: command.mode.unwrap_or_default(),
         confirm: command.confirm.unwrap_or(confirm_by_default),
         confirm_by_default,
+        mode_by_default: RunMode::Terminal,
         favorite: command.favorite,
         hidden: command.hidden,
         presets: Vec::new(),

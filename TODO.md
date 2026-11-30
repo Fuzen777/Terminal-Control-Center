@@ -29,6 +29,7 @@ rules:
 ### Index
 
 - [ ] Missing-interpreter warnings (AutoHotkey, Git Bash, `py` or `python`).
+- [ ] Python scripts run with their project's virtual environment (`.venv\Scripts\python.exe`) when it has one, without setting Interpreter by hand.
 
 ### Registry
 

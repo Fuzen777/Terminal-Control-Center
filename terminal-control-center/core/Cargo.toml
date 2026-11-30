@@ -24,10 +24,12 @@ thiserror = "2"
 toml = "1.2.3"
 toml_edit = "0.25.21"
 ts-rs = "12.0.1"
+which = "8.0.6"
 
 # Windows' build number, which xterm.js needs to read the pseudo-console's output right (windows_build.rs); the job
 # objects that hold each run's processes (runner/job.rs); the user's current environment (runner/environment.rs);
-# splitting typed arguments as Windows does (runner/arguments.rs).
+# splitting typed arguments as Windows does (runner/arguments.rs); Git for Windows' folder and opening an AutoHotkey script
+# through its file association (runner/interpreters.rs, runner/detached.rs).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
@@ -37,6 +39,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]

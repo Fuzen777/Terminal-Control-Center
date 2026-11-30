@@ -10,6 +10,7 @@ import { RootConfigSettings } from "../components/RootConfigSettings"
 import { Checkbox, TextInput } from "../components/Field"
 import { Page } from "../components/Page"
 import { Section } from "../components/Section"
+import { SourcesSettings } from "../components/SourcesSettings"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { StatusMessage } from "../components/StatusMessage"
 import { describeRootError, type ErrorDescription } from "../errors"
@@ -25,7 +26,7 @@ interface SettingsViewProps {
   addError: ErrorDescription | null
 }
 
-/** Settings: the roots, each saved the moment it changes. */
+/** Settings: the roots and the sources, each saved the moment it changes. */
 export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsViewProps) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<ErrorDescription | null>(null)
@@ -66,6 +67,7 @@ export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsV
             ))
           )}
         </Section>
+        <SourcesSettings />
       </div>
     </Page>
   )

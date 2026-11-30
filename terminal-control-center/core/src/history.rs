@@ -29,6 +29,8 @@ pub enum RunOutcome {
     Succeeded,
     Failed,
     Stopped,
+    /// Started with no terminal: how it ended isn't known.
+    Detached,
 }
 
 impl RunOutcome {
@@ -38,6 +40,7 @@ impl RunOutcome {
             RunOutcome::Succeeded => "succeeded",
             RunOutcome::Failed => "failed",
             RunOutcome::Stopped => "stopped",
+            RunOutcome::Detached => "detached",
         }
     }
 
@@ -47,6 +50,7 @@ impl RunOutcome {
             "running" => RunOutcome::Running,
             "succeeded" => RunOutcome::Succeeded,
             "failed" => RunOutcome::Failed,
+            "detached" => RunOutcome::Detached,
             _ => RunOutcome::Stopped,
         }
     }
@@ -157,24 +161,52 @@ impl History {
         Ok(Self { database })
     }
 
-    /// Records a run of `key` that started at `started_at` (milliseconds since 1970), and remembers its arguments for
-    /// the entry's next run. Returns the run's row, for `ended`.
+    /// Records a run of `key` in a terminal that started at `started_at` (milliseconds since 1970), and remembers its
+    /// arguments for the entry's next run. Returns the run's row, for `ended`.
     pub fn started(
         &self,
         key: &EntryKey,
         arguments: &str,
         started_at: u64,
     ) -> Result<i64, DatabaseError> {
+        self.insert(key, arguments, started_at, RunOutcome::Running)
+    }
+
+    /// Records a Detached run of `key`, which has no end to record.
+    pub fn detached(
+        &self,
+        key: &EntryKey,
+        arguments: &str,
+        started_at: u64,
+    ) -> Result<(), DatabaseError> {
+        self.insert(key, arguments, started_at, RunOutcome::Detached)
+            .map(drop)
+    }
+
+    fn insert(
+        &self,
+        key: &EntryKey,
+        arguments: &str,
+        started_at: u64,
+        outcome: RunOutcome,
+    ) -> Result<i64, DatabaseError> {
+        let mode = if outcome == RunOutcome::Detached {
+            "detached"
+        } else {
+            "terminal"
+        };
         let connection = self.database.lock();
         connection.execute(
             "INSERT INTO runs (root_id, path, task, arguments, mode, started, outcome)
-             VALUES (?1, ?2, ?3, ?4, 'terminal', ?5, 'running')",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 key.root.0,
                 key.path,
                 task_of(key),
                 arguments,
-                iso_8601(started_at)
+                mode,
+                iso_8601(started_at),
+                outcome.key()
             ],
         )?;
         let row = connection.last_insert_rowid();
@@ -356,6 +388,7 @@ mod tests {
             settings: crate::config::EntrySettings::default(),
             command: None,
             confirm_by_default: false,
+            mode_by_default: crate::config::RunMode::Terminal,
             last_run: None,
             run_count: 0,
         }

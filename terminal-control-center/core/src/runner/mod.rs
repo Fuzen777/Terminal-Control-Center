@@ -5,7 +5,9 @@
 //! terminal's live output, over a channel), so this module stays free of Tauri.
 
 pub mod arguments;
+pub mod detached;
 pub mod environment;
+pub mod interpreters;
 pub mod job;
 pub mod manager;
 pub mod scrollback;
@@ -130,7 +132,7 @@ pub trait OutputSink: Send {
 }
 
 /// Milliseconds since 1970 (UTC).
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|elapsed| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX))

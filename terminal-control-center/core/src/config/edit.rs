@@ -134,13 +134,22 @@ fn prune(document: &mut DocumentMut, section: Section, name: &str) {
     }
 }
 
-/// Sets one setting of `name`. `confirm_by_default` is what Confirm Before Running is when the file doesn't say.
+/// What an entry's settings are when its config doesn't say: a setting equal to one of these is removed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Defaults {
+    /// Confirm Before Running (`Entry::confirm_by_default`).
+    pub confirm: bool,
+    /// Run Mode, its type's (`Entry::mode_by_default`).
+    pub mode: RunMode,
+}
+
+/// Sets one setting of `name`, removing it when it equals its default.
 pub fn set_entry_setting(
     document: &mut DocumentMut,
     section: Section,
     name: &str,
     setting: EntrySetting,
-    confirm_by_default: bool,
+    defaults: Defaults,
 ) {
     let table = settings_table(document, section, name);
     let flag = |on: bool| on.then(|| Value::from(true));
@@ -153,16 +162,20 @@ pub fn set_entry_setting(
         EntrySetting::Interpreter(text) => set_or_remove(table, "interpreter", text_value(text)),
         EntrySetting::Mode(mode) => {
             let written = match mode {
-                RunMode::Terminal => None,
-                RunMode::Detached => Some("detached"),
-                RunMode::Elevated => Some("elevated"),
+                RunMode::Terminal => "terminal",
+                RunMode::Detached => "detached",
+                RunMode::Elevated => "elevated",
             };
-            set_or_remove(table, "mode", written.map(Value::from));
+            set_or_remove(
+                table,
+                "mode",
+                (mode != defaults.mode).then(|| Value::from(written)),
+            );
         }
         EntrySetting::Confirm(on) => set_or_remove(
             table,
             "confirm",
-            (on != confirm_by_default).then(|| Value::from(on)),
+            (on != defaults.confirm).then(|| Value::from(on)),
         ),
     }
     prune(document, section, name);
@@ -324,7 +337,10 @@ mod tests {
                 Section::Entries,
                 CHECK,
                 EntrySetting::Favorite(true),
-                false,
+                Defaults {
+                    confirm: false,
+                    ..Defaults::default()
+                },
             )
         });
         assert_eq!(
@@ -351,14 +367,20 @@ confirm = true
                 Section::Entries,
                 "B.cmd",
                 EntrySetting::Name(Some("Bea".into())),
-                false,
+                Defaults {
+                    confirm: false,
+                    ..Defaults::default()
+                },
             );
             set_entry_setting(
                 document,
                 Section::Entries,
                 "A.cmd",
                 EntrySetting::Favorite(true),
-                false,
+                Defaults {
+                    confirm: false,
+                    ..Defaults::default()
+                },
             );
         });
         assert_eq!(
@@ -386,7 +408,10 @@ favorite = true
                 Section::Entries,
                 "A.cmd",
                 EntrySetting::Favorite(false),
-                false,
+                Defaults {
+                    confirm: false,
+                    ..Defaults::default()
+                },
             )
         });
         assert_eq!(after, "ignore = []\n\n[entries.\"A.cmd\"]\nhidden = true\n");
@@ -396,7 +421,10 @@ favorite = true
                 Section::Entries,
                 "A.cmd",
                 EntrySetting::Hidden(false),
-                false,
+                Defaults {
+                    confirm: false,
+                    ..Defaults::default()
+                },
             )
         });
         assert_eq!(after, "ignore = []\n");
@@ -410,7 +438,10 @@ favorite = true
                 Section::Entries,
                 "Deploy.cmd",
                 EntrySetting::Confirm(true),
-                true,
+                Defaults {
+                    confirm: true,
+                    ..Defaults::default()
+                },
             )
         });
         assert_eq!(after, "");
@@ -420,10 +451,43 @@ favorite = true
                 Section::Entries,
                 "Deploy.cmd",
                 EntrySetting::Confirm(false),
-                true,
+                Defaults {
+                    confirm: true,
+                    ..Defaults::default()
+                },
             )
         });
         assert_eq!(after, "[entries.\"Deploy.cmd\"]\nconfirm = false\n");
+    }
+
+    #[test]
+    fn mode_is_written_only_against_its_types_default() {
+        let detached_by_default = Defaults {
+            mode: RunMode::Detached,
+            ..Defaults::default()
+        };
+        let set_mode = |text: &str, mode: RunMode, defaults: Defaults| {
+            edit(text, |document| {
+                set_entry_setting(
+                    document,
+                    Section::Entries,
+                    "tray.vbs",
+                    EntrySetting::Mode(mode),
+                    defaults,
+                )
+            })
+        };
+        let terminal = set_mode("", RunMode::Terminal, detached_by_default);
+        assert_eq!(terminal, "[entries.\"tray.vbs\"]\nmode = \"terminal\"\n");
+        assert_eq!(
+            set_mode(&terminal, RunMode::Detached, detached_by_default),
+            ""
+        );
+        assert_eq!(
+            set_mode("", RunMode::Detached, Defaults::default()),
+            "[entries.\"tray.vbs\"]\nmode = \"detached\"\n"
+        );
+        assert_eq!(set_mode("", RunMode::Terminal, Defaults::default()), "");
     }
 
     #[test]
@@ -469,7 +533,10 @@ favorite = true
                 Section::Commands,
                 "Pull",
                 EntrySetting::Favorite(true),
-                false,
+                Defaults {
+                    confirm: false,
+                    ..Defaults::default()
+                },
             );
             save_command(document, Some("Pull"), &draft("Pull Workspace")).unwrap();
         });

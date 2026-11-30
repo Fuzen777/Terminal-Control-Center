@@ -14,8 +14,9 @@ use tcc_core::config::{ConfigListener, ConfigStore};
 use tcc_core::history::History;
 use tcc_core::index::watch::{self, Change, FolderWatcher, Notice};
 use tcc_core::index::{Index, IndexListener, IndexSnapshot};
+use tcc_core::providers::ProviderId;
 use tcc_core::roots::{self, Root, RootChanges, RootError, RootId};
-use tcc_core::settings::SettingsStore;
+use tcc_core::settings::{SettingsStore, SourceSetting};
 
 /// Sent, with nothing more, when the entries change or a scan starts or ends: the UI reads `list_entries` again.
 const INDEX_CHANGED_EVENT: &str = "index-changed";
@@ -239,6 +240,31 @@ pub fn list_entries(library: State<'_, Library>) -> IndexSnapshot {
         eprintln!("Couldn't read the runs: {error}");
     }
     snapshot
+}
+
+/// Every type, with whether it is on (Settings → Sources).
+#[tauri::command]
+pub fn sources(library: State<'_, Library>) -> Vec<SourceSetting> {
+    library.settings.get().sources.list()
+}
+
+/// Switches a type on or off, then scans every enabled root again in the background: a type switched on is read, one
+/// switched off leaves the list and isn't walked for.
+#[tauri::command]
+pub fn set_source(
+    library: State<'_, Library>,
+    provider: ProviderId,
+    enabled: bool,
+) -> Result<Vec<SourceSetting>, String> {
+    let settings = library
+        .settings
+        .update(|settings| {
+            settings.sources.set(provider, enabled);
+            settings.sources.list()
+        })
+        .map_err(|error| error.to_string())?;
+    library.refresh_all_in_background();
+    Ok(settings)
 }
 
 /// Reads and scans every enabled root again, and returns once done.

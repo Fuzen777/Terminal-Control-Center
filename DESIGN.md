@@ -81,6 +81,9 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 - A `Page` with sections, at most 768 px wide. Roots: Add Folder… (`primary`) on the section's right, then a `Card` per root: its name in a text field saved when left (Enter saves, Escape reverts), its path in monospace Text Muted, then Enabled, Project Depth (a segmented control, 0 to 4) and Remove (`ConfirmButton`: a `secondary` Remove, then a `danger` Confirm that reverts when focus leaves).
 - Under a hairline in each root's card: Ignore Globs (a monospace text area, one glob a line, saved when left, its hint under it), Keep Config in the App (a checkbox; when both places have a config, a `Modal` with Cancel, Keep the App's `secondary` and Keep the Folder's `primary`), then Settings Without an Entry: each key in monospace, a Relink `Menu` of candidates when there are some, and Remove (`ConfirmButton`).
 
+- Sources, under the roots: a hint in 12 px Text Muted, then one `Card` whose rows are split by hairlines: the type's icon in Text Muted, a checkbox labelled with the type's name, and on the right its entry count (or Off) in 12 px Text Muted with tabular figures.
+- Run Mode in the details is a segmented control; a mode the entry can't use is disabled with its reason as hover text (Elevated: Coming Later; Terminal on an AutoHotkey script: Not for This Type). A Detached run's status is `CircleArrowOutUpRight` in Text Muted, labelled Started.
+
 ## App Icon
 
 A placeholder until Fuzen provides one: a `>_` prompt in the signature blue on a dark rounded square (`src-tauri/icons/source.svg`, rendered to 1024 px, then `npm run tauri icon`).

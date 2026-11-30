@@ -19,7 +19,10 @@ import type { RootChanges } from "./bindings/RootChanges"
 import type { RootId } from "./bindings/RootId"
 import type { RunId } from "./bindings/RunId"
 import type { RunInfo } from "./bindings/RunInfo"
+import type { ProviderId } from "./bindings/ProviderId"
 import type { RunRequest } from "./bindings/RunRequest"
+import type { RunStart } from "./bindings/RunStart"
+import type { SourceSetting } from "./bindings/SourceSetting"
 import { strings } from "./strings"
 
 /*
@@ -41,6 +44,7 @@ export const queryKeys = {
   ignoreGlobs: ["ignore-globs"],
   /** One root's orphaned settings: `[...orphanedEntries, rootId]`. */
   orphanedEntries: ["orphaned-entries"],
+  sources: ["sources"],
 } as const
 
 /** Sent by the app when the pointer comes onto the maximize button, presses it or leaves: a window of the app's lies
@@ -240,10 +244,23 @@ export function onIndexChanged(handler: () => void): Promise<UnlistenFn> {
   return listen(INDEX_CHANGED_EVENT, () => handler())
 }
 
-/** Starts an entry in a new tab, or, unless `another`, gives its run in progress to show. Fails with an `EntryError`. */
-export function runEntry(request: RunRequest): Promise<RunInfo> {
+/** Starts an entry in a new tab, or, unless `another`, gives its run in progress to show; a Detached entry starts with
+ * no tab. Fails with an `EntryError`. */
+export function runEntry(request: RunRequest): Promise<RunStart> {
   if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
-  return invoke<RunInfo>("run_entry", { request })
+  return invoke<RunStart>("run_entry", { request })
+}
+
+/** Every script type, with whether it is on (Settings → Sources). */
+export function listSources(): Promise<SourceSetting[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<SourceSetting[]>("sources")
+}
+
+/** Switches a type on or off; every root is scanned again in the background. Gives the types as they now are. */
+export function setSource(provider: ProviderId, enabled: boolean): Promise<SourceSetting[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<SourceSetting[]>("set_source", { provider, enabled })
 }
 
 /** The entry's file and its history. Fails with an `EntryError`. */

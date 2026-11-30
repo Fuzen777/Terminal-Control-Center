@@ -48,9 +48,65 @@ pub fn split(text: &str) -> Vec<String> {
     text.split_whitespace().map(str::to_owned).collect()
 }
 
+/// `arguments` as one command line that `split` reads back as the same list: each quoted when it holds a space or a
+/// quote or is empty, with backslashes before a quote doubled. For `ShellExecuteW`, which takes one string.
+pub fn join(arguments: &[std::ffi::OsString]) -> String {
+    arguments
+        .iter()
+        .map(|argument| quote(&argument.to_string_lossy()))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn quote(argument: &str) -> String {
+    if !argument.is_empty()
+        && !argument
+            .chars()
+            .any(|character| character.is_whitespace() || character == '"')
+    {
+        return argument.to_owned();
+    }
+    let mut quoted = String::from('"');
+    let mut backslashes = 0;
+    for character in argument.chars() {
+        match character {
+            '\\' => backslashes += 1,
+            '"' => {
+                quoted.push_str(&"\\".repeat(backslashes * 2 + 1));
+                quoted.push('"');
+                backslashes = 0;
+            }
+            _ => {
+                quoted.push_str(&"\\".repeat(backslashes));
+                quoted.push(character);
+                backslashes = 0;
+            }
+        }
+    }
+    // Backslashes before the closing quote are doubled, so they don't escape it.
+    quoted.push_str(&"\\".repeat(backslashes * 2));
+    quoted.push('"');
+    quoted
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joined_arguments_split_back_whole() {
+        let arguments = [
+            "plain",
+            "two words",
+            "",
+            r#"say "hi""#,
+            r"a\b",
+            r"C:\My Folder\",
+            r"a",
+        ];
+        let list: Vec<std::ffi::OsString> = arguments.iter().map(Into::into).collect();
+        assert_eq!(split(&join(&list)), arguments);
+    }
 
     #[test]
     fn quotes_group_and_spaces_separate() {

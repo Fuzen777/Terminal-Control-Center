@@ -49,6 +49,8 @@ export function describeEntryError(error: unknown): ErrorDescription {
       return { message: messages.unknownEntry }
     case "unsafeName":
       return { message: messages.unsafeName(error.name, error.character) }
+    case "missingProgram":
+      return { message: messages.missingProgram(error.program) }
     case "notStarted":
       return { message: messages.notStarted, detail: error.detail }
     case "notOpened":

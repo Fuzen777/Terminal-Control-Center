@@ -3,7 +3,7 @@
 //! the list (`config-error` is sent from `library::ConfigEvents`).
 
 use tauri::State;
-use tcc_core::config::edit::{self, Document, Section};
+use tcc_core::config::edit::{self, Defaults, Document, Section};
 use tcc_core::config::{
     ArgumentPreset, CommandDraft, ConfigError, ConfigWriteError, EntrySetting, RootConfig,
     entry_key,
@@ -68,7 +68,11 @@ pub async fn set_entry_setting(
 ) -> Result<(), ConfigWriteError> {
     let (found, section, name) = settings_of(&library, &entry)?;
     change_root(&library, &entry.root, |document| {
-        edit::set_entry_setting(document, section, &name, setting, found.confirm_by_default);
+        let defaults = Defaults {
+            confirm: found.confirm_by_default,
+            mode: found.mode_by_default,
+        };
+        edit::set_entry_setting(document, section, &name, setting, defaults);
         Ok(())
     })
 }

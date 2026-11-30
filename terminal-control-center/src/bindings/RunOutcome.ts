@@ -3,4 +3,4 @@
 /**
  * How a run went, as the history keeps it.
  */
-export type RunOutcome = "running" | "succeeded" | "failed" | "stopped";
+export type RunOutcome = "running" | "succeeded" | "failed" | "stopped" | "detached";

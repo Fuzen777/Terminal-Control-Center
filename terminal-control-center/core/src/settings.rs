@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::atomic_file::write_atomically;
 use crate::providers::ProviderId;
@@ -41,7 +42,27 @@ impl From<BTreeMap<String, bool>> for Sources {
     }
 }
 
+/// A type and whether it is on, as Settings → Sources lists it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SourceSetting {
+    pub provider: ProviderId,
+    pub enabled: bool,
+}
+
 impl Sources {
+    /// Every type, in Settings' order, with whether it is on.
+    pub fn list(&self) -> Vec<SourceSetting> {
+        ProviderId::ALL
+            .into_iter()
+            .map(|provider| SourceSetting {
+                provider,
+                enabled: self.enabled(provider),
+            })
+            .collect()
+    }
+
     pub fn enabled(&self, provider: ProviderId) -> bool {
         self.0
             .get(&provider)

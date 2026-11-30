@@ -165,6 +165,8 @@ pub fn run() {
             library::remove_root,
             library::list_entries,
             library::rescan_roots,
+            library::sources,
+            library::set_source,
             entries::run_entry,
             entries::entry_details,
             entries::command_line,
