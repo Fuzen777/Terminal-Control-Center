@@ -1,5 +1,6 @@
 //! The Tauri app: the window, the plugins, and the commands that expose `tcc_core` to the UI.
 
+mod config;
 mod entries;
 mod library;
 mod runs;
@@ -15,6 +16,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 use tcc_core::app_info::AppInfo;
+use tcc_core::config::ConfigStore;
 use tcc_core::database::Database;
 use tcc_core::history::{History, HistoryRecorder};
 use tcc_core::index::Index;
@@ -65,8 +67,21 @@ fn show_main_window_if_still_hidden(window: WebviewWindow) {
 pub fn run() {
     tauri::Builder::default()
         // First, as the plugin requires: a second launch focuses the running window instead of opening another copy.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            focus_main_window(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if let Some(request) = args
+                .get(1)
+                .filter(|arg| arg.starts_with("--quit-for-publish="))
+            {
+                if request == &format!("--quit-for-publish={}", std::process::id())
+                    && app
+                        .try_state::<runs::Runs>()
+                        .is_some_and(|runs| runs.0.list().iter().all(|run| run.ended_at.is_some()))
+                {
+                    app.exit(0);
+                }
+            } else {
+                focus_main_window(app);
+            }
         }))
         // Visibility is left out: the window stays hidden until the UI has painted.
         .plugin(
@@ -77,6 +92,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // A publish request can race with the original process exiting.
+            if std::env::args()
+                .nth(1)
+                .is_some_and(|arg| arg.starts_with("--quit-for-publish="))
+            {
+                app.handle().exit(0);
+                return Ok(());
+            }
             let window = app
                 .get_webview_window("main")
                 .expect("tauri.conf.json defines the main window");
@@ -92,15 +115,20 @@ pub fn run() {
                 history.clone(),
                 Arc::new(runs::RunEvents(app.handle().clone())),
             )))));
-            let library = library::Library {
-                settings: Arc::new(SettingsStore::open(data_folder.join("settings.json"))?),
-                index: Arc::new(Index::new(
+            let library = library::Library::new(
+                Arc::new(SettingsStore::open(data_folder.join("settings.json"))?),
+                Arc::new(Index::new(
                     database,
                     Arc::new(library::IndexEvents(app.handle().clone())),
                 )),
                 history,
-            };
-            library.rescan_all_in_background();
+                Arc::new(ConfigStore::new(
+                    &data_folder,
+                    Arc::new(library::ConfigEvents(app.handle().clone())),
+                )),
+            );
+            library.start_watching();
+            library.refresh_all_in_background();
             app.manage(library);
             // Without a tray icon the window could never come back once hidden, so closing it then quits (below).
             app.manage(tray::Tray {
@@ -142,13 +170,27 @@ pub fn run() {
             entries::command_line,
             entries::open_in_editor,
             entries::reveal_in_folder,
+            config::set_entry_setting,
+            config::save_preset,
+            config::remove_preset,
+            config::save_command,
+            config::remove_command,
+            config::ignore_globs,
+            config::set_ignore_globs,
+            config::orphaned_entries,
+            config::relink_entry,
+            config::remove_entry_settings,
+            config::set_config_location,
+            config::config_errors,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
             // Runs end with the app in any case, as their jobs close; stopping them first is the orderly way.
-            if let RunEvent::Exit = event {
-                app.state::<runs::Runs>().0.stop_all();
+            if let RunEvent::Exit = event
+                && let Some(runs) = app.try_state::<runs::Runs>()
+            {
+                runs.0.stop_all();
             }
         });
 }

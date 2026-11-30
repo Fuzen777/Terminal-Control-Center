@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Entry } from "./bindings/Entry"
+import { UNCONFIGURED } from "./testEntries"
 import type { Root } from "./bindings/Root"
 import { entriesIn, entryId, folderTree, placeIsWithin } from "./places"
 
@@ -9,6 +10,7 @@ function root(id: string, name: string, enabled = true): Root {
 
 function entry(rootId: string, project: string[], name: string): Entry {
   return {
+    ...UNCONFIGURED,
     key: { root: rootId, path: [...project, `${name}.cmd`].join("/"), task: null },
     provider: "batch",
     name,
@@ -56,6 +58,8 @@ describe("entriesIn", () => {
       "Build",
     ])
     expect(entriesIn({ kind: "favorites" }, entries, none)).toEqual([])
+    const starred = { ...entries[1], favorite: true }
+    expect(entriesIn({ kind: "favorites" }, [entries[0], starred], none)).toEqual([starred])
   })
 
   it("holds the running entries in Running, and those that ran in Recent", () => {

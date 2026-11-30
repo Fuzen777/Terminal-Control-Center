@@ -8,6 +8,8 @@ interface SegmentedOption<Value extends string> {
   icon?: LucideIcon
   /** What a worded option means, as its hover text. */
   hint?: string
+  /** An option that can't be chosen yet. */
+  disabled?: boolean
 }
 
 interface SegmentedControlProps<Value extends string> {
@@ -40,7 +42,7 @@ export function SegmentedControl<Value extends string>({
             aria-checked={selected}
             aria-label={Icon ? option.label : undefined}
             title={Icon ? undefined : option.hint}
-            disabled={disabled}
+            disabled={disabled || option.disabled}
             onClick={() => {
               if (!selected) onChange(option.value)
             }}

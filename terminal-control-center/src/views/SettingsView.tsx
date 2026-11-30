@@ -6,6 +6,7 @@ import { queryKeys, removeRoot, updateRoot } from "../api"
 import { Button } from "../components/Button"
 import { Card } from "../components/Card"
 import { ConfirmButton } from "../components/ConfirmButton"
+import { RootConfigSettings } from "../components/RootConfigSettings"
 import { Checkbox, TextInput } from "../components/Field"
 import { Page } from "../components/Page"
 import { Section } from "../components/Section"
@@ -128,6 +129,7 @@ function RootCard({ root, onChange, onRemove }: RootCardProps) {
           <ConfirmButton label={strings.roots.remove} confirmLabel={strings.roots.confirmRemove} onConfirm={onRemove} />
         </div>
       </div>
+      <RootConfigSettings root={root} />
     </Card>
   )
 }

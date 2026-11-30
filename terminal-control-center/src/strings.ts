@@ -114,8 +114,9 @@ export const strings = {
     },
     noFavorites: {
       title: "No Favorites Yet",
-      body: "Entries marked as favorites show here.",
+      body: "Entries starred with Add to Favorites show here.",
     },
+    showHidden: "Show Hidden",
     nothingRunning: {
       title: "Nothing Running",
       body: "Entries in progress show here.",
@@ -149,6 +150,18 @@ export const strings = {
     revealInFolder: "Reveal in Folder",
     copyCommand: "Copy Command",
     copyPath: "Copy Path",
+    addToFavorites: "Add to Favorites",
+    removeFromFavorites: "Remove from Favorites",
+    /** Run, pressed once on an entry that asks first. */
+    confirmRun: "Confirm",
+    /** Under the selected entry that asks first, after one Enter. */
+    pressEnterAgain: "Press Enter again to run it.",
+    hide: "Hide",
+    showAgain: "Show Again",
+    /** A hidden row's mark, beside its name. */
+    hidden: "Hidden",
+    editCommand: "Edit Command…",
+    removeCommand: "Remove Command",
     commandCopied: "Command copied",
     pathCopied: "Path copied",
     errors: {
@@ -174,6 +187,76 @@ export const strings = {
     dotNet: ".NET",
     custom: "Custom",
   },
+  /** The selected entry's settings, in the details panel, each saved the moment it changes. */
+  entrySettings: {
+    title: "Settings",
+    displayName: "Display Name",
+    description: "Description",
+    descriptionPlaceholder: "From the Script's Header",
+    hidden: "Hidden",
+    workingFolder: "Working Folder",
+    workingFolderPlaceholder: "Its Own Folder",
+    workingFolderHint: "Relative to the root, or absolute.",
+    runMode: "Run Mode",
+    modes: {
+      terminal: "Terminal",
+      detached: "Detached",
+      elevated: "Elevated",
+    },
+    /** A run mode the app can't run yet, as its hover text. */
+    comingLater: "Coming Later",
+    interpreter: "Interpreter",
+    interpreterPlaceholder: "pwsh",
+    interpreterHint: "The program it runs with: pwsh is PowerShell 7.",
+    confirm: "Confirm Before Running",
+  },
+  presets: {
+    menu: "Presets",
+    none: "No Presets Yet",
+    saveAsPreset: "Save as Preset…",
+    saveAsPresetTitle: "Save as Preset",
+    name: "Preset Name",
+    save: "Save",
+    remove: (name: string) => `Remove ${name}`,
+  },
+  /** Custom commands: New Command… and Edit Command…. */
+  commands: {
+    new: "New Command…",
+    newTitle: "New Command",
+    editTitle: "Edit Command",
+    name: "Name",
+    command: "Command",
+    commandHint: "Runs with PowerShell 7.",
+    folder: "Folder",
+    folderPlaceholder: "The Root",
+    folderHint: "Relative to the root, or absolute.",
+    description: "Description",
+    save: "Save Command",
+    cancel: "Cancel",
+  },
+  /** Roots' configs (.tcc.toml). */
+  config: {
+    /** The list's notice when a root's config doesn't parse. */
+    broken: (root: string) => `The config of ${root} doesn't parse. Its last good settings stay in use until it's fixed.`,
+    whereBroken: (path: string, line: number | null, message: string) =>
+      line === null ? `${path}: ${message}` : `${path}, line ${line}: ${message}`,
+    errors: {
+      broken: "The config doesn't parse, so it wasn't changed. Fix the file, then try again.",
+      nameTaken: (name: string) => `${name} is already taken. Pick another name.`,
+      missing: (name: string) => `${name} isn't in the config anymore.`,
+      emptyName: "The name is empty.",
+      emptyCommand: "The command is empty.",
+      bothExist: "Both the root and the app have a config.",
+      notSaved: "Couldn't save the config. Try again.",
+    },
+    bothExist: {
+      title: "Two Configs Found",
+      body: "Both the folder and the app have a config for this root. The one not kept is renamed with .bak at its end.",
+      keepRoot: "Keep the Folder's",
+      keepApp: "Keep the App's",
+      cancel: "Cancel",
+    },
+  },
   roots: {
     title: "Roots",
     addFolder: "Add Folder…",
@@ -186,6 +269,15 @@ export const strings = {
     remove: "Remove",
     confirmRemove: "Confirm",
     none: "No folder added yet.",
+    ignoreGlobs: "Ignore Globs",
+    ignoreGlobsHint: "One per line, relative to the root, such as Old/** or **/gradlew.bat. Saved when the field is left.",
+    keepConfigInApp: "Keep Config in the App",
+    keepConfigInAppHint: "Keeps its .tcc.toml in the app's data instead of the folder.",
+    orphans: "Settings Without an Entry",
+    orphansHint: "Their script was renamed, moved or deleted. Relink gives the settings to the script's new name.",
+    relink: "Relink",
+    relinkTo: (key: string) => `Relink to ${key}`,
+    removeSettings: "Remove",
     errors: {
       notAFolder: "This folder can't be found. Pick another one.",
       alreadyAdded: (root: string) => `This folder is already added, as ${root}.`,

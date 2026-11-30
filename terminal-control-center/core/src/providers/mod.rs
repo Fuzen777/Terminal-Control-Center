@@ -86,6 +86,13 @@ pub struct ParsedFile<'a> {
     pub text: &'a str,
 }
 
+/// What an entry's settings change in how it starts: where it runs, and what runs a PowerShell script.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RunOverrides {
+    pub folder: Option<std::path::PathBuf>,
+    pub interpreter: Option<String>,
+}
+
 /// An entry as a provider finds it in a file, before the index gives it its root and its place.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -121,18 +128,22 @@ pub trait Provider: Sync {
     fn claims(&self, file_name: &str) -> bool;
     /// The entries a file holds: one for a script, one per task for a manifest.
     fn parse(&self, file: &ParsedFile) -> Vec<FoundEntry>;
-    /// How the entry in `file` (its `task`, for a manifest) starts with `arguments`.
+    /// How the entry in `file` (its `task`, for a manifest) starts with `arguments` and its settings' `overrides`.
     fn spawn_spec(
         &self,
         file: &Path,
         task: Option<&str>,
         arguments: &[String],
+        overrides: &RunOverrides,
     ) -> Result<SpawnSpec, EntryError>;
 }
 
-/// The folder holding `file`, where its entry runs.
-fn folder_of(file: &Path) -> std::path::PathBuf {
-    file.parent().unwrap_or(file).to_path_buf()
+/// Where the entry in `file` runs: the folder its settings give, else the one holding it.
+fn folder_of(file: &Path, overrides: &RunOverrides) -> std::path::PathBuf {
+    overrides
+        .folder
+        .clone()
+        .unwrap_or_else(|| file.parent().unwrap_or(file).to_path_buf())
 }
 
 /// `fixed` then `arguments`, as a program's argument list.

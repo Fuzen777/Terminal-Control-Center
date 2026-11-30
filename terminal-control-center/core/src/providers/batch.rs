@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use super::{
-    FoundEntry, ParsedFile, Provider, ProviderId, argument_list, cmd_unsafe_character, folder_of,
-    has_extension,
+    FoundEntry, ParsedFile, Provider, ProviderId, RunOverrides, argument_list,
+    cmd_unsafe_character, folder_of, has_extension,
 };
 use crate::describe::leading_comment;
 use crate::launch::EntryError;
@@ -33,22 +33,31 @@ impl Provider for Batch {
         file: &Path,
         _task: Option<&str>,
         arguments: &[String],
+        overrides: &RunOverrides,
     ) -> Result<SpawnSpec, EntryError> {
-        let name = file
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        // Run from another folder, it is called by its whole path, which `cmd` must then read right.
+        let name = if overrides.folder.is_some() {
+            file.to_string_lossy().into_owned()
+        } else {
+            file.file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
         if let Some(character) = cmd_unsafe_character(&name) {
             return Err(EntryError::UnsafeName {
                 name,
                 character: character.to_string(),
             });
         }
-        let call = format!(".\\{name}");
+        let call = if overrides.folder.is_some() {
+            name
+        } else {
+            format!(".\\{name}")
+        };
         Ok(SpawnSpec {
             program: "cmd".into(),
             arguments: argument_list(&["/d", "/c", "call", &call], arguments),
-            folder: folder_of(file),
+            folder: folder_of(file, overrides),
         })
     }
 }
@@ -103,12 +112,36 @@ mod tests {
     }
 
     #[test]
+    fn run_from_another_folder_it_is_called_by_its_whole_path() {
+        let overrides = RunOverrides {
+            folder: Some(r"C:\Coding".into()),
+            interpreter: None,
+        };
+        let spec = Batch
+            .spawn_spec(
+                Path::new(r"C:\Coding\My Tools\Go.cmd"),
+                None,
+                &[],
+                &overrides,
+            )
+            .unwrap();
+        assert_eq!(spec.folder, Path::new(r"C:\Coding"));
+        assert_eq!(spec.arguments[3], r"C:\Coding\My Tools\Go.cmd");
+        assert!(
+            Batch
+                .spawn_spec(Path::new(r"C:&b\Go.cmd"), None, &[], &overrides)
+                .is_err()
+        );
+    }
+
+    #[test]
     fn calls_the_file_by_its_name_from_its_folder() {
         let spec = Batch
             .spawn_spec(
                 Path::new(r"C:\Coding\a & b (c)\Deploy Now.cmd"),
                 None,
                 &["-y".into()],
+                &RunOverrides::default(),
             )
             .unwrap();
         assert_eq!(spec.program, Path::new("cmd"));
@@ -122,7 +155,12 @@ mod tests {
     #[test]
     fn refuses_a_name_cmd_would_misread() {
         assert_eq!(
-            Batch.spawn_spec(Path::new(r"C:\a\Fix&Go.cmd"), None, &[]),
+            Batch.spawn_spec(
+                Path::new(r"C:\a\Fix&Go.cmd"),
+                None,
+                &[],
+                &RunOverrides::default()
+            ),
             Err(EntryError::UnsafeName {
                 name: "Fix&Go.cmd".into(),
                 character: "&".into()
@@ -130,7 +168,12 @@ mod tests {
         );
         assert!(
             Batch
-                .spawn_spec(Path::new(r"C:\a\100% done.cmd"), None, &[])
+                .spawn_spec(
+                    Path::new(r"C:\a\100% done.cmd"),
+                    None,
+                    &[],
+                    &RunOverrides::default()
+                )
                 .is_err()
         );
     }

@@ -77,14 +77,13 @@ export function entryId(key: EntryKey): string {
   return `${key.root}/${key.path}#${key.task ?? ""}`
 }
 
-/** The entries a place holds: Running holds those in `running` (their `entryId`s), Recent the last ones run.
- * Favorites stays empty until entries can be marked (M4). */
+/** The entries a place holds: Running holds those in `running` (their `entryId`s), Recent the last ones run. */
 export function entriesIn(place: Place, entries: readonly Entry[], running: ReadonlySet<string>): readonly Entry[] {
   switch (place.kind) {
     case "all":
       return entries
     case "favorites":
-      return []
+      return entries.filter((entry) => entry.favorite)
     case "running":
       return entries.filter((entry) => running.has(entryId(entry.key)))
     case "recent":

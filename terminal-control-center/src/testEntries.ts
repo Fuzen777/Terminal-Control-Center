@@ -1,0 +1,25 @@
+import type { Entry } from "./bindings/Entry"
+
+/** What an entry has when its root's config says nothing of it, for tests to build entries from. */
+export const UNCONFIGURED: Pick<
+  Entry,
+  "mode" | "confirm" | "favorite" | "hidden" | "presets" | "settings" | "command"
+> = {
+  mode: "terminal",
+  confirm: false,
+  favorite: false,
+  hidden: false,
+  presets: [],
+  settings: {
+    name: null,
+    description: null,
+    favorite: false,
+    hidden: false,
+    folder: null,
+    mode: null,
+    interpreter: null,
+    confirm: null,
+    presets: [],
+  },
+  command: null,
+}

@@ -46,6 +46,8 @@
   --color-close: light-dark(#c42b1c, #c42b1c);
   --color-close-pressed: light-dark(rgb(196 43 28 / 0.9), rgb(196 43 28 / 0.9));
   --color-on-close: light-dark(#ffffff, #ffffff);
+  /* Behind a modal (DESIGN.md → Modals). */
+  --color-backdrop: rgb(0 0 0 / 0.6);
   /* Needs attention without blocking */
   --color-warning: light-dark(#9a5b00, #e8b04a);
   /* Something finished well, such as a run that exited with 0 */

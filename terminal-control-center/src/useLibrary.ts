@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { addRoot, listEntries, listRoots, onIndexChanged, pickFolder, queryKeys } from "./api"
+import { addRoot, configErrors, listEntries, listRoots, onConfigError, onIndexChanged, pickFolder, queryKeys } from "./api"
 import { describeRootError, type ErrorDescription } from "./errors"
 import { strings } from "./strings"
 
@@ -13,10 +13,25 @@ export function useRoots() {
 export function useEntries() {
   const queryClient = useQueryClient()
   useEffect(() => {
-    const listening = onIndexChanged(() => void queryClient.invalidateQueries({ queryKey: queryKeys.entries }))
+    // A hand edit of a config reaches the list, the ignore globs and the orphaned settings this way.
+    const listening = onIndexChanged(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.ignoreGlobs })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orphanedEntries })
+    })
     return () => void listening.then((unlisten) => unlisten())
   }, [queryClient])
   return useQuery({ queryKey: queryKeys.entries, queryFn: listEntries })
+}
+
+/** Roots' configs that don't parse now, read again when the app says one started or stopped failing. */
+export function useConfigErrors() {
+  const queryClient = useQueryClient()
+  useEffect(() => {
+    const listening = onConfigError(() => void queryClient.invalidateQueries({ queryKey: queryKeys.configErrors }))
+    return () => void listening.then((unlisten) => unlisten())
+  }, [queryClient])
+  return useQuery({ queryKey: queryKeys.configErrors, queryFn: configErrors })
 }
 
 /** Add Folder…: asks for a folder, then adds it as a root. Says why when it can't be added. */

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { Entry } from "./bindings/Entry"
+import { UNCONFIGURED } from "./testEntries"
 import { RECENT_COUNT, compareFor, recentEntries } from "./sort"
 
 function entry(name: string, lastStarted: number | null, runCount: number): Entry {
   return {
+    ...UNCONFIGURED,
     key: { root: "a", path: `${name}.cmd`, task: null },
     provider: "batch",
     name,

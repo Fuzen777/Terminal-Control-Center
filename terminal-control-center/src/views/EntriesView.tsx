@@ -4,6 +4,8 @@ import {
   ClipboardCopy,
   Copy,
   CopyPlus,
+  Eye,
+  EyeOff,
   FilePen,
   FolderOpen,
   FolderSearch,
@@ -14,15 +16,31 @@ import {
   Search,
   SearchX,
   Star,
+  StarOff,
+  Terminal,
+  Trash2,
   type LucideIcon,
 } from "lucide-react"
+import type { ConfigError } from "../bindings/ConfigError"
 import type { Entry } from "../bindings/Entry"
+import type { EntrySetting } from "../bindings/EntrySetting"
 import type { IndexSnapshot } from "../bindings/IndexSnapshot"
 import type { ProviderId } from "../bindings/ProviderId"
 import type { Root } from "../bindings/Root"
 import type { RunInfo } from "../bindings/RunInfo"
 import type { RunRequest } from "../bindings/RunRequest"
-import { entryCommandLine, entryDetails, openInEditor, queryKeys, rescanRoots, revealInFolder } from "../api"
+import {
+  entryCommandLine,
+  entryDetails,
+  openInEditor,
+  queryKeys,
+  removeCommand,
+  removePreset,
+  rescanRoots,
+  revealInFolder,
+  savePreset,
+  setEntrySetting,
+} from "../api"
 import { Button } from "../components/Button"
 import { ContextMenu } from "../components/ContextMenu"
 import { DetailsDock } from "../components/DetailsDock"
@@ -33,9 +51,10 @@ import { IconButton } from "../components/IconButton"
 import type { MenuItem } from "../components/Menu"
 import { Page } from "../components/Page"
 import { StatusMessage } from "../components/StatusMessage"
-import { SegmentedControl, ToggleGroup } from "../components/SegmentedControl"
+import type { CommandToEdit } from "../components/CommandDialog"
+import { SegmentedControl, ToggleButton, ToggleGroup } from "../components/SegmentedControl"
 import { TextInput } from "../components/Field"
-import { describeEntryError, describeUnexpected, type ErrorDescription } from "../errors"
+import { describeConfigError, describeEntryError, describeUnexpected, type ErrorDescription } from "../errors"
 import { entriesIn, entryId, type Place } from "../places"
 import { providerLabel, providerOrder } from "../providers"
 import { entryPlace, searchEntries } from "../search"
@@ -95,6 +114,10 @@ interface EntriesViewProps {
   onAddFolder: () => void
   adding: boolean
   addError: ErrorDescription | null
+  /** Roots' configs that don't parse, shown above the list. */
+  configErrors: readonly ConfigError[]
+  /** Opens Edit Command… on a custom command. */
+  onEditCommand: (command: CommandToEdit) => void
 }
 
 /**
@@ -114,6 +137,8 @@ export function EntriesView({
   onAddFolder,
   adding,
   addError,
+  configErrors,
+  onEditCommand,
 }: EntriesViewProps) {
   const queryClient = useQueryClient()
   const offerToast = useOfferToast()
@@ -127,6 +152,9 @@ export function EntriesView({
   /** Why the last action on an entry failed, shown in its details. */
   const [failure, setFailure] = useState<{ id: string; error: ErrorDescription } | null>(null)
   const [menu, setMenu] = useState<{ entry: Entry; at: { x: number; y: number } } | null>(null)
+  const [showHidden, setShowHidden] = useState(false)
+  /** The entry whose Run was pressed once and asks to be pressed again (Confirm Before Running), by `entryId`. */
+  const [armedId, setArmedId] = useState<string | null>(null)
   const searching = query.trim() !== ""
 
   const running = useMemo(
@@ -140,9 +168,13 @@ export function EntriesView({
     return providerOrder.filter((type) => present.has(type))
   }, [index.entries])
 
+  const visible = useMemo(
+    () => (showHidden ? index.entries : index.entries.filter((entry) => !entry.hidden)),
+    [showHidden, index.entries],
+  )
   const inPlace = useMemo(
-    () => (searching ? index.entries : entriesIn(place, index.entries, running)),
-    [searching, index.entries, place, running],
+    () => (searching ? visible : entriesIn(place, visible, running)),
+    [searching, visible, place, running],
   )
   const shown = useMemo(
     () => searchEntries(inPlace, query, compareFor(sort)).filter((entry: Entry) => !hiddenTypes.has(entry.provider)),
@@ -161,12 +193,28 @@ export function EntriesView({
     if (selectedId !== null) document.getElementById(rowId(selectedId))?.scrollIntoView({ block: "nearest" })
   }, [selectedId])
 
+  // A Confirm turns back into Run on a click anywhere but a Run or a Confirm.
+  useEffect(() => {
+    if (armedId === null) return
+    const disarm = (event: MouseEvent) => {
+      if (!(event.target as Element | null)?.closest("[data-confirm-run]")) setArmedId(null)
+    }
+    document.addEventListener("mousedown", disarm)
+    return () => document.removeEventListener("mousedown", disarm)
+  }, [armedId])
+
   const select = (entry: Entry | undefined) => {
-    if (entry) setSelectedId(entryId(entry.key))
+    if (!entry) return
+    setSelectedId(entryId(entry.key))
+    setArmedId(null)
   }
 
   /** Does `action` on `entry`, saying in its details why when it fails. */
-  const attempt = async (entry: Entry, action: () => Promise<void>) => {
+  const attempt = async (
+    entry: Entry,
+    action: () => Promise<void>,
+    describe: (error: unknown) => ErrorDescription = describeEntryError,
+  ) => {
     const id = entryId(entry.key)
     setFailure((current) => (current?.id === id ? null : current))
     try {
@@ -178,15 +226,46 @@ export function EntriesView({
         error:
           error instanceof NotCopiedError
             ? { message: strings.entry.errors.notCopied, detail: error.message }
-            : describeEntryError(error),
+            : describe(error),
       })
     }
   }
 
-  const run = (entry: Entry, another = false) =>
-    attempt(entry, () =>
+  const run = (entry: Entry, another = false) => {
+    setArmedId(null)
+    return attempt(entry, () =>
       onRun({ entry: entry.key, arguments: drafts.get(entryId(entry.key)) ?? null, another, title: entryTitle(entry) }),
     )
+  }
+
+  /** Run, as the row, the details, Enter and a double-click press it: an entry that asks first turns its Run into
+   * Confirm the first time, unless it's running (Run then only shows its tab). */
+  const requestRun = (entry: Entry) => {
+    const id = entryId(entry.key)
+    if (entry.confirm && !running.has(id) && armedId !== id) {
+      setArmedId(id)
+      return
+    }
+    void run(entry)
+  }
+
+  /** Saves one of the entry's settings in its root's config; the list then shows it. */
+  const changeSetting = (entry: Entry, setting: EntrySetting) =>
+    attempt(entry, () => setEntrySetting(entry.key, setting), describeConfigError)
+
+  const editCommand = (entry: Entry) => {
+    if (!entry.command || entry.key.task === null) return
+    onEditCommand({
+      root: entry.key.root,
+      original: entry.key.task,
+      draft: {
+        name: entry.key.task,
+        run: entry.command.run,
+        folder: entry.command.folder,
+        description: entry.settings.description ?? "",
+      },
+    })
+  }
 
   /** Copies the text `read` gives, then says so in a toast. */
   const copy = (entry: Entry, read: () => Promise<string>, copied: string) =>
@@ -220,12 +299,49 @@ export function EntriesView({
   const reveal = (entry: Entry) => attempt(entry, () => revealInFolder(entry.key))
 
   const menuItems = (entry: Entry): MenuItem[] => [
-    { label: strings.entry.run, icon: Play, onSelect: () => void run(entry) },
+    { label: strings.entry.run, icon: Play, onSelect: () => requestRun(entry) },
     { label: strings.entry.runAnother, icon: CopyPlus, onSelect: () => void run(entry, true) },
-    { label: strings.entry.openInEditor, icon: FilePen, onSelect: () => void openEditor(entry) },
-    { label: strings.entry.revealInFolder, icon: FolderOpen, onSelect: () => void reveal(entry) },
-    { label: strings.entry.copyCommand, icon: ClipboardCopy, onSelect: () => void copyCommand(entry) },
-    { label: strings.entry.copyPath, icon: Copy, onSelect: () => void copyPath(entry) },
+    entry.favorite
+      ? {
+          label: strings.entry.removeFromFavorites,
+          icon: StarOff,
+          onSelect: () => void changeSetting(entry, { kind: "favorite", value: false }),
+        }
+      : {
+          label: strings.entry.addToFavorites,
+          icon: Star,
+          onSelect: () => void changeSetting(entry, { kind: "favorite", value: true }),
+        },
+    entry.hidden
+      ? {
+          label: strings.entry.showAgain,
+          icon: Eye,
+          onSelect: () => void changeSetting(entry, { kind: "hidden", value: false }),
+        }
+      : {
+          label: strings.entry.hide,
+          icon: EyeOff,
+          onSelect: () => void changeSetting(entry, { kind: "hidden", value: true }),
+        },
+    ...(entry.command
+      ? [
+          { label: strings.entry.editCommand, icon: Terminal, onSelect: () => editCommand(entry) },
+          { label: strings.entry.revealInFolder, icon: FolderOpen, onSelect: () => void reveal(entry) },
+          { label: strings.entry.copyCommand, icon: ClipboardCopy, onSelect: () => void copyCommand(entry) },
+          {
+            label: strings.entry.removeCommand,
+            icon: Trash2,
+            danger: true,
+            onSelect: () =>
+              void attempt(entry, () => removeCommand(entry.key.root, entry.key.task ?? ""), describeConfigError),
+          },
+        ]
+      : [
+          { label: strings.entry.openInEditor, icon: FilePen, onSelect: () => void openEditor(entry) },
+          { label: strings.entry.revealInFolder, icon: FolderOpen, onSelect: () => void reveal(entry) },
+          { label: strings.entry.copyCommand, icon: ClipboardCopy, onSelect: () => void copyCommand(entry) },
+          { label: strings.entry.copyPath, icon: Copy, onSelect: () => void copyPath(entry) },
+        ]),
   ]
 
   /** The list's keys, from the search field or the list itself: the arrows move the selection, Enter runs it, Escape
@@ -247,7 +363,7 @@ export function EntriesView({
         break
       case "Enter":
         if (!selected) return
-        void run(selected)
+        requestRun(selected)
         break
       case "Escape":
         if (fromSearch && query !== "") onQueryChange("")
@@ -321,6 +437,7 @@ export function EntriesView({
           onChange={setTypeShown}
         />
       )}
+      <ToggleButton label={strings.entries.showHidden} pressed={showHidden} onChange={setShowHidden} />
       {roots.length > 0 && (
         <IconButton label={strings.entries.rescan} icon={RefreshCw} loading={rescanning} onClick={() => void rescan()} />
       )}
@@ -346,6 +463,15 @@ export function EntriesView({
       actions={roots.length > 0 ? actions : undefined}
       viewControls={roots.length > 0 ? sortControl : undefined}
     >
+      {configErrors.map((error) => (
+        <div key={error.root} className="mb-3">
+          <StatusMessage
+            tone="warning"
+            message={strings.config.broken(roots.find((root) => root.id === error.root)?.name ?? error.root)}
+            detail={strings.config.whereBroken(error.path, error.line, error.message)}
+          />
+        </div>
+      ))}
       {roots.length === 0 ? (
         <EmptyState icon={FolderSearch} title={strings.noRoots.title} body={strings.noRoots.body}>
           <div className="flex flex-col items-center gap-3">
@@ -374,9 +500,11 @@ export function EntriesView({
                 entry={entry}
                 selected={id === selectedId}
                 running={running.has(id)}
+                confirming={armedId === id}
                 now={now}
                 onSelect={() => setSelectedId(id)}
-                onRun={() => void run(entry)}
+                onRun={() => requestRun(entry)}
+                onToggleFavorite={() => void changeSetting(entry, { kind: "favorite", value: !entry.favorite })}
                 onContextMenu={(event) => {
                   event.preventDefault()
                   setSelectedId(id)
@@ -406,7 +534,14 @@ export function EntriesView({
             draft={drafts.get(entryId(selected.key))}
             onDraftChange={(text) => setDrafts(new Map(drafts).set(entryId(selected.key), text))}
             running={running.has(entryId(selected.key))}
-            onRun={() => void run(selected)}
+            confirming={armedId === entryId(selected.key)}
+            onRun={() => requestRun(selected)}
+            onSetting={(setting) => void changeSetting(selected, setting)}
+            onSavePreset={(name, args) =>
+              void attempt(selected, () => savePreset(selected.key, { name, args }), describeConfigError)
+            }
+            onRemovePreset={(name) => void attempt(selected, () => removePreset(selected.key, name), describeConfigError)}
+            onEditCommand={() => editCommand(selected)}
             onOpenInEditor={() => void openEditor(selected)}
             onRevealInFolder={() => void reveal(selected)}
             onCopyCommand={() => void copyCommand(selected)}

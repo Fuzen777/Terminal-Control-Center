@@ -3,6 +3,7 @@ import type { RunRequest } from "./bindings/RunRequest"
 import { Settings } from "lucide-react"
 import { showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
+import { CommandDialog, type CommandToEdit } from "./components/CommandDialog"
 import { CommandLineField } from "./components/CommandLineField"
 import { LibrarySidebar } from "./components/LibrarySidebar"
 import { SidebarItem } from "./components/Sidebar"
@@ -14,7 +15,7 @@ import { usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
 import { strings } from "./strings"
 import { OfferToastContext, useToasts } from "./undo"
-import { useAddFolder, useEntries, useRoots } from "./useLibrary"
+import { useAddFolder, useConfigErrors, useEntries, useRoots } from "./useLibrary"
 import { useRuns } from "./useRuns"
 import { EntriesView } from "./views/EntriesView"
 import { SettingsView } from "./views/SettingsView"
@@ -51,6 +52,10 @@ export function App() {
   const roots = useRoots().data ?? []
   const index = useEntries().data ?? { entries: [], scanning: [] }
   const { addFolder, adding, error: addError } = useAddFolder()
+  const configErrors = useConfigErrors().data ?? []
+  const [commandToEdit, setCommandToEdit] = useState<CommandToEdit | null>(null)
+  // Hidden entries leave the sidebar's counts; the list shows them with Show Hidden.
+  const shownEntries = index.entries.filter((entry) => !entry.hidden)
   const [view, setView] = useState<ViewId>("entries")
   const [chosenPlace, setPlace] = useState<Place>(ALL_ENTRIES)
   const [query, setQuery] = useState("")
@@ -90,10 +95,17 @@ export function App() {
         </div>
         <LibrarySidebar
           roots={roots}
-          entries={index.entries}
+          entries={shownEntries}
           runningCount={runs.runs.filter((run) => run.state === "running" && run.entry !== null).length}
           current={view === "entries" && !searching ? place : null}
           onSelect={selectPlace}
+          onNewCommand={(root, folders) =>
+            setCommandToEdit({
+              root,
+              original: null,
+              draft: { name: "", run: "", folder: folders.join("/"), description: "" },
+            })
+          }
           className="flex-1"
         />
         <ul className="shrink-0 px-2 pb-3">
@@ -131,6 +143,8 @@ export function App() {
                     onAddFolder={() => void addFolder()}
                     adding={adding}
                     addError={addError}
+                    configErrors={configErrors}
+                    onEditCommand={setCommandToEdit}
                   />
                 )}
               </OfferToastContext>
@@ -152,6 +166,7 @@ export function App() {
           </DetailsDockContext>
           <div ref={setDetailsDock} />
         </main>
+        {commandToEdit && <CommandDialog command={commandToEdit} onClose={() => setCommandToEdit(null)} />}
       </div>
     </div>
   )

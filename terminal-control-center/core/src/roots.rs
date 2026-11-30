@@ -141,6 +141,35 @@ pub fn remove_root(store: &SettingsStore, id: &RootId) -> Result<Root, RootError
         .map_err(not_saved)?
 }
 
+/// Records where the root's config now lives; moving the file is `ConfigStore::move_to`.
+pub fn set_config_location(
+    store: &SettingsStore,
+    id: &RootId,
+    location: ConfigLocation,
+) -> Result<Root, RootError> {
+    store
+        .update(|settings| {
+            let root = settings
+                .roots
+                .iter_mut()
+                .find(|root| &root.id == id)
+                .ok_or(RootError::UnknownRoot)?;
+            root.config_location = location;
+            Ok(root.clone())
+        })
+        .map_err(not_saved)?
+}
+
+/// The root with `id`, as the settings hold it now.
+pub fn find_root(store: &SettingsStore, id: &RootId) -> Result<Root, RootError> {
+    store
+        .get()
+        .roots
+        .into_iter()
+        .find(|root| &root.id == id)
+        .ok_or(RootError::UnknownRoot)
+}
+
 fn not_saved(error: crate::settings::SettingsError) -> RootError {
     RootError::NotSaved {
         detail: error.to_string(),

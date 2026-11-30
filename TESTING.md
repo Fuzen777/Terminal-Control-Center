@@ -5,7 +5,7 @@ type: Testing
 
 What to check by hand in the real app. Every change here passed `Scripts\Check.cmd`. Tick a box once it works; when something is off, tell Claude in the Terminal Control Center project with the item's number and what you saw.
 
-Up to date with 0.0.4 (2026-11-25).
+Up to date with 0.0.5 (2026-11-30).
 
 ## Before You Start
 
@@ -89,3 +89,26 @@ In a development build, type a command line in the field above the terminal pane
 - [ ] Select a row → the details show its description, path, command line and last runs. Type arguments → the command line follows; Run uses them, and next time the field starts from them.
 - [ ] Open in Editor on a `.cmd`, a `.ps1` and a `package.json` script → each opens in an editor, and no tab or window runs it.
 - [ ] Reveal in Folder → Directory Opus (or File Explorer) shows the file selected. Copy Command and Copy Path → a toast says so, and the clipboard holds them.
+
+## Root Config
+
+**15. Favorites, settings and hand edits** · 0.0.5 · Claude tried by script in the development build: the star on Check wrote only its two lines to a new `C:\Users\Fuzen\Coding\.tcc.toml`, which `git status` showed as the one new file; a hand-written `name` showed in the row in 0.7 s; a comment written by hand survived the app's next write. The probe file was deleted afterwards
+- [ ] Star an entry → the star turns blue, Favorites lists it, and `.tcc.toml` gains its lines. Star it off → they go (and the file, if nothing else is in it).
+- [ ] In the details, change Display Name, Description and Working Folder, then press Enter → the row and the command line follow, and the file has each key. Clear them → the keys go.
+- [ ] Add a comment to `.tcc.toml` by hand, then change a setting in the app → the comment is still there.
+- [ ] Break the file (`favorite = `) → a notice above the list names the file and line, the list keeps its settings, and a change in the app says the file doesn't parse. Fix it → the notice goes.
+
+**16. Confirm, hiding and presets** · 0.0.5 · Claude tried by script: the 10 deploy, publish and release entries all ask; `confirm = false` on one stopped it asking; a row's Run turned into Confirm and back on a click elsewhere. Confirm itself was never pressed, and the Enter path, Hide and presets weren't tried
+- [ ] Select an entry that asks (a `publish`) and press Enter → "Press Enter again to run it." shows; a second Enter runs it. Pick another row in between → it asks again.
+- [ ] Hide an entry from its right-click menu → it leaves the list and the counts. Show Hidden → it shows dimmed; Show Again restores it.
+- [ ] Type arguments, Save as Preset…, name it → the bookmark menu lists it; clear the field and pick it → the field fills. Remove it → it goes from the menu and the file.
+
+**17. Custom commands** · 0.0.5 · Claude tried by script: a command saved in Coding with `git status --short` in `.` ran in a tab and Succeeded, then was removed. Pull Workspace with `git pull` wasn't run, so the workspace wasn't changed
+- [ ] Right-click Coding in the sidebar → New Command… → Pull Workspace, `git pull`, folder empty → it shows in the list; Run opens a tab that pulls.
+- [ ] Right-click a project → New Command… → its folder is filled in, and the command shows under that project. Edit Command… renames it; Remove Command removes it.
+
+**18. Watching and orphans** · 0.0.5 · Claude tried by script: a new `.cmd` in this project's `tests` showed in 0.7 s; starred then renamed, it was listed under Settings Without an Entry with its new name as a candidate, and Relink gave it its star back. The probe was deleted afterwards
+- [ ] Create a `.cmd` in a project folder → it shows without Scan Folders Again. Delete it → it goes.
+- [ ] Rename a script that has a setting → Settings → Roots lists its old path under Settings Without an Entry; Relink → pick the new name → its settings are back. Remove on another one deletes its settings.
+- [ ] Add `**/gradlew.bat` to Ignore Globs and leave the field → those entries go. Clear it → they come back.
+- [ ] Tick Keep Config in the App → `.tcc.toml` moves to the app's data (`%LocalAppData%\io.github.fuzen777.terminal-control-center.dev\roots`) and the settings stay. Put a `.tcc.toml` back in the folder by hand, then untick → a dialog asks which to keep.

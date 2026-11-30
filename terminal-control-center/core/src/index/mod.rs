@@ -1,18 +1,20 @@
 //! The index: every entry of every enabled root, found by a walk, read through the cache, and placed in its project.
 
 pub mod cache;
+pub mod configure;
 pub mod names;
 pub mod walk;
+pub mod watch;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use globset::GlobSet;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::config::{ArgumentPreset, EntrySettings, RootConfig, RunMode};
 use crate::database::{Database, DatabaseError};
 use crate::history::PastRun;
 use crate::providers::{self, FoundEntry, ParsedFile, Provider, ProviderId};
@@ -21,6 +23,7 @@ use crate::settings::Sources;
 use crate::sync::lock;
 use crate::text::decode;
 use cache::IndexCache;
+pub use configure::OrphanedEntry;
 use walk::FoundFile;
 
 /// An entry's identity: its root, its path in the root, and the task inside a manifest. In `.tcc.toml` it is written
@@ -51,9 +54,33 @@ pub struct Entry {
     /// The description's first sentence.
     pub summary: String,
     pub description: String,
+    pub mode: RunMode,
+    /// Whether Run asks to be pressed again: its config's `confirm`, or `configure::confirm_by_default`.
+    pub confirm: bool,
+    pub favorite: bool,
+    pub hidden: bool,
+    pub presets: Vec<ArgumentPreset>,
+    /// Its settings as its root's config writes them, for the details panel's fields.
+    pub settings: EntrySettings,
+    /// What a custom command runs, and where; none for a file's entry.
+    pub command: Option<CustomCommand>,
+    /// What `confirm` is when the config doesn't say: a setting equal to it is removed from the file.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub confirm_by_default: bool,
     /// Its latest run, from the history (`History::annotate`).
     pub last_run: Option<PastRun>,
     pub run_count: u32,
+}
+
+/// A custom command's settings, as its root's config writes them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CustomCommand {
+    pub run: String,
+    /// Relative to the root, or absolute; empty is the root.
+    pub folder: String,
 }
 
 /// The whole index, as the UI reads it.
@@ -81,9 +108,18 @@ pub trait IndexListener: Send + Sync {
     fn changed(&self);
 }
 
+/// What a root's last scan found, before its config was applied, and what it was scanned with.
+struct Scanned {
+    entries: Vec<Entry>,
+    ignore: Vec<String>,
+    sources: Sources,
+}
+
 pub struct Index {
     cache: IndexCache,
+    /// Each root's entries as the list shows them.
     entries: Mutex<HashMap<RootId, Vec<Entry>>>,
+    scanned: Mutex<HashMap<RootId, Scanned>>,
     scanning: Mutex<HashSet<RootId>>,
     /// One scan at a time, so two scans of a root never write its cache at once.
     scan_lock: Mutex<()>,
@@ -95,6 +131,7 @@ impl Index {
         Self {
             cache: IndexCache::new(database),
             entries: Mutex::new(HashMap::new()),
+            scanned: Mutex::new(HashMap::new()),
             scanning: Mutex::new(HashSet::new()),
             scan_lock: Mutex::new(()),
             listener,
@@ -117,36 +154,80 @@ impl Index {
             .cloned()
     }
 
-    /// Finds the root's entries again, reading only the files that changed, and replaces the ones held. A root whose
-    /// folder is missing (a drive not plugged in) has no entries, and its cache is kept for when it comes back.
-    pub fn rescan(&self, root: &Root, sources: &Sources) -> Result<ScanReport, DatabaseError> {
+    /// Finds the root's entries again, reading only the files that changed, and replaces the ones held, with `config`
+    /// applied. A root whose folder is missing (a drive not plugged in) has no entries, and its cache is kept for when it
+    /// comes back.
+    pub fn rescan(
+        &self,
+        root: &Root,
+        sources: &Sources,
+        config: &RootConfig,
+    ) -> Result<ScanReport, DatabaseError> {
         let _one_at_a_time = lock(&self.scan_lock);
         let started = Instant::now();
         lock(&self.scanning).insert(root.id.clone());
         self.listener.changed();
-        let result = self.scan(root, sources);
+        let sources = sources.with_overrides(&config.types);
+        let result = self.scan(root, &sources, &config.ignore);
         lock(&self.scanning).remove(&root.id);
-        let (entries, files, parsed) = match result {
+        let (found, files, parsed) = match result {
             Ok(scanned) => scanned,
             Err(error) => {
                 self.listener.changed();
                 return Err(error);
             }
         };
+        let entries = configure::configure(root, &found, config, &sources);
         let report = ScanReport {
             files,
             parsed,
             entries: entries.len(),
             duration: started.elapsed(),
         };
+        lock(&self.scanned).insert(
+            root.id.clone(),
+            Scanned {
+                entries: found,
+                ignore: config.ignore.clone(),
+                sources,
+            },
+        );
         lock(&self.entries).insert(root.id.clone(), entries);
         self.listener.changed();
         Ok(report)
     }
 
+    /// Applies a changed config to what the root's last scan found, without scanning. False when that can't be done:
+    /// the root was never scanned, or its ignore globs or types changed, so it needs `rescan`.
+    pub fn reconfigure(&self, root: &Root, sources: &Sources, config: &RootConfig) -> bool {
+        let sources = sources.with_overrides(&config.types);
+        let entries = {
+            let scanned = lock(&self.scanned);
+            let Some(scanned) = scanned.get(&root.id) else {
+                return false;
+            };
+            if scanned.ignore != config.ignore || scanned.sources != sources {
+                return false;
+            }
+            configure::configure(root, &scanned.entries, config, &sources)
+        };
+        lock(&self.entries).insert(root.id.clone(), entries);
+        self.listener.changed();
+        true
+    }
+
+    /// The settings in `config` that no entry of the root's last scan has.
+    pub fn orphans(&self, root: &Root, config: &RootConfig) -> Vec<OrphanedEntry> {
+        lock(&self.scanned)
+            .get(&root.id)
+            .map(|scanned| configure::orphans(root, &scanned.entries, config))
+            .unwrap_or_default()
+    }
+
     /// Drops a root's entries from the list, keeping its cache: a root that was disabled.
     pub fn hide(&self, root: &RootId) {
         lock(&self.entries).remove(root);
+        lock(&self.scanned).remove(root);
         self.listener.changed();
     }
 
@@ -160,6 +241,7 @@ impl Index {
         &self,
         root: &Root,
         sources: &Sources,
+        ignore: &[String],
     ) -> Result<(Vec<Entry>, usize, usize), DatabaseError> {
         if !root.path.is_dir() {
             return Ok((Vec::new(), 0, 0));
@@ -169,8 +251,7 @@ impl Index {
             .copied()
             .filter(|provider| sources.enabled(provider.id()))
             .collect();
-        // Each root's own ignore globs come with its config (`.tcc.toml`).
-        let files = walk::walk(&root.path, &enabled, &GlobSet::empty());
+        let files = walk::walk(&root.path, &enabled, &configure::ignore_set(ignore));
         let file_count = files.len();
         let (read_files, refreshed) = self.cache.refresh(&root.id, files, read_entries)?;
         let entries = read_files
@@ -189,6 +270,14 @@ impl Index {
                     subfolders: subfolders.clone(),
                     summary: found.summary,
                     description: found.description,
+                    mode: RunMode::Terminal,
+                    confirm: false,
+                    favorite: false,
+                    hidden: false,
+                    presets: Vec::new(),
+                    settings: EntrySettings::default(),
+                    command: None,
+                    confirm_by_default: false,
                     last_run: None,
                     run_count: 0,
                 })
@@ -263,7 +352,11 @@ mod tests {
         );
 
         let report = index
-            .rescan(&root(folder.path()), &Sources::default())
+            .rescan(
+                &root(folder.path()),
+                &Sources::default(),
+                &RootConfig::default(),
+            )
             .unwrap();
         assert_eq!((report.files, report.parsed, report.entries), (2, 2, 2));
         assert_eq!(
@@ -299,10 +392,24 @@ mod tests {
             Arc::new(CountingListener::default()),
         );
         let root = root(folder.path());
-        index.rescan(&root, &Sources::default()).unwrap();
-        assert_eq!(index.rescan(&root, &Sources::default()).unwrap().parsed, 0);
+        index
+            .rescan(&root, &Sources::default(), &RootConfig::default())
+            .unwrap();
+        assert_eq!(
+            index
+                .rescan(&root, &Sources::default(), &RootConfig::default())
+                .unwrap()
+                .parsed,
+            0
+        );
         write(folder.path(), "A/B/Two.cmd", "rem Two, longer.");
-        assert_eq!(index.rescan(&root, &Sources::default()).unwrap().parsed, 1);
+        assert_eq!(
+            index
+                .rescan(&root, &Sources::default(), &RootConfig::default())
+                .unwrap()
+                .parsed,
+            1
+        );
     }
 
     #[test]
@@ -320,7 +427,9 @@ mod tests {
         );
         let mut sources = Sources::default();
         sources.set(ProviderId::Npm, false);
-        let report = index.rescan(&root(folder.path()), &sources).unwrap();
+        let report = index
+            .rescan(&root(folder.path()), &sources, &RootConfig::default())
+            .unwrap();
         assert_eq!((report.files, report.parsed, report.entries), (1, 1, 1));
     }
 
@@ -332,10 +441,154 @@ mod tests {
             Arc::new(CountingListener::default()),
         );
         let report = index
-            .rescan(&root(&folder.path().join("Unplugged")), &Sources::default())
+            .rescan(
+                &root(&folder.path().join("Unplugged")),
+                &Sources::default(),
+                &RootConfig::default(),
+            )
             .unwrap();
         assert_eq!(report.entries, 0);
         index.forget(&RootId("0123abcd".into())).unwrap();
         assert!(index.snapshot().entries.is_empty());
+    }
+
+    fn config(text: &str) -> RootConfig {
+        toml::from_str(text).unwrap()
+    }
+
+    fn named(index: &Index, name: &str) -> Entry {
+        index
+            .snapshot()
+            .entries
+            .into_iter()
+            .find(|entry| entry.name == name)
+            .unwrap_or_else(|| panic!("no entry named {name}"))
+    }
+
+    #[test]
+    fn applies_the_config_and_its_confirm_defaults() {
+        let folder = tempfile::tempdir().unwrap();
+        write(folder.path(), "A/B/Check.cmd", "rem Checks.");
+        write(folder.path(), "A/B/Deploy.cmd", "rem Deploys.");
+        write(folder.path(), "A/B/Release.cmd", "rem Releases.");
+        write(folder.path(), "A/B/publish-all.ps1", "# Publishes.");
+        let index = Index::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(CountingListener::default()),
+        );
+        let root = root(folder.path());
+        let config = config(
+            r#"
+[entries."A/B/Check.cmd"]
+name = "Check All"
+description = "Checks everything. Twice."
+favorite = true
+hidden = true
+presets = [{ name = "Quick", args = "-q" }]
+
+[entries."A/B/Release.cmd"]
+confirm = false
+
+[commands."Pull Workspace"]
+run = "git pull"
+folder = "A/B"
+"#,
+        );
+        index.rescan(&root, &Sources::default(), &config).unwrap();
+
+        let check = named(&index, "Check All");
+        assert_eq!(check.summary, "Checks everything.");
+        assert!(check.favorite && check.hidden && !check.confirm);
+        assert_eq!(check.presets[0].args, "-q");
+        assert_eq!(check.settings.name.as_deref(), Some("Check All"));
+        assert!(named(&index, "Deploy").confirm);
+        assert!(named(&index, "publish-all").confirm);
+        assert!(!named(&index, "Release").confirm, "an explicit false wins");
+
+        let pull = named(&index, "Pull Workspace");
+        assert_eq!(pull.provider, ProviderId::Custom);
+        assert_eq!(
+            (pull.key.path.as_str(), pull.key.task.as_deref()),
+            ("", Some("Pull Workspace"))
+        );
+        assert_eq!(pull.project, ["A", "B"]);
+        assert_eq!(pull.command.unwrap().run, "git pull");
+    }
+
+    #[test]
+    fn a_config_change_applies_without_a_scan_unless_the_walk_changes() {
+        let folder = tempfile::tempdir().unwrap();
+        write(folder.path(), "A/B/Check.cmd", "rem Checks.");
+        write(folder.path(), "A/B/gradlew.bat", "rem Gradle.");
+        let index = Index::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(CountingListener::default()),
+        );
+        let root = root(folder.path());
+        index
+            .rescan(&root, &Sources::default(), &RootConfig::default())
+            .unwrap();
+
+        let renamed = config("[entries.\"A/B/Check.cmd\"]\nname = \"Renamed\"\n");
+        assert!(index.reconfigure(&root, &Sources::default(), &renamed));
+        assert_eq!(named(&index, "Renamed").key.path, "A/B/Check.cmd");
+
+        let ignoring = config("ignore = [\"**/gradlew.bat\"]\n");
+        assert!(
+            !index.reconfigure(&root, &Sources::default(), &ignoring),
+            "needs a scan"
+        );
+        let report = index.rescan(&root, &Sources::default(), &ignoring).unwrap();
+        assert_eq!(report.entries, 1, "the ignore glob removes gradlew");
+
+        let no_batch = config("[types]\nbatch = false\n");
+        let report = index.rescan(&root, &Sources::default(), &no_batch).unwrap();
+        assert_eq!(report.entries, 0, "a root's types win over Sources");
+    }
+
+    #[test]
+    fn finds_orphaned_settings_and_where_they_went() {
+        let folder = tempfile::tempdir().unwrap();
+        write(folder.path(), "A/B/Build.cmd", "rem Builds.");
+        write(folder.path(), "Old/Build Renamed.cmd", "rem Renamed.");
+        write(
+            folder.path(),
+            "A/C/package.json",
+            r#"{"scripts": {"dev": "vite"}}"#,
+        );
+        write(folder.path(), "A/C/Off.py", "print()");
+        let index = Index::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(CountingListener::default()),
+        );
+        let root = root(folder.path());
+        let config = config(
+            r#"
+[entries."Old/Build.cmd"]
+favorite = true
+[entries."A/C/package.json#gone"]
+hidden = true
+[entries."A/C/package.json#dev"]
+hidden = true
+[entries."A/C/Off.py"]
+hidden = true
+"#,
+        );
+        index.rescan(&root, &Sources::default(), &config).unwrap();
+        let orphans = index.orphans(&root, &config);
+        assert_eq!(
+            orphans,
+            [
+                OrphanedEntry {
+                    key: "A/C/package.json#gone".into(),
+                    candidates: vec![],
+                },
+                OrphanedEntry {
+                    key: "Old/Build.cmd".into(),
+                    candidates: vec!["A/B/Build.cmd".into(), "Old/Build Renamed.cmd".into()],
+                },
+            ],
+            "a file whose type is off isn't orphaned"
+        );
     }
 }

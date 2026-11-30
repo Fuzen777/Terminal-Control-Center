@@ -3,6 +3,12 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import type { AppInfo } from "./bindings/AppInfo"
+import type { ArgumentPreset } from "./bindings/ArgumentPreset"
+import type { CommandDraft } from "./bindings/CommandDraft"
+import type { ConfigError } from "./bindings/ConfigError"
+import type { ConfigLocation } from "./bindings/ConfigLocation"
+import type { EntrySetting } from "./bindings/EntrySetting"
+import type { OrphanedEntry } from "./bindings/OrphanedEntry"
 import type { ButtonPlace } from "./bindings/ButtonPlace"
 import type { EntryDetails } from "./bindings/EntryDetails"
 import type { EntryKey } from "./bindings/EntryKey"
@@ -30,6 +36,11 @@ export const queryKeys = {
   entryDetails: ["entry-details"],
   /** One entry's command line with some arguments: `[...commandLine, entryId, arguments]`. */
   commandLine: ["command-line"],
+  configErrors: ["config-errors"],
+  /** One root's ignore globs: `[...ignoreGlobs, rootId]`. */
+  ignoreGlobs: ["ignore-globs"],
+  /** One root's orphaned settings: `[...orphanedEntries, rootId]`. */
+  orphanedEntries: ["orphaned-entries"],
 } as const
 
 /** Sent by the app when the pointer comes onto the maximize button, presses it or leaves: a window of the app's lies
@@ -259,4 +270,83 @@ export async function openInEditor(entry: EntryKey): Promise<void> {
 export async function revealInFolder(entry: EntryKey): Promise<void> {
   if (!isTauri()) return
   await invoke("reveal_in_folder", { entry })
+}
+
+/** Sent by the app, with nothing more, when a root's config starts or stops failing to parse. */
+const CONFIG_ERROR_EVENT = "config-error"
+
+/** Changes one of an entry's settings in its root's config. Fails with a `ConfigWriteError`. */
+export async function setEntrySetting(entry: EntryKey, setting: EntrySetting): Promise<void> {
+  if (!isTauri()) return
+  await invoke("set_entry_setting", { entry, setting })
+}
+
+/** Adds a preset to an entry's, or replaces the one with its name. Fails with a `ConfigWriteError`. */
+export async function savePreset(entry: EntryKey, preset: ArgumentPreset): Promise<void> {
+  if (!isTauri()) return
+  await invoke("save_preset", { entry, preset })
+}
+
+export async function removePreset(entry: EntryKey, preset: string): Promise<void> {
+  if (!isTauri()) return
+  await invoke("remove_preset", { entry, preset })
+}
+
+/** Writes a custom command; `original` is its name before an edit, null for a new one. Fails with a `ConfigWriteError`. */
+export async function saveCommand(root: RootId, original: string | null, command: CommandDraft): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  await invoke("save_command", { root, original, command })
+}
+
+export async function removeCommand(root: RootId, name: string): Promise<void> {
+  if (!isTauri()) return
+  await invoke("remove_command", { root, name })
+}
+
+/** A root's ignore globs, as its config has them. */
+export function ignoreGlobs(root: RootId): Promise<string[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<string[]>("ignore_globs", { root })
+}
+
+/** Replaces a root's ignore globs, then the app scans it with them. Fails with a `ConfigWriteError`. */
+export async function setIgnoreGlobs(root: RootId, globs: string[]): Promise<void> {
+  if (!isTauri()) return
+  await invoke("set_ignore_globs", { root, globs })
+}
+
+/** The settings in a root's config that no entry has, each with the entries it may now be. */
+export function orphanedEntries(root: RootId): Promise<OrphanedEntry[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<OrphanedEntry[]>("orphaned_entries", { root })
+}
+
+/** Gives orphaned settings to another entry, named as the config names it. Fails with a `ConfigWriteError`. */
+export async function relinkEntry(root: RootId, from: string, to: string): Promise<void> {
+  if (!isTauri()) return
+  await invoke("relink_entry", { root, from, to })
+}
+
+/** Removes an entry's settings from its root's config. Fails with a `ConfigWriteError`. */
+export async function removeEntrySettings(root: RootId, key: string): Promise<void> {
+  if (!isTauri()) return
+  await invoke("remove_entry_settings", { root, key })
+}
+
+/** Moves a root's config into the root or the app. Fails with a `ConfigWriteError`: `bothExist` asks for `keep`. */
+export function setConfigLocation(root: RootId, location: ConfigLocation, keep: ConfigLocation | null): Promise<Root> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<Root>("set_config_location", { root, location, keep })
+}
+
+/** Every root's config that doesn't parse now. */
+export function configErrors(): Promise<ConfigError[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<ConfigError[]>("config_errors")
+}
+
+/** Calls `handler` when a root's config starts or stops failing to parse. */
+export function onConfigError(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen(CONFIG_ERROR_EVENT, () => handler())
 }

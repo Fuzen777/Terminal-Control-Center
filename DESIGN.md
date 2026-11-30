@@ -63,11 +63,23 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 - The list is a `listbox`: a hovered row takes the Control fill, the selected one `--color-input-hover`. A click selects, a double-click runs; the right-click menu (`ContextMenu`) lists Run, Run Another, Open in Editor, Reveal in Folder, Copy Command, Copy Path with lucide icons (`Play`, `CopyPlus`, `FilePen`, `FolderOpen`, `ClipboardCopy`, `Copy`).
 - The details panel (`DetailsDock`) holds the selected entry: its name line (14 px semibold) and full description (12 px Text Secondary, line breaks kept) with Run (`primary`, `sm`) on the right; an error as a `danger` `StatusMessage`; Path and Command Line as a two-column list in 12 px monospace, selectable; the Arguments `Field` (monospace, 28 px high) beside Open in Editor, Reveal in Folder and Copy Command (`secondary`, `sm`, text since no icon says them plainly); then Last Runs, one line each: state icon, when, duration, arguments.
 - Copy Command and Copy Path confirm with the toast (`ToastRegion`), centered at the bottom of the list's area.
-- Empty states: no root (Add Folder…, the view's one `primary`), a scan in progress, a place with no entry, Favorites (until M4), Nothing Running, No Recent Runs, and No Matches with Clear Filters.
+- Empty states: no root (Add Folder…, the view's one `primary`), a scan in progress, a place with no entry, No Favorites Yet, Nothing Running, No Recent Runs, and No Matches with Clear Filters.
+- The row's star (`Star`, a `ghost` icon button) sits before Run: filled in `--color-accent` (the signature) when on; when off, it shows only while the row is hovered or the star focused.
+- An entry that asks first turns its Run (the row's and the details') into a `danger` `sm` Confirm on the first press; a click on anything but a Run or Confirm turns it back. After one Enter, the details say "Press Enter again to run it." in 12 px Text Secondary.
+- Hidden entries, shown with Show Hidden (a `ToggleButton` after the type filters), are dimmed to 50% (icon and text; the buttons stay). The right-click menu adds Add to Favorites or Remove from Favorites (`Star`, `StarOff`), Hide or Show Again (`EyeOff`, `Eye`); a custom command's has Edit Command… (`Terminal`), Reveal in Folder, Copy Command and Remove Command (`Trash2`, red) instead of the file actions.
+- Beside the Arguments field, a `Menu` with `Bookmark` lists the presets (each fills the field), Save as Preset… (a `Modal` asking the name) and Remove for each (red).
+- The details' Settings section, after the actions: a two-column grid of 12 px labels in Text Muted and 28 px text fields saved when left (Working Folder and Interpreter in monospace), Run Mode as a `SegmentedControl` with Detached and Elevated disabled, then Confirm Before Running and Hidden as checkboxes. A custom command shows only Run Mode and the checkboxes, and Edit Command… replaces Open in Editor.
+- A root's config that doesn't parse shows above the list as a warning `StatusMessage`: which root, then the file, line and parser message as its detail.
+- The sidebar's roots, categories and projects have a right-click menu with New Command… (`Terminal`), which opens the command `Modal`: Name, Command (monospace), Folder (monospace, the place right-clicked) and Description, then Cancel and Save Command.
+
+## Modals
+
+- `Modal`: a `--color-backdrop` (black at 60%) layer over the window, and a card of `--color-bg` with a strong Border, a 12 px radius and a shadow, at most 512 px wide and 85% of the window high. Its title is 16 px semibold; its actions sit at the bottom right (Cancel `ghost`, then the confirming action). Escape, Cancel and a click on the backdrop close it; its first field gets the focus, which goes back when it closes.
 
 ## Settings
 
 - A `Page` with sections, at most 768 px wide. Roots: Add Folder… (`primary`) on the section's right, then a `Card` per root: its name in a text field saved when left (Enter saves, Escape reverts), its path in monospace Text Muted, then Enabled, Project Depth (a segmented control, 0 to 4) and Remove (`ConfirmButton`: a `secondary` Remove, then a `danger` Confirm that reverts when focus leaves).
+- Under a hairline in each root's card: Ignore Globs (a monospace text area, one glob a line, saved when left, its hint under it), Keep Config in the App (a checkbox; when both places have a config, a `Modal` with Cancel, Keep the App's `secondary` and Keep the Folder's `primary`), then Settings Without an Entry: each key in monospace, a Relink `Menu` of candidates when there are some, and Remove (`ConfirmButton`).
 
 ## App Icon
 

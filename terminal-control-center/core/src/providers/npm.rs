@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::{
-    FoundEntry, ParsedFile, Provider, ProviderId, argument_list, cmd_unsafe_character, folder_of,
+    FoundEntry, ParsedFile, Provider, ProviderId, RunOverrides, argument_list,
+    cmd_unsafe_character, folder_of,
 };
 use crate::launch::EntryError;
 use crate::runner::SpawnSpec;
@@ -51,6 +52,7 @@ impl Provider for Npm {
         file: &Path,
         task: Option<&str>,
         arguments: &[String],
+        overrides: &RunOverrides,
     ) -> Result<SpawnSpec, EntryError> {
         let task = task.unwrap_or_default();
         if let Some(character) = cmd_unsafe_character(task) {
@@ -66,7 +68,7 @@ impl Provider for Npm {
         Ok(SpawnSpec {
             program: "cmd".into(),
             arguments: argument_list(&fixed, arguments),
-            folder: folder_of(file),
+            folder: folder_of(file, overrides),
         })
     }
 }
@@ -121,7 +123,9 @@ mod tests {
     #[test]
     fn runs_the_task_with_npm_in_the_manifests_folder() {
         let file = Path::new(r"C:\Coding\Apps\Tsundoku\tsundoku\package.json");
-        let spec = Npm.spawn_spec(file, Some("dev"), &[]).unwrap();
+        let spec = Npm
+            .spawn_spec(file, Some("dev"), &[], &RunOverrides::default())
+            .unwrap();
         assert_eq!(spec.program, Path::new("cmd"));
         assert_eq!(
             spec.arguments,
@@ -129,7 +133,12 @@ mod tests {
         );
         assert_eq!(spec.folder, Path::new(r"C:\Coding\Apps\Tsundoku\tsundoku"));
         let with_arguments = Npm
-            .spawn_spec(file, Some("test"), &["--watch".into()])
+            .spawn_spec(
+                file,
+                Some("test"),
+                &["--watch".into()],
+                &RunOverrides::default(),
+            )
             .unwrap();
         assert_eq!(
             with_arguments.arguments,

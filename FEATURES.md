@@ -25,13 +25,27 @@ type: Features
 
 - **Folders to search**: Add Folder… (in the empty list or Settings → Roots) adds a folder as a root. Its PowerShell scripts, batch files and npm scripts show in the list within about a second, skipping `node_modules`, `.git`, `target`, `dist`, `.venv`, `venv`, `__pycache__`, `obj` and `.vscode-test`. A folder inside a root, or holding one, is refused with a message.
 - **What each one does**: a row shows the type's icon, where the entry sits then its name (`Game Mods › Enshrouded › My Mods › Grimoire › Build`), and the first sentence of its description, from the script's own header (`.SYNOPSIS`, leading `#`, `rem` or `::` lines) or, for npm, a description of the usual script names. The full description shows on hover.
-- **Browsing**: the sidebar lists All Entries, Favorites (empty until M4), Running (the entries in progress, with their count) and Recent (the last 15 entries run), then each root's categories and projects; picking one narrows the list to it.
+- **Browsing**: the sidebar lists All Entries, Favorites (the starred entries, with their count), Running (the entries in progress, with their count) and Recent (the last 15 entries run), then each root's categories and projects; picking one narrows the list to it.
 - **Sorting**: Recent (latest run first, entries never run after the others by name), Most Used (most runs first) or Name, remembered between starts.
 - **Search**: every word typed must be found in the name, the folders, the description or the path, across every root; the best matches come first. Escape or clearing the field brings the list back.
 - **Type filters**: one toggle per type in the list, remembered between starts.
 - **Fast starts**: the folders are scanned again at every start, reading only the files that changed; Scan Folders Again (the refresh button) does it on demand.
 - **Last run**: a row shows how its latest run went (an icon: check, cross, stop sign, or a spinner while it runs) and when ("3 min ago"); its hover text adds how many times it ran.
 - **Settings → Roots**: each root's name, Enabled, Project Depth (how many folder levels name a project, 0 to 4) and Remove (pressed twice).
+
+## Root Config
+
+- **Settings that live with the scripts**: an entry's settings are kept in its root's `.tcc.toml`, at the root's top (or in the app's data with Settings → Roots → Keep Config in the App). The app writes only the key that changed, keeping the file's comments and order, and removes a key set back to its default and a table left empty, so `git diff` shows just the change.
+- **Hand edits apply live**: editing `.tcc.toml` by hand changes the list within a second. A file that doesn't parse is never overwritten: its last good settings stay in use and a notice above the list gives the file, the line and the parser's message.
+- **Favorites**: the star on a row (in the signature blue when on), or Add to Favorites in its right-click menu; Favorites in the sidebar lists them.
+- **Entry settings**, in the details panel, saved as they change: Display Name and Description (in place of the file's own), Working Folder (relative to the root, or absolute), Interpreter for PowerShell (`pwsh`, PowerShell 7, unless set), Run Mode (Terminal for now; Detached and Elevated come later), Confirm Before Running and Hidden.
+- **Confirm Before Running**: on by default for entries whose name or file says deploy, publish, release, delete, remove or uninstall; switching it off writes `confirm = false`. Run then turns into a red Confirm, which reverts on a click elsewhere; Enter needs a second Enter.
+- **Hidden entries** leave the list, search and the sidebar's counts. Show Hidden in the toolbar brings them back, dimmed, with Show Again in their right-click menu.
+- **Argument presets**: the bookmark beside the Arguments field lists the entry's presets (one fills the field), Save as Preset… and Remove for each.
+- **Custom commands**: New Command…, in the right-click menu of a root, category or project in the sidebar, asks for a name, a command, a folder (the place right-clicked) and a description. The command runs with `pwsh -NoProfile -Command` in its folder, shows under the project its folder names, and has Edit Command… and Remove Command.
+- **Watching**: every enabled root is watched; a script added, changed, renamed or deleted shows within about a second, without a rescan. Events under `node_modules`, `target` and the other skipped folders are dropped.
+- **Settings → Roots** per root: Ignore Globs (one per line, such as `Old/**` or `**/gradlew.bat`, saved when the field is left), Keep Config in the App (moving the file; when both places have one, a dialog asks which to keep and renames the other with `.bak`), and Settings Without an Entry: settings whose script was moved, renamed or deleted, with Relink (to a file of the same name elsewhere, or of the same type in the same folder) and Remove.
+- **Per-root types**: `[types]` in `.tcc.toml` (`python = false`) switches a type on or off for that root over the app-wide default. There's no UI for it yet.
 
 ## Running Entries
 

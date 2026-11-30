@@ -1,0 +1,139 @@
+import { useId, useState } from "react"
+import type { Entry } from "../bindings/Entry"
+import type { EntrySetting } from "../bindings/EntrySetting"
+import type { RunMode } from "../bindings/RunMode"
+import { strings } from "../strings"
+import { Checkbox, TextInput } from "./Field"
+import { SegmentedControl } from "./SegmentedControl"
+
+/** The run modes, with those the app can't run yet (Detached comes in M5, Elevated in M6). */
+const RUN_MODES: readonly { value: RunMode; ready: boolean }[] = [
+  { value: "terminal", ready: true },
+  { value: "detached", ready: false },
+  { value: "elevated", ready: false },
+]
+
+interface EntrySettingsFormProps {
+  entry: Entry
+  /** Saves one setting in the entry's root config. */
+  onChange: (setting: EntrySetting) => void
+}
+
+/** The selected entry's settings, each saved the moment it changes; a text field, when it's left. A custom command's
+ * name, description and folder are its dialog's (Edit Command…). */
+export function EntrySettingsForm({ entry, onChange }: EntrySettingsFormProps) {
+  const { settings } = entry
+  const isCommand = entry.command !== null
+  const text = (value: string) => (value.trim() === "" ? null : value.trim())
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-xs font-semibold text-fg-secondary">{strings.entrySettings.title}</h3>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-xs">
+        {!isCommand && (
+          <>
+            <SavedTextField
+              label={strings.entrySettings.displayName}
+              value={settings.name ?? ""}
+              placeholder={settings.name === null ? entry.name : ""}
+              onSave={(value) => onChange({ kind: "name", value: text(value) })}
+            />
+            <SavedTextField
+              label={strings.entrySettings.description}
+              value={settings.description ?? ""}
+              placeholder={strings.entrySettings.descriptionPlaceholder}
+              onSave={(value) => onChange({ kind: "description", value: text(value) })}
+            />
+            <SavedTextField
+              label={strings.entrySettings.workingFolder}
+              hint={strings.entrySettings.workingFolderHint}
+              value={settings.folder ?? ""}
+              placeholder={strings.entrySettings.workingFolderPlaceholder}
+              monospace
+              onSave={(value) => onChange({ kind: "folder", value: text(value) })}
+            />
+            {entry.provider === "powerShell" && (
+              <SavedTextField
+                label={strings.entrySettings.interpreter}
+                hint={strings.entrySettings.interpreterHint}
+                value={settings.interpreter ?? ""}
+                placeholder={strings.entrySettings.interpreterPlaceholder}
+                monospace
+                onSave={(value) => onChange({ kind: "interpreter", value: text(value) })}
+              />
+            )}
+          </>
+        )}
+        <span className="text-fg-muted">{strings.entrySettings.runMode}</span>
+        <SegmentedControl
+          label={strings.entrySettings.runMode}
+          options={RUN_MODES.map(({ value, ready }) => ({
+            value,
+            label: strings.entrySettings.modes[value],
+            hint: ready ? undefined : strings.entrySettings.comingLater,
+            disabled: !ready,
+          }))}
+          value={entry.mode}
+          onChange={(mode) => onChange({ kind: "mode", value: mode })}
+        />
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+        <Checkbox
+          label={strings.entrySettings.confirm}
+          checked={entry.confirm}
+          onChange={(on) => onChange({ kind: "confirm", value: on })}
+        />
+        <Checkbox
+          label={strings.entrySettings.hidden}
+          checked={entry.hidden}
+          onChange={(on) => onChange({ kind: "hidden", value: on })}
+        />
+      </div>
+    </section>
+  )
+}
+
+interface SavedTextFieldProps {
+  label: string
+  value: string
+  placeholder: string
+  hint?: string
+  monospace?: boolean
+  onSave: (value: string) => void
+}
+
+/** A label and a text field saved when it's left or on Enter, and put back on Escape. It follows a value saved
+ * elsewhere (a hand edit of the config). */
+function SavedTextField({ label, value, placeholder, hint, monospace = false, onSave }: SavedTextFieldProps) {
+  const id = useId()
+  const [typed, setTyped] = useState(value)
+  const [saved, setSaved] = useState(value)
+  if (saved !== value) {
+    setSaved(value)
+    setTyped(value)
+  }
+  return (
+    <>
+      <label htmlFor={id} className="text-fg-muted">
+        {label}
+      </label>
+      <TextInput
+        id={id}
+        value={typed}
+        placeholder={placeholder}
+        title={hint}
+        onChange={(event) => setTyped(event.target.value)}
+        onBlur={() => {
+          if (typed.trim() !== value.trim()) onSave(typed)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur()
+          if (event.key === "Escape" && typed !== value) {
+            event.stopPropagation()
+            setTyped(value)
+          }
+        }}
+        className={monospace ? "h-7 font-mono text-xs" : "h-7 text-xs"}
+      />
+    </>
+  )
+}

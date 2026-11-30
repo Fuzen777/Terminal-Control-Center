@@ -2,6 +2,20 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.0.5 · 2026-11-30
+
+### Added
+
+- **Root config (`.tcc.toml`)**: each root keeps its entries' settings in a `.tcc.toml` at its top, or in the app's data with Keep Config in the App. The app writes only the key that changed and keeps comments and order; a hand edit shows in the list within a second; a file that doesn't parse is never overwritten, and a notice above the list says where it breaks.
+- **Favorites**: a star on each row (in the signature blue when on) and in the right-click menu; the sidebar's Favorites lists them, with their count.
+- **Entry settings** in the details panel, saved as they change: Display Name, Description, Working Folder, Interpreter (PowerShell, `pwsh` unless set), Run Mode (Terminal; Detached and Elevated come later), Confirm Before Running and Hidden.
+- **Confirm Before Running**: on by default for names with deploy, publish, release, delete, remove or uninstall. Run then turns into a red Confirm that reverts on a click elsewhere, and Enter needs a second Enter.
+- **Hiding**: Hide in the right-click menu; Show Hidden in the toolbar shows hidden entries dimmed, with Show Again.
+- **Argument presets**: a menu beside the Arguments field fills it from a preset, saves the field as one (Save as Preset…) or removes one.
+- **Custom commands**: New Command…, in a root's, category's or project's right-click menu in the sidebar, saves a PowerShell command with its folder and description; it shows and runs as an entry, with Edit Command… and Remove Command.
+- **Watching**: a new, changed or deleted script shows without a rescan; build and dependency folders are ignored.
+- **Settings → Roots**: Ignore Globs (one per line), Keep Config in the App (asks which to keep when both places have one), and Settings Without an Entry, with Relink to a moved or renamed script, and Remove.
+
 ## 0.0.4 · 2026-11-25
 
 ### Added

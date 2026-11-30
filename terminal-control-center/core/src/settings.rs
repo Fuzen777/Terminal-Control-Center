@@ -52,6 +52,20 @@ impl Sources {
     pub fn set(&mut self, provider: ProviderId, enabled: bool) {
         self.0.insert(provider, enabled);
     }
+
+    /// These sources with a root's `types` laid over them, by `ProviderId::key`. A key no type has is ignored.
+    pub fn with_overrides(&self, overrides: &BTreeMap<String, bool>) -> Sources {
+        let mut sources = self.clone();
+        for (key, &enabled) in overrides {
+            if let Some(provider) = ProviderId::ALL
+                .into_iter()
+                .find(|provider| provider.key() == key)
+            {
+                sources.set(provider, enabled);
+            }
+        }
+        sources
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

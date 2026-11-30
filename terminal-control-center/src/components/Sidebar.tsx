@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { MouseEvent, ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 import { classes } from "./styles"
 
@@ -47,11 +47,21 @@ interface SidebarItemProps {
   /** Its hover text, when the label alone doesn't say enough. */
   hint?: string
   onSelect: () => void
+  onContextMenu?: (event: MouseEvent) => void
 }
 
 /** One of the sidebar's items: a long label cut short, then how many it holds. A plain button rather than a `<Button>`,
  * since it's a full-width row (DESIGN.md → Buttons). */
-export function SidebarItem({ label, icon: Icon, count, current = false, depth = 0, hint, onSelect }: SidebarItemProps) {
+export function SidebarItem({
+  label,
+  icon: Icon,
+  count,
+  current = false,
+  depth = 0,
+  hint,
+  onSelect,
+  onContextMenu,
+}: SidebarItemProps) {
   return (
     <li>
       <button
@@ -59,6 +69,7 @@ export function SidebarItem({ label, icon: Icon, count, current = false, depth =
         aria-current={current ? "location" : undefined}
         title={hint ?? label}
         onClick={onSelect}
+        onContextMenu={onContextMenu}
         // 12 px at the first level, then 16 px a level, so a nested label starts under its parent's.
         style={{ paddingLeft: 12 + depth * 16 }}
         className={classes(

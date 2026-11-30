@@ -9,6 +9,8 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   icon: LucideIcon
   variant?: ButtonVariant
   loading?: boolean
+  /** Fills the icon with its color: a star that is on. */
+  filled?: boolean
   /** The button itself, for a caller that focuses it. */
   ref?: Ref<HTMLButtonElement>
 }
@@ -17,11 +19,11 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
  * A button that shows only an icon, with its label as its tooltip and aria-label. The tooltip listens on a wrapper,
  * so a disabled button still says what it is.
  */
-export function IconButton({ label, icon: Icon, variant = "ghost", ...rest }: IconButtonProps) {
+export function IconButton({ label, icon: Icon, variant = "ghost", filled = false, ...rest }: IconButtonProps) {
   return (
     <Tooltip label={label}>
       <Button size="icon" variant={variant} aria-label={label} {...rest}>
-        <Icon size={16} />
+        <Icon size={16} fill={filled ? "currentColor" : "none"} />
       </Button>
     </Tooltip>
   )

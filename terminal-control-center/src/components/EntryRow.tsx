@@ -1,11 +1,12 @@
 import type { MouseEvent } from "react"
-import { Play, PanelBottom } from "lucide-react"
+import { Play, PanelBottom, Star } from "lucide-react"
 import type { Entry } from "../bindings/Entry"
 import { formatTimeAgo } from "../duration"
 import { providerIcons, providerLabel } from "../providers"
 import { runStatus } from "../runStatus"
 import { entryPlace } from "../search"
 import { strings } from "../strings"
+import { Button } from "./Button"
 import { IconButton } from "./IconButton"
 import { classes } from "./styles"
 
@@ -16,17 +17,31 @@ interface EntryRowProps {
   selected: boolean
   /** Whether a run of it is in progress: Run then shows that run's tab. */
   running: boolean
+  /** Whether Run was pressed once on an entry that asks first, and now asks to be pressed again. */
+  confirming: boolean
   /** The current time, for "3 min ago". */
   now: number
   onSelect: () => void
   onRun: () => void
+  onToggleFavorite: () => void
   onContextMenu: (event: MouseEvent) => void
 }
 
 /** An entry in the list: its type's icon, where it sits then its name, and its summary, each cut short to one line,
- * then its last run and Run. The full name and the full description are their hover texts. A click selects it, a
- * double-click runs it. */
-export function EntryRow({ entry, id, selected, running, now, onSelect, onRun, onContextMenu }: EntryRowProps) {
+ * then its last run, its favorite star and Run. The full name and the full description are their hover texts. A click
+ * selects it, a double-click runs it. A hidden entry, shown with Show Hidden, is dimmed. */
+export function EntryRow({
+  entry,
+  id,
+  selected,
+  running,
+  confirming,
+  now,
+  onSelect,
+  onRun,
+  onToggleFavorite,
+  onContextMenu,
+}: EntryRowProps) {
   const Icon = providerIcons[entry.provider]
   const place = entryPlace(entry)
   const prefix = place.length > 0 ? place.join(strings.places.separator) + strings.places.separator : ""
@@ -39,14 +54,14 @@ export function EntryRow({ entry, id, selected, running, now, onSelect, onRun, o
       onDoubleClick={onRun}
       onContextMenu={onContextMenu}
       className={classes(
-        "flex cursor-default items-center gap-3 rounded-md px-3 py-1.5 transition-colors",
+        "group flex cursor-default items-center gap-3 rounded-md px-3 py-1.5 transition-colors",
         selected ? "bg-input-hover" : "hover:bg-input",
       )}
     >
-      <span title={providerLabel(entry.provider)} className="shrink-0 text-fg-muted">
+      <span title={providerLabel(entry.provider)} className={classes("shrink-0 text-fg-muted", entry.hidden && "opacity-50")}>
         <Icon size={16} aria-label={providerLabel(entry.provider)} />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className={classes("min-w-0 flex-1", entry.hidden && "opacity-50")}>
         <p className="truncate text-sm" title={prefix + entry.name}>
           <span className="text-fg-secondary">{prefix}</span>
           <span className="text-fg">{entry.name}</span>
@@ -58,16 +73,46 @@ export function EntryRow({ entry, id, selected, running, now, onSelect, onRun, o
       </div>
       <LastRun entry={entry} now={now} />
       <IconButton
-        label={running ? strings.entry.showRun : strings.entry.run}
-        icon={running ? PanelBottom : Play}
+        label={entry.favorite ? strings.entry.removeFromFavorites : strings.entry.addToFavorites}
+        icon={Star}
+        filled={entry.favorite}
+        aria-pressed={entry.favorite}
         onClick={(event) => {
           event.stopPropagation()
-          onSelect()
-          onRun()
+          onToggleFavorite()
         }}
-        // A double-click on the button is two runs at most, which the second shows: never a third.
         onDoubleClick={(event) => event.stopPropagation()}
+        className={classes(
+          entry.favorite ? "text-accent hover:text-accent-hover" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+        )}
       />
+      {confirming ? (
+        <Button
+          variant="danger"
+          size="sm"
+          data-confirm-run
+          onClick={(event) => {
+            event.stopPropagation()
+            onRun()
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          {strings.entry.confirmRun}
+        </Button>
+      ) : (
+        <IconButton
+          label={running ? strings.entry.showRun : strings.entry.run}
+          icon={running ? PanelBottom : Play}
+          data-confirm-run
+          onClick={(event) => {
+            event.stopPropagation()
+            onSelect()
+            onRun()
+          }}
+          // A double-click on the button is two runs at most, which the second shows: never a third.
+          onDoubleClick={(event) => event.stopPropagation()}
+        />
+      )}
     </li>
   )
 }

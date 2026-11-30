@@ -22,7 +22,7 @@ type: Spec
 - [x] M1 Runner and Terminal
 - [x] M2 Roots, Index and Entry List
 - [x] M3 Running Entries and History
-- [ ] M4 Root Config
+- [x] M4 Root Config
 - [ ] M5 Remaining Providers and Detached Runs
 - [ ] M6 Elevation and Registry Files
 - [ ] M7 Tray, Shortcut and Notifications

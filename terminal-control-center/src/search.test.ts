@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { Entry } from "./bindings/Entry"
+import { UNCONFIGURED } from "./testEntries"
 import { searchEntries } from "./search"
 
 function entry(path: string, name: string, project: string[], description = "", subfolders: string[] = []): Entry {
   return {
+    ...UNCONFIGURED,
     key: { root: "0123abcd", path, task: null },
     provider: "batch",
     name,

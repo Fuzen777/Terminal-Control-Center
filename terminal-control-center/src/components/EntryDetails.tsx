@@ -1,6 +1,8 @@
-import { useId } from "react"
+import { useId, useState } from "react"
+import { Bookmark } from "lucide-react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import type { Entry } from "../bindings/Entry"
+import type { EntrySetting } from "../bindings/EntrySetting"
 import type { PastRun } from "../bindings/PastRun"
 import { entryCommandLine, entryDetails, queryKeys } from "../api"
 import { formatDuration, formatTimeAgo } from "../duration"
@@ -10,7 +12,10 @@ import { runStatus } from "../runStatus"
 import { strings } from "../strings"
 import { Button } from "./Button"
 import { Card } from "./Card"
+import { EntrySettingsForm } from "./EntrySettingsForm"
 import { Field, TextInput } from "./Field"
+import { Menu, type MenuItem } from "./Menu"
+import { Modal } from "./Modal"
 import { StatusMessage } from "./StatusMessage"
 import { classes } from "./styles"
 
@@ -23,7 +28,14 @@ interface EntryDetailsProps {
   onDraftChange: (text: string) => void
   /** Whether a run of it is in progress: Run then shows that run's tab. */
   running: boolean
+  /** Whether Run was pressed once on an entry that asks first, and now asks to be pressed again. */
+  confirming: boolean
   onRun: () => void
+  onSetting: (setting: EntrySetting) => void
+  onSavePreset: (name: string, args: string) => void
+  onRemovePreset: (name: string) => void
+  /** A custom command's Edit Command…. */
+  onEditCommand: () => void
   onOpenInEditor: () => void
   onRevealInFolder: () => void
   onCopyCommand: () => void
@@ -40,7 +52,12 @@ export function EntryDetails({
   draft,
   onDraftChange,
   running,
+  confirming,
   onRun,
+  onSetting,
+  onSavePreset,
+  onRemovePreset,
+  onEditCommand,
   onOpenInEditor,
   onRevealInFolder,
   onCopyCommand,
@@ -57,6 +74,17 @@ export function EntryDetails({
     retry: false,
   })
   const argumentsText = draft ?? details?.history.lastArguments ?? ""
+  const [namingPreset, setNamingPreset] = useState(false)
+  const isCommand = entry.command !== null
+  const presetItems: MenuItem[] = [
+    ...entry.presets.map((preset) => ({ label: preset.name, onSelect: () => onDraftChange(preset.args) })),
+    { label: strings.presets.saveAsPreset, onSelect: () => setNamingPreset(true) },
+    ...entry.presets.map((preset) => ({
+      label: strings.presets.remove(preset.name),
+      danger: true,
+      onSelect: () => onRemovePreset(preset.name),
+    })),
+  ]
 
   return (
     <Card className="flex flex-col gap-3 py-3">
@@ -69,10 +97,17 @@ export function EntryDetails({
             <p className="mt-1 text-xs whitespace-pre-line text-fg-secondary select-text">{entry.description}</p>
           )}
         </div>
-        <Button variant="primary" size="sm" onClick={onRun}>
-          {running ? strings.entry.showRun : strings.entry.run}
-        </Button>
+        {confirming ? (
+          <Button variant="danger" size="sm" data-confirm-run onClick={onRun}>
+            {strings.entry.confirmRun}
+          </Button>
+        ) : (
+          <Button variant="primary" size="sm" data-confirm-run onClick={onRun}>
+            {running ? strings.entry.showRun : strings.entry.run}
+          </Button>
+        )}
       </div>
+      {confirming && <p className="text-xs text-fg-secondary">{strings.entry.pressEnterAgain}</p>}
       {failure && <StatusMessage tone="danger" message={failure.message} detail={failure.detail} />}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
         <dt className="text-fg-muted">{strings.details.path}</dt>
@@ -83,25 +118,34 @@ export function EntryDetails({
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="min-w-64 flex-1">
           <Field label={strings.details.arguments} hint={strings.details.argumentsHint} htmlFor={argumentsField}>
-            <TextInput
-              id={argumentsField}
-              value={argumentsText}
-              placeholder={strings.details.argumentsPlaceholder}
-              onChange={(event) => onDraftChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault()
-                  onRun()
-                }
-              }}
-              className="h-7 font-mono text-xs"
-            />
+            <div className="flex items-center gap-1">
+              <TextInput
+                id={argumentsField}
+                value={argumentsText}
+                placeholder={strings.details.argumentsPlaceholder}
+                onChange={(event) => onDraftChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault()
+                    onRun()
+                  }
+                }}
+                className="h-7 min-w-0 flex-1 font-mono text-xs"
+              />
+              {!isCommand && <Menu label={strings.presets.menu} icon={Bookmark} items={presetItems} />}
+            </div>
           </Field>
         </div>
         <div className="flex flex-wrap gap-2 pb-5">
-          <Button variant="secondary" size="sm" onClick={onOpenInEditor}>
-            {strings.entry.openInEditor}
-          </Button>
+          {isCommand ? (
+            <Button variant="secondary" size="sm" onClick={onEditCommand}>
+              {strings.entry.editCommand}
+            </Button>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={onOpenInEditor}>
+              {strings.entry.openInEditor}
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={onRevealInFolder}>
             {strings.entry.revealInFolder}
           </Button>
@@ -110,6 +154,7 @@ export function EntryDetails({
           </Button>
         </div>
       </div>
+      <EntrySettingsForm entry={entry} onChange={onSetting} />
       <section className="flex flex-col gap-1">
         <h3 className="text-xs font-semibold text-fg-secondary">{strings.details.lastRuns}</h3>
         {details && details.history.runs.length > 0 ? (
@@ -122,6 +167,15 @@ export function EntryDetails({
           <p className="text-xs text-fg-muted">{strings.details.neverRun}</p>
         )}
       </section>
+      {namingPreset && (
+        <PresetDialog
+          onSave={(name) => {
+            setNamingPreset(false)
+            onSavePreset(name, argumentsText)
+          }}
+          onClose={() => setNamingPreset(false)}
+        />
+      )}
     </Card>
   )
 }
@@ -141,5 +195,41 @@ function PastRunLine({ run, now }: { run: PastRun; now: number }) {
         </span>
       )}
     </li>
+  )
+}
+
+/** Save as Preset…: asks the preset's name; the arguments are the field's. */
+function PresetDialog({ onSave, onClose }: { onSave: (name: string) => void; onClose: () => void }) {
+  const [name, setName] = useState("")
+  const nameField = useId()
+  const formId = useId()
+  return (
+    <Modal
+      title={strings.presets.saveAsPresetTitle}
+      onClose={onClose}
+      actions={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {strings.commands.cancel}
+          </Button>
+          <Button variant="primary" type="submit" form={formId} disabled={name.trim() === ""}>
+            {strings.presets.save}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        className="text-sm"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (name.trim() !== "") onSave(name.trim())
+        }}
+      >
+        <Field label={strings.presets.name} htmlFor={nameField}>
+          <TextInput id={nameField} value={name} onChange={(event) => setName(event.target.value)} />
+        </Field>
+      </form>
+    </Modal>
   )
 }

@@ -1,3 +1,4 @@
+import type { ConfigWriteError } from "./bindings/ConfigWriteError"
 import type { EntryError } from "./bindings/EntryError"
 import type { RootError } from "./bindings/RootError"
 import { strings } from "./strings"
@@ -52,5 +53,31 @@ export function describeEntryError(error: unknown): ErrorDescription {
       return { message: messages.notStarted, detail: error.detail }
     case "notOpened":
       return { message: messages.notOpened, detail: error.detail }
+  }
+}
+
+/** Why a change to a root's config wasn't saved. */
+export function describeConfigError(error: unknown): ErrorDescription {
+  if (!isTagged<ConfigWriteError>(error)) return describeUnexpected(error)
+  const messages = strings.config.errors
+  switch (error.kind) {
+    case "broken":
+      return { message: messages.broken, detail: strings.config.whereBroken(error.path, error.line, error.message) }
+    case "nameTaken":
+      return { message: messages.nameTaken(error.name) }
+    case "missing":
+      return { message: messages.missing(error.name) }
+    case "emptyName":
+      return { message: messages.emptyName }
+    case "emptyCommand":
+      return { message: messages.emptyCommand }
+    case "unknownRoot":
+      return { message: strings.roots.errors.unknownRoot }
+    case "unknownEntry":
+      return { message: strings.entry.errors.unknownEntry }
+    case "bothExist":
+      return { message: messages.bothExist }
+    case "notSaved":
+      return { message: messages.notSaved, detail: error.detail }
   }
 }

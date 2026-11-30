@@ -1,15 +1,15 @@
 //! Entries turned into runs: the program an entry's type starts it with, the command line shown for it, starting it
 //! (or showing the run already in progress), and what the details show of it.
 
-use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use ts_rs::TS;
 
 use crate::history::{EntryHistory, History};
 use crate::index::{Entry, EntryKey, Index};
-use crate::providers;
+use crate::providers::{self, RunOverrides};
 use crate::roots::Root;
 use crate::runner::{RunInfo, RunManager, SpawnSpec, arguments};
 use crate::settings::SettingsStore;
@@ -66,16 +66,58 @@ pub fn entry_file(root: &Root, key: &EntryKey) -> PathBuf {
         .fold(root.path.clone(), |path, part| path.join(part))
 }
 
-/// How `entry` of `root` starts with `arguments` (as typed).
+/// A folder as a root's config writes it: absolute, or relative to the root (`.` or empty is the root).
+pub fn config_folder(root: &Root, folder: &str) -> PathBuf {
+    let folder = folder.trim();
+    if Path::new(folder).is_absolute() {
+        return PathBuf::from(folder);
+    }
+    folder
+        .split(['/', '\\'])
+        .filter(|part| !part.is_empty() && *part != ".")
+        .fold(root.path.clone(), |path, part| path.join(part))
+}
+
+/// Where the details point for an entry: its file, or a custom command's folder.
+pub fn entry_path(root: &Root, entry: &Entry) -> PathBuf {
+    match &entry.command {
+        Some(command) => config_folder(root, &command.folder),
+        None => entry_file(root, &entry.key),
+    }
+}
+
+/// How `entry` of `root` starts with `arguments` (as typed). A custom command runs as
+/// `pwsh -NoProfile -Command <run> <arguments…>` in its folder.
 pub fn spawn_spec(root: &Root, entry: &Entry, arguments: &str) -> Result<SpawnSpec, EntryError> {
+    let arguments = arguments::split(arguments);
+    if let Some(command) = &entry.command {
+        let mut list: Vec<OsString> = ["-NoProfile", "-Command", command.run.as_str()]
+            .map(OsString::from)
+            .to_vec();
+        list.extend(arguments.iter().map(OsString::from));
+        return Ok(SpawnSpec {
+            program: "pwsh".into(),
+            arguments: list,
+            folder: config_folder(root, &command.folder),
+        });
+    }
     let provider = providers::ALL
         .iter()
         .find(|provider| provider.id() == entry.provider)
         .ok_or(EntryError::UnknownEntry)?;
+    let overrides = RunOverrides {
+        folder: entry
+            .settings
+            .folder
+            .as_deref()
+            .map(|folder| config_folder(root, folder)),
+        interpreter: entry.settings.interpreter.clone(),
+    };
     provider.spawn_spec(
         &entry_file(root, &entry.key),
         entry.key.task.as_deref(),
-        &arguments::split(arguments),
+        &arguments,
+        &overrides,
     )
 }
 
@@ -149,7 +191,7 @@ impl Launcher<'_> {
 
     /// What the details show of `key`.
     pub fn details(&self, key: &EntryKey) -> Result<EntryDetails, EntryError> {
-        let (root, _) = self.find(key)?;
+        let (root, entry) = self.find(key)?;
         let history = self
             .history
             .of_entry(key)
@@ -157,15 +199,15 @@ impl Launcher<'_> {
                 detail: error.to_string(),
             })?;
         Ok(EntryDetails {
-            path: entry_file(&root, key),
+            path: entry_path(&root, &entry),
             history,
         })
     }
 
-    /// The entry's file, for Open in Editor and Reveal in Folder.
+    /// The entry's file, for Open in Editor and Reveal in Folder; a custom command's folder.
     pub fn file(&self, key: &EntryKey) -> Result<PathBuf, EntryError> {
-        let (root, _) = self.find(key)?;
-        Ok(entry_file(&root, key))
+        let (root, entry) = self.find(key)?;
+        Ok(entry_path(&root, &entry))
     }
 
     /// The command line a run of `key` would have with `arguments` (the field's text, or none for its last ones).
@@ -188,6 +230,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::config::RootConfig;
     use crate::database::Database;
     use crate::history::HistoryRecorder;
     use crate::index::IndexListener;
@@ -281,7 +324,9 @@ mod tests {
         let root = crate::roots::add_root(&settings, folder.path()).unwrap();
         let database = Arc::new(Database::open_in_memory().unwrap());
         let index = Index::new(database.clone(), Arc::new(Quiet));
-        index.rescan(&root, &Sources::default()).unwrap();
+        index
+            .rescan(&root, &Sources::default(), &RootConfig::default())
+            .unwrap();
         let history = Arc::new(History::open(database).unwrap());
         let (ended, ends) = mpsc::channel();
         let runs = RunManager::new(Arc::new(HistoryRecorder::new(
