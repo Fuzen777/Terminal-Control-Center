@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "watching-and-orphans",
+  "title": "Watching and Orphans",
+  "steps": "1. Create a `.cmd` in a project folder; delete it.\n2. Rename a script that has a setting; Settings → Roots → Relink to the new name. Remove another orphan.\n3. Add `**/gradlew.bat` to Ignore Globs and leave the field; clear it.\n4. Tick Keep Config in the App. Put a `.tcc.toml` back in the folder by hand, then untick.\n\n> [!note]\n> From TESTING item 18 (0.0.5). Claude tried by script: a new `.cmd` in this project's `tests` showed in 0.7 s; starred then renamed, it was listed under Settings Without an Entry with its new name as a candidate, and Relink gave it its star back. The probe was deleted afterwards.",
+  "expected": "New and deleted scripts show and go without Scan Folders Again. The old path is listed under Settings Without an Entry; Relink restores its settings, Remove deletes another's. Ignored entries go and come back. `.tcc.toml` moves to `%LocalAppData%\\io.github.fuzen777.terminal-control-center.dev\\roots` with settings kept; unticking with a file back in the folder asks which to keep.",
+  "tasks": [
+    "TCC-003"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:27Z",
+  "updated_at": "2026-12-06T22:14:44Z"
+}

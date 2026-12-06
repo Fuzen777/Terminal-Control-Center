@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "favorites-settings-and-hand-edits",
+  "title": "Favorites, Settings and Hand Edits",
+  "steps": "1. Star an entry; star it off.\n2. In the details, change Display Name, Description and Working Folder, press Enter; then clear them.\n3. Add a comment to `.tcc.toml` by hand, then change a setting in the app.\n4. Break the file (`favorite = `), change something in the app, then fix the file.\n\n> [!note]\n> From TESTING item 15 (0.0.5). Claude tried by script in the development build: the star on Check wrote only its two lines to a new `C:\\Users\\Fuzen\\Coding\\.tcc.toml`; a hand-written `name` showed in the row in 0.7 s; a hand comment survived the app's next write. The probe file was deleted afterwards.",
+  "expected": "The star turns blue, Favorites lists it and `.tcc.toml` gains its lines; starring off removes them (and the file, if empty). The row and command line follow each setting and the file has each key; clearing removes the keys. The hand comment survives. A broken file shows a notice naming the file and line, the list keeps its settings, and a change in the app says the file doesn't parse; fixing it removes the notice.",
+  "tasks": [
+    "TCC-003"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:26Z",
+  "updated_at": "2026-12-06T22:14:42Z"
+}

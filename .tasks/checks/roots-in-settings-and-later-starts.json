@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "roots-in-settings-and-later-starts",
+  "title": "Roots in Settings and Later Starts",
+  "steps": "1. Rename a root, then empty its name. Uncheck Enabled, then check it.\n2. Set Project Depth to 1, then back to 2.\n3. Remove, then Confirm. On another root, Remove, then click elsewhere.\n4. Edit a script's header, press Scan Folders Again.\n\n> [!note]\n> From TESTING item 10 (0.0.3). Claude tried by script: Remove turned into Confirm and back on a click elsewhere; a second start read none of the 117 unchanged files (development log: `0 parsed`).",
+  "expected": "An empty name goes back to the folder's name; Enabled hides and restores the root's entries. Depth 1 lists Apps, Game Mods… with nothing under them; depth 2 brings their projects back. Confirm removes the root and its entries; clicking elsewhere does nothing. The row shows the new summary.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:25Z",
+  "updated_at": "2026-12-06T22:14:25Z"
+}

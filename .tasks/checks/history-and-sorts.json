@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "history-and-sorts",
+  "title": "History and Sorts",
+  "steps": "1. Run two entries a few times each; look at Recent, Most Used and Running.\n2. Quit and start again.\n\n> [!note]\n> From TESTING item 13 (0.0.4). Claude tried by script: after a few runs, Recent put the latest first and Most Used the most-run first; both orders and the chosen sort held across a restart; Running listed the one entry in progress, with its count.",
+  "expected": "Recent and Most Used order them as expected; Running lists what is running. After a restart: the same order, the same sort chosen, the rows' last runs still shown.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:26Z",
+  "updated_at": "2026-12-06T22:14:26Z"
+}

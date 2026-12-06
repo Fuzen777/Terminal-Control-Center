@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "TCC-004",
+  "aliases": [],
+  "title": "M5 Script Types and Detached Runs",
+  "description": "Shipped in 0.0.6: VBScript, AutoHotkey, Bash, Python, Cargo and .NET entries, Detached runs, batch wrappers folded into their script, workspace crates left out, Settings → Sources, missing-program messages. Waiting on Fuzen's hand checks.",
+  "type": "task",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "review_since": "2026-12-06T22:14:35Z",
+  "created_at": "2026-12-06T22:14:35Z",
+  "updated_at": "2026-12-06T22:14:35Z",
+  "closed_at": null
+}

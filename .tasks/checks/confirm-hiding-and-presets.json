@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "confirm-hiding-and-presets",
+  "title": "Confirm, Hiding and Presets",
+  "steps": "1. Select an entry that asks (a `publish`), press Enter, then Enter again. Repeat, picking another row in between.\n2. Hide an entry from its right-click menu. Show Hidden; Show Again.\n3. Type arguments, Save as Preset…, name it. Clear the field and pick it. Remove it.\n\n> [!note]\n> From TESTING item 16 (0.0.5). Claude tried by script: the 10 deploy, publish and release entries all ask; `confirm = false` on one stopped it asking; a row's Run turned into Confirm and back on a click elsewhere. Confirm itself was never pressed, and the Enter path, Hide and presets weren't tried.",
+  "expected": "\"Press Enter again to run it.\" shows; the second Enter runs it; picking another row makes it ask again. Hidden entries leave the list and counts, show dimmed under Show Hidden, and Show Again restores them. The bookmark menu lists the preset, picking it fills the field, Remove takes it out of the menu and the file.",
+  "tasks": [
+    "TCC-003"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:27Z",
+  "updated_at": "2026-12-06T22:14:42Z"
+}

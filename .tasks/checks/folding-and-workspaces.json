@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "folding-and-workspaces",
+  "title": "Folding and Workspaces",
+  "steps": "1. Search `restart explorer`.\n2. With Cargo on, open `Apps › Tsundoku`.\n\n> [!note]\n> From TESTING item 20 (0.0.6). Claude tried by script: `PowerShell › Restart Explorer` showed once, from its `.ps1`; `start-app-visible.cmd` stayed; Cargo listed Tsundoku's workspace once and only the top workspaces under `Game Mods`.",
+  "expected": "One entry, described by its `.ps1`. Tsundoku shows `build`, `check`, `test`, `clippy`, `fmt` once, and no entries for `core` or `src-tauri`.",
+  "tasks": [
+    "TCC-004"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:28Z",
+  "updated_at": "2026-12-06T22:14:45Z"
+}

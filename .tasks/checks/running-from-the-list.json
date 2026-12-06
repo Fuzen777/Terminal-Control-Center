@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "running-from-the-list",
+  "title": "Running From the List",
+  "steps": "1. Type `tsun check`, press Enter; wait for it to end.\n2. Press Enter again while it runs. Right-click the row → Run Another.\n3. Double-click a row. Click its Run button; look at the button while it runs.\n4. Use the arrow keys from the search field; press Escape twice.\n\n> [!note]\n> From TESTING item 11 (0.0.4). Claude tried by script in the development build: Enter on `tsun check` opened a tab titled `Apps › Tsundoku › Check`, which Succeeded and its row showed a check and \"3 min ago\"; Enter again while it ran showed the same tab; Run Another opened a second one; npm `Poids Vesta Venus › dev` ran Vite until Stop, after which no `node.exe` of it was left.",
+  "expected": "A tab titled `Apps › Tsundoku › Check` runs it; the row then shows a check (or cross) and when it ran. Enter again brings the same tab forward; Run Another opens a second tab. Double-click and Run both run it; the button reads Show Run while running. Arrows move the selection; Escape clears the search, then the selection.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:25Z",
+  "updated_at": "2026-12-06T22:14:25Z"
+}

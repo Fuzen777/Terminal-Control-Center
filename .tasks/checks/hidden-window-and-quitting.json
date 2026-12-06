@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "hidden-window-and-quitting",
+  "title": "Hidden Window and Quitting",
+  "steps": "1. Run `ping -n 20 127.0.0.1`, close the window to the tray, bring it back after a few seconds.\n2. Run `ping -t 127.0.0.1`, Quit from the tray, look in Task Manager.\n\n> [!note]\n> From TESTING item 6 (0.0.2). Claude tried by script: all 20 replies showed once after hiding and showing the window; forcing the app's process to end during a run left no process. Quit from the tray was not tried.",
+  "expected": "Every reply is there, in order, once. After Quit, no `PING.EXE` or `cmd.exe` of the run is left.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:13:48Z",
+  "updated_at": "2026-12-06T22:13:48Z"
+}

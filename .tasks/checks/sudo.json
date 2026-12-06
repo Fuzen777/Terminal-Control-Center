@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "sudo",
+  "title": "Sudo",
+  "steps": "1. Run `sudo cmd /c \"whoami /groups | findstr High\"` and approve Windows' prompt.\n\n> [!note]\n> From TESTING item 7 (0.0.2). Claude tried with Fuzen approving the prompts: the elevated `whoami` printed High Mandatory Level in the tab; Stop ended an elevated `ping -t`.",
+  "expected": "Windows asks; after approving, `High Mandatory Level` shows in the tab.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:13:48Z",
+  "updated_at": "2026-12-06T22:13:48Z"
+}

@@ -72,7 +72,7 @@ Copied files are this app's own from then on: no link back, no shared package.
 
 ```text
 Apps\Terminal Control Center\
-  AGENTS.md  CHANGELOG.md  DESIGN.md  FEATURES.md  PROJECT.md  TODO.md  TESTING.md
+  AGENTS.md  CHANGELOG.md  DESIGN.md  FEATURES.md  PROJECT.md  TODO.md
   DOCUMENTATION\Specs\Implementation Plan.md
   Scripts\              Dev.cmd  Check.cmd  Build.cmd  Install.cmd
   tests\                one-off and prototype scripts
@@ -225,7 +225,7 @@ Tauri commands, named as the UI calls them. Each milestone adds its own.
 
 9. `App.tsx`: the title bar (app name, window controls), an empty sidebar and an empty content layer laid out as Tsundoku's, showing an empty state. `strings.ts`, `api.ts`, `main.tsx` (shows the window after the first paint).
 10. `Scripts\Dev.cmd`, `Check.cmd` (Tsundoku's, without the prune step), `Build.cmd`, each with its `rem` header.
-11. Docs: `AGENTS.md` (introduction, the [Rules](#rules) above, the layout, the commands, development against release builds), `DESIGN.md` (the declarations from PROJECT.md → Look, then the role-to-token mapping as Tsundoku's has it), `FEATURES.md` (title and an empty list), `CHANGELOG.md` (Tsundoku's header, entry `0.0.1`), `TESTING.md` (a checklist Fuzen can follow by hand, grown each milestone).
+11. Docs: `AGENTS.md` (introduction, the [Rules](#rules) above, the layout, the commands, development against release builds), `DESIGN.md` (the declarations from PROJECT.md → Look, then the role-to-token mapping as Tsundoku's has it), `FEATURES.md` (title and an empty list), `CHANGELOG.md` (Tsundoku's header, entry `0.0.1`). Hand checks are Koma checks (`.tasks/checks/`), grown each milestone.
 
 ### Checkpoint
 
@@ -606,7 +606,7 @@ Add `tauri-plugin-global-shortcut`, `tauri-plugin-autostart`, `tauri-plugin-noti
 5. Performance pass, with numbers written in `AGENTS.md`: the scan of `Coding` cold and warm, the time from the shortcut to a painted window, idle memory. If a root ever lists more than 500 rows, add row virtualization with `@tanstack/react-virtual` as Kotodama does.
 6. `Scripts\Install.cmd`, after `Apps\Icon Picker\Scripts\Install.cmd`: builds the release exe, asks before closing a running copy (its runs would end), copies the exe to `%LocalAppData%\Programs\Terminal Control Center`, makes a Start menu shortcut, and starts it. `Scripts\Uninstall.cmd` removes those and the startup entry, keeping the data folder.
 7. Replace the placeholder icon if Fuzen has provided one.
-8. Finish `FEATURES.md`, `DESIGN.md`, `AGENTS.md` and `TESTING.md`; in `TODO.md`, tick nothing (its items are all after v1); set PROJECT.md aside as the original spec, as Tsundoku's `AGENTS.md` introduction does.
+8. Finish `FEATURES.md`, `DESIGN.md`, `AGENTS.md` and the Koma checks; in `TODO.md`, tick nothing (its items are all after v1); set PROJECT.md aside as the original spec, as Tsundoku's `AGENTS.md` introduction does.
 9. Version `0.1.0`: a minor release that folds the `0.0.x` entries, per the workspace's changelog rule.
 
 ### Acceptance

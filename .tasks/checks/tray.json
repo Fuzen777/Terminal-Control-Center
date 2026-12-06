@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "tray",
+  "title": "Tray",
+  "steps": "1. Close the window; hover the tray icon.\n2. Left-click the tray icon; also try Show in its right-click menu.\n3. Quit from the tray's menu; look in Task Manager.\n\n> [!note]\n> From TESTING item 2 (0.0.1). Claude tried through the tray icon's messages: Close hides, a left click and Show bring the window back in front, Quit exits.",
+  "expected": "Close hides the window and the icon shows \"Terminal Control Center\" on hover. Left click and Show bring the window back in front. Quit removes the icon and leaves no `TerminalControlCenter.exe` (or `terminal-control-center.exe` in development).",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:13:47Z",
+  "updated_at": "2026-12-06T22:13:47Z"
+}

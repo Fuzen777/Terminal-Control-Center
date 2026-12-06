@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "detached-runs",
+  "title": "Detached Runs",
+  "steps": "1. Run `Apps › Kotodama › start-tray`.\n2. Run an `.ahk` that is already running (`AutoHotkey › Typography`); look at its Run Mode in the details.\n3. Set a `.ps1`'s Run Mode to Detached and run it; set it back to Terminal. Set a `.vbs` to Terminal and run it.\n\n> [!note]\n> From TESTING item 21 (0.0.6). Claude tried by script: `start-tray.vbs` started its `tray.ps1` with no tab, recorded as Started; `AutoHotkey.ahk` showed the toast \"Started AutoHotkey › AutoHotkey\" and opened through AutoHotkey's launcher, which then waited on a dialog of its own (v1 script without `#Requires`), so its reload wasn't seen.",
+  "expected": "A Started toast, no tab, the Kotodama dev tray appears, and the row shows Started. The `.ahk` reloads; Run Mode shows Detached with Terminal and Elevated greyed out. The Detached `.ps1` flashes no window and opens no tab; back to Terminal, its `mode` line leaves `.tcc.toml`. The `.vbs` writes `mode = \"terminal\"` and runs in a tab with `cscript`.",
+  "tasks": [
+    "TCC-004"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:28Z",
+  "updated_at": "2026-12-06T22:14:46Z"
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "one-copy-and-window-state",
+  "title": "One Copy and Window State",
+  "steps": "1. Start the app again while it runs, hidden or not.\n2. Move and resize the window, Quit from the tray, start again.\n3. Repeat with the window maximized.\n\n> [!note]\n> From TESTING item 3 (0.0.1). Claude tried: a second launch shows the hidden window, with one window; the release exe kept its size and position across a Quit and a restart.",
+  "expected": "A second launch brings the running window to the front with no second tray icon. The window reopens where and as large as it was; maximized, it opens maximized.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:13:47Z",
+  "updated_at": "2026-12-06T22:13:47Z"
+}

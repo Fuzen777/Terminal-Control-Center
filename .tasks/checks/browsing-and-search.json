@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "browsing-and-search",
+  "title": "Browsing and Search",
+  "steps": "1. Pick a category, then a project, in the sidebar.\n2. Type `tsun check`; press Escape.\n3. Turn a type's toggle off; restart.\n\n> [!note]\n> From TESTING item 9 (0.0.3). Claude tried by script: picking Apps then Tsundoku narrowed the list to its 14 entries; `tsun check` listed `Apps › Tsundoku › Check` first, with the first sentence of its `rem` header; clearing the search brought all 196 back.",
+  "expected": "The list narrows and the title says where it is. `Apps › Tsundoku › Check` comes first; Escape clears the search and brings the place's list back. The type's rows go and it is still off after a restart.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:24Z",
+  "updated_at": "2026-12-06T22:14:24Z"
+}

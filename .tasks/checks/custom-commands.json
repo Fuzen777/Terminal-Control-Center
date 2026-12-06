@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "custom-commands",
+  "title": "Custom Commands",
+  "steps": "1. Right-click Coding in the sidebar → New Command… → Pull Workspace, `git pull`, folder empty. Run it.\n2. Right-click a project → New Command…. Then Edit Command… to rename it; Remove Command.\n\n> [!note]\n> From TESTING item 17 (0.0.5). Claude tried by script: a command saved in Coding with `git status --short` in `.` ran in a tab and Succeeded, then was removed. Pull Workspace with `git pull` wasn't run.",
+  "expected": "The command shows in the list and Run opens a tab that pulls. Under a project, its folder is filled in and the command shows under that project; Edit renames it, Remove removes it.",
+  "tasks": [
+    "TCC-003"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:27Z",
+  "updated_at": "2026-12-06T22:14:43Z"
+}

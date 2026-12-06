@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "title-bar",
+  "title": "Title Bar",
+  "steps": "1. Open the app.\n2. Rest the pointer on Maximize; pick a Snap Layout.\n3. Hover Minimize, Maximize and Close.\n4. Drag the window by the title bar's empty space or the app's name; double-click there.\n5. Resize from each edge and corner, the top one included.\n\n> [!note]\n> From TESTING item 1 (0.0.1). Claude tried in the development build without the real pointer: Mica shows, the window over Maximize answers Windows as a maximize button, and Minimize, Maximize, Restore Down and Close work. The Snap Layouts flyout only shows for a real pointer.",
+  "expected": "Mica shows behind the sidebar and title bar with no white flash. Snap Layouts open under Maximize and snap the window. Minimize and Maximize turn gray on hover, Close turns red. Dragging moves the window; double-click maximizes and restores. Every edge and corner resizes.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:13:46Z",
+  "updated_at": "2026-12-06T22:13:46Z"
+}

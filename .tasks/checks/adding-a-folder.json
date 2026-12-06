@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "adding-a-folder",
+  "title": "Adding a Folder",
+  "steps": "1. On a fresh development build, Add Folder… in the empty list; pick `C:\\Users\\Fuzen\\Coding`.\n2. Settings → Roots → Add Folder…, pick `C:\\Users\\Fuzen\\Coding\\Apps`.\n3. Look at the many `Build.ps1` rows.\n4. Hover a row's summary.\n\n> [!note]\n> From TESTING item 8 (0.0.3). Claude tried by script, adding through the app's command rather than the folder dialog: `C:\\Users\\Fuzen\\Coding` listed 196 entries in 0.4 s, none from `node_modules` or `Quartz\\.vscode-test`; `Coding\\Apps` and `C:\\Users\\Fuzen` were refused as nested.",
+  "expected": "Windows' folder dialog opens and entries show within a second. Adding Apps says it's inside Coding, which is already added. Each `Build.ps1` row shows its mod's folders (`Game Mods › Enshrouded › My Mods › Grimoire › Build`). Hovering a summary shows the whole description.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:13:49Z",
+  "updated_at": "2026-12-06T22:13:49Z"
+}

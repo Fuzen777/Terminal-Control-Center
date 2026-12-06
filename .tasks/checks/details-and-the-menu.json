@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "details-and-the-menu",
+  "title": "Details and the Menu",
+  "steps": "1. Select a row; type arguments; Run; select it again later.\n2. Open in Editor on a `.cmd`, a `.ps1` and a `package.json` script.\n3. Reveal in Folder. Copy Command and Copy Path.\n\n> [!note]\n> From TESTING item 14 (0.0.4). Claude tried by script: Open in Editor opened `Check.cmd` in Notepad and `Prune-Build.ps1` in PowerShell ISE, and ran nothing. Reveal in Folder and Copy Path not tried.",
+  "expected": "Details show description, path, command line and last runs; the command line follows typed arguments, Run uses them and the field starts from them next time. Each file opens in an editor and nothing runs. Directory Opus (or File Explorer) shows the file selected. A toast confirms each copy and the clipboard holds it.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:26Z",
+  "updated_at": "2026-12-06T22:14:26Z"
+}

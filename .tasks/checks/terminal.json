@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "terminal",
+  "title": "Terminal",
+  "steps": "In a development build, type command lines in the field above the terminal panel and press Enter.\n\n1. `pwsh -NoProfile` → run a few commands, use the arrow keys and history.\n2. Select text with the mouse, Ctrl+C; with nothing selected, Ctrl+C during `ping -t 127.0.0.1`; Ctrl+V.\n3. `choice /c YN` → type `y`.\n4. Drag the panel's top edge, collapse it, maximize it, restart the app.\n5. Switch between light and dark theme.\n\n> [!note]\n> From TESTING item 4 (0.0.2). Claude tried by script: `pwsh -NoProfile` gives a prompt, red text is red, Up recalls the last command, Ctrl+C interrupts `ping -t`, `choice /c YN` takes a lowercase answer, dragging the panel reflows the program. A capital `Y` typed with Shift doesn't answer `choice` yet: a known limit.",
+  "expected": "A working prompt with history. Ctrl+C copies a selection, otherwise interrupts; Ctrl+V pastes. `y` answers `choice`. The panel comes back as left after a restart. The terminal follows the theme and lets the window's background show through.",
+  "tasks": [],
+  "runs": [],
+  "created_at": "2026-12-06T22:13:47Z",
+  "updated_at": "2026-12-06T22:13:47Z"
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "sources",
+  "title": "Sources",
+  "steps": "1. Settings → Sources → tick Python; then untick it.\n2. Look at the type filters above the list.\n\n> [!note]\n> From TESTING item 19 (0.0.6). Claude tried by script in the development build: switching on Bash, Python, Cargo and .NET listed 300 Bash, 245 Python, 36 Cargo and 60 .NET entries; switching Python off left it unwalked.",
+  "expected": "Python's scripts appear within a few seconds and the row says how many; unticked, they go and the row says Off. The filters offer only the types that are on and have entries.",
+  "tasks": [
+    "TCC-004"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:28Z",
+  "updated_at": "2026-12-06T22:14:44Z"
+}

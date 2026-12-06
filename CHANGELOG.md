@@ -2,6 +2,12 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.0.7 · 2026-12-06
+
+### Changed
+
+- **Hand checks moved to Koma**: the checklist in TESTING.md is now Koma checks, and the ones still waiting are linked to tasks in Review. TESTING.md is gone.
+
 ## 0.0.6 · 2026-11-30
 
 ### Added

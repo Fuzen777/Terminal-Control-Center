@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "a-script-that-asks",
+  "title": "A Script That Asks",
+  "steps": "1. Run `Apps › Poids Vesta Venus › Deploy`.\n2. Type `n`, then any key.\n\n> [!note]\n> From TESTING item 12 (0.0.4). Not tried by Claude: its permissions don't allow starting a production deploy, even to answer no.",
+  "expected": "`Deploy to production [Y,N]?` shows in its tab; `n` prints `Deploy cancelled.`, then any key ends it.",
+  "tasks": [
+    "TCC-002"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T22:14:25Z",
+  "updated_at": "2026-12-06T22:14:42Z"
+}

@@ -22,7 +22,7 @@ title: AGENTS
 9. Variable and function names are descriptive and human-readable. Comments say what the surrounding code can't.
 10. Never suppress, ignore or work around an ESLint, Clippy or TypeScript error or warning; fix the cause.
 11. Every change bumps the patch version and gets an entry in [CHANGELOG](./CHANGELOG.md); a commit that bumps the version is tagged `vX.Y.Z`. A release bumps the minor version and folds in the patch entries since the previous one.
-12. A change the checks can't confirm on their own gets an entry in [TESTING](./TESTING.md) in the same commit.
+12. A change the checks can't confirm on their own gets a Koma check (`koma_create_check`: steps, what should happen, what Claude already tried), linked to its task, in the same commit.
 
 ## Layout
 
@@ -143,3 +143,13 @@ M1 spikes, 2026-11-25, in the development build driven over WebView2's DevTools 
 
 
 - The WebView doesn't fire `visibilitychange` when the window is hidden to the tray, so terminals stay attached while hidden; the output still arrives whole (20 of 20 `ping` replies, once each).
+
+<!-- koma:start -->
+## Issue Tracking (Koma)
+
+- Run `koma prime` (or `koma ready --json`) to inspect unblocked work.
+- Use the `koma` MCP server (`koma mcp`) for structured updates and comments.
+- Log implementation notes with `koma_add_comment` (`author_type: "agent"`) instead of overwriting descriptions.
+- Move verified work into `review` unless `AGENTS.md` asks to move directly to `done`.
+- Change tasks, comments and checks only through Koma (MCP or CLI); never edit `.tasks/` files by hand, as that causes sync divergences.
+<!-- koma:end -->
