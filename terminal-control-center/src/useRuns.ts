@@ -1,6 +1,19 @@
 import { useCallback, useEffect, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { closeRun, listRuns, onRunChanged, queryKeys, restartRun, runCommandLine, runEntry, stopRun } from "./api"
+import {
+  closeRun,
+  listRuns,
+  onElevatedRunEnded,
+  onRegistryChanged,
+  onRunChanged,
+  queryKeys,
+  restartRun,
+  runCommandLine,
+  runEntry,
+  stopRun,
+  undoRegistry,
+} from "./api"
+import type { EntryKey } from "./bindings/EntryKey"
 import type { RunId } from "./bindings/RunId"
 import type { RunInfo } from "./bindings/RunInfo"
 import type { RunRequest } from "./bindings/RunRequest"
@@ -36,18 +49,27 @@ export function useRuns() {
         void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
       }
     })
+    // A registry file's status and Undo Last Apply change once its import or undo ended; a run in an administrator's
+    // window ends with no `run-changed`.
+    const refresh = () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
+    }
+    const listeningToRegistry = onRegistryChanged(refresh)
+    const listeningToWindows = onElevatedRunEnded(refresh)
     return () => {
       current = false
-      void listening.then((unlisten) => unlisten())
+      for (const unlistening of [listening, listeningToRegistry, listeningToWindows]) {
+        void unlistening.then((unlisten) => unlisten())
+      }
     }
   }, [queryClient])
 
-  /** Runs an entry, or shows its run in progress: either way its tab becomes the one shown. A Detached entry opens no
-   * tab; its row and details read the history again, since no `run-changed` follows. Gives what the run did. */
-  const startEntry = useCallback(
-    async (request: RunRequest): Promise<RunStart> => {
-      const started = await runEntry(request)
-      if (started.kind === "detached") {
+  /** Shows what a start did: a tab becomes the one shown. With no tab (Detached, an administrator's window, a declined
+   * prompt), the rows and details read the history again, since no `run-changed` follows. */
+  const show = useCallback(
+    (started: RunStart): RunStart => {
+      if (started.kind !== "tab") {
         void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
         void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
         return started
@@ -58,6 +80,15 @@ export function useRuns() {
       return started
     },
     [queryClient],
+  )
+
+  /** Runs an entry, or shows its run in progress. Gives what the run did. */
+  const startEntry = useCallback(async (request: RunRequest) => show(await runEntry(request)), [show])
+
+  /** Undoes a registry file's latest import, in a tab named `title`. */
+  const startUndo = useCallback(
+    async (entry: EntryKey, title: string) => show(await undoRegistry(entry, title)),
+    [show],
   )
 
   const startCommandLine = useCallback(async (text: string) => {
@@ -87,5 +118,5 @@ export function useRuns() {
     [runs, activeRun],
   )
 
-  return { runs, activeRun, setActiveRun, startEntry, startCommandLine, stop, rerun, close }
+  return { runs, activeRun, setActiveRun, startEntry, startUndo, startCommandLine, stop, rerun, close }
 }

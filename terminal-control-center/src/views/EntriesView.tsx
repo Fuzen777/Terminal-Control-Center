@@ -56,8 +56,8 @@ import { SegmentedControl, ToggleButton, ToggleGroup } from "../components/Segme
 import { TextInput } from "../components/Field"
 import { describeConfigError, describeEntryError, describeUnexpected, type ErrorDescription } from "../errors"
 import { entriesIn, entryId, type Place } from "../places"
-import { providerLabel, providerOrder } from "../providers"
-import { entryPlace, searchEntries } from "../search"
+import { canRun, providerLabel, providerOrder, runLabel } from "../providers"
+import { entryTitle, searchEntries } from "../search"
 import { compareFor, entrySorts, readSort, saveSort, type EntrySort } from "../sort"
 import { strings } from "../strings"
 import { useOfferToast } from "../undo"
@@ -86,10 +86,6 @@ function saveHiddenTypes(hidden: ReadonlySet<ProviderId>) {
   }
 }
 
-/** An entry's name line, which titles its tab and its details: "Apps › Tsundoku › Check". */
-function entryTitle(entry: Entry): string {
-  return [...entryPlace(entry), entry.name].join(strings.places.separator)
-}
 
 /** The DOM id of an entry's row, which the list names as its selected option. */
 function rowId(id: string): string {
@@ -118,6 +114,9 @@ interface EntriesViewProps {
   configErrors: readonly ConfigError[]
   /** Opens Edit Command… on a custom command. */
   onEditCommand: (command: CommandToEdit) => void
+  /** Undoes a registry file's latest import, asking first when that overwrites later changes. Fails with an
+   * `EntryError`. */
+  onUndoApply: (entry: Entry) => Promise<void>
 }
 
 /**
@@ -139,6 +138,7 @@ export function EntriesView({
   addError,
   configErrors,
   onEditCommand,
+  onUndoApply,
 }: EntriesViewProps) {
   const queryClient = useQueryClient()
   const offerToast = useOfferToast()
@@ -239,8 +239,10 @@ export function EntriesView({
   }
 
   /** Run, as the row, the details, Enter and a double-click press it: an entry that asks first turns its Run into
-   * Confirm the first time, unless it's running (Run then only shows its tab). */
+   * Confirm the first time, unless it's running (Run then only shows its tab). A registry file that writes nothing
+   * doesn't run. */
   const requestRun = (entry: Entry) => {
+    if (!canRun(entry)) return
     const id = entryId(entry.key)
     if (entry.confirm && !running.has(id) && armedId !== id) {
       setArmedId(id)
@@ -299,8 +301,15 @@ export function EntriesView({
   const reveal = (entry: Entry) => attempt(entry, () => revealInFolder(entry.key))
 
   const menuItems = (entry: Entry): MenuItem[] => [
-    { label: strings.entry.run, icon: Play, onSelect: () => requestRun(entry) },
-    { label: strings.entry.runAnother, icon: CopyPlus, onSelect: () => void run(entry, true) },
+    // A registry file runs once at a time: a second import would race the first's snapshot.
+    ...(!canRun(entry)
+      ? []
+      : entry.provider === "registry"
+        ? [{ label: runLabel(entry), icon: Play, onSelect: () => requestRun(entry) }]
+        : [
+            { label: strings.entry.run, icon: Play, onSelect: () => requestRun(entry) },
+            { label: strings.entry.runAnother, icon: CopyPlus, onSelect: () => void run(entry, true) },
+          ]),
     entry.favorite
       ? {
           label: strings.entry.removeFromFavorites,
@@ -545,6 +554,7 @@ export function EntriesView({
             onOpenInEditor={() => void openEditor(selected)}
             onRevealInFolder={() => void reveal(selected)}
             onCopyCommand={() => void copyCommand(selected)}
+            onUndoApply={() => void attempt(selected, () => onUndoApply(selected))}
             failure={failure?.id === entryId(selected.key) ? failure.error : null}
             now={now}
           />

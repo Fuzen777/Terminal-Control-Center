@@ -18,6 +18,8 @@ use tcc_core::providers::ProviderId;
 use tcc_core::roots::{self, Root, RootChanges, RootError, RootId};
 use tcc_core::settings::{SettingsStore, SourceSetting};
 
+use crate::registry::Registry;
+
 /// Sent, with nothing more, when the entries change or a scan starts or ends: the UI reads `list_entries` again.
 const INDEX_CHANGED_EVENT: &str = "index-changed";
 /// Sent, with nothing more, when a root's config starts or stops failing to parse: the UI reads `config_errors` again.
@@ -233,12 +235,17 @@ pub fn remove_root(library: State<'_, Library>, id: RootId) -> Result<(), RootEr
 
 /// Every entry, with its latest run and run count.
 #[tauri::command]
-pub fn list_entries(library: State<'_, Library>) -> IndexSnapshot {
+pub fn list_entries(library: State<'_, Library>, registry: State<'_, Registry>) -> IndexSnapshot {
     let mut snapshot = library.index.snapshot();
     if let Err(error) = library.history.annotate(&mut snapshot.entries) {
         // The list still shows; Recent and Most Used then sort as if nothing ran.
         eprintln!("Couldn't read the runs: {error}");
     }
+    // Read now, so a change made outside the app shows the next time the list is read.
+    registry
+        .inner()
+        .0
+        .annotate(&mut snapshot.entries, &library.settings.get().roots);
     snapshot
 }
 

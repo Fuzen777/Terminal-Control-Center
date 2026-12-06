@@ -5,6 +5,7 @@ import type { EntryKey } from "./EntryKey";
 import type { EntrySettings } from "./EntrySettings";
 import type { PastRun } from "./PastRun";
 import type { ProviderId } from "./ProviderId";
+import type { RegistryStatus } from "./RegistryStatus";
 import type { RunMode } from "./RunMode";
 
 /**
@@ -39,6 +40,11 @@ settings: EntrySettings,
  * What a custom command runs, and where; none for a file's entry.
  */
 command: CustomCommand | null, 
+/**
+ * A registry file's status, read when the list is (`RegistryFiles::annotate`); none for other types, or a file
+ * that can't be read.
+ */
+registryStatus: RegistryStatus | null, 
 /**
  * Its latest run, from the history (`History::annotate`).
  */

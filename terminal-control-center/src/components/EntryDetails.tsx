@@ -8,6 +8,7 @@ import { entryCommandLine, entryDetails, queryKeys } from "../api"
 import { formatDuration, formatTimeAgo } from "../duration"
 import type { ErrorDescription } from "../errors"
 import { entryId } from "../places"
+import { canRun, runLabel } from "../providers"
 import { runStatus } from "../runStatus"
 import { strings } from "../strings"
 import { Button } from "./Button"
@@ -16,6 +17,7 @@ import { EntrySettingsForm } from "./EntrySettingsForm"
 import { Field, TextInput } from "./Field"
 import { Menu, type MenuItem } from "./Menu"
 import { Modal } from "./Modal"
+import { RegistryStatusBadge } from "./RegistryStatusBadge"
 import { StatusMessage } from "./StatusMessage"
 import { classes } from "./styles"
 
@@ -39,13 +41,15 @@ interface EntryDetailsProps {
   onOpenInEditor: () => void
   onRevealInFolder: () => void
   onCopyCommand: () => void
+  /** A registry file's Undo Last Apply. */
+  onUndoApply: () => void
   /** Why the last action on it failed. */
   failure: ErrorDescription | null
   now: number
 }
 
-/** The selected entry, in the details panel: its full description, its path and command line, its arguments, what can
- * be done to it, and its last runs. */
+/** The selected entry, in the details panel: its full description (and a registry file's status), its path and
+ * command line, its arguments, what can be done to it, and its last runs. */
 export function EntryDetails({
   entry,
   title,
@@ -61,6 +65,7 @@ export function EntryDetails({
   onOpenInEditor,
   onRevealInFolder,
   onCopyCommand,
+  onUndoApply,
   failure,
   now,
 }: EntryDetailsProps) {
@@ -90,20 +95,23 @@ export function EntryDetails({
     <Card className="flex flex-col gap-3 py-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold" title={title}>
-            {title}
-          </h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <h2 className="truncate text-sm font-semibold" title={title}>
+              {title}
+            </h2>
+            {entry.registryStatus !== null && <RegistryStatusBadge status={entry.registryStatus} />}
+          </div>
           {entry.description && (
             <p className="mt-1 text-xs whitespace-pre-line text-fg-secondary select-text">{entry.description}</p>
           )}
         </div>
-        {confirming ? (
+        {!canRun(entry) ? null : confirming ? (
           <Button variant="danger" size="sm" data-confirm-run onClick={onRun}>
             {strings.entry.confirmRun}
           </Button>
         ) : (
           <Button variant="primary" size="sm" data-confirm-run onClick={onRun}>
-            {running ? strings.entry.showRun : strings.entry.run}
+            {running ? strings.entry.showRun : runLabel(entry)}
           </Button>
         )}
       </div>
@@ -116,7 +124,8 @@ export function EntryDetails({
         <dd className="font-mono break-all select-text">{commandLine.data ?? ""}</dd>
       </dl>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <div className="min-w-64 flex-1">
+        {/* `reg import` takes no arguments. */}
+        <div className="min-w-64 flex-1" hidden={entry.provider === "registry"}>
           <Field label={strings.details.arguments} hint={strings.details.argumentsHint} htmlFor={argumentsField}>
             <div className="flex items-center gap-1">
               <TextInput
@@ -152,6 +161,11 @@ export function EntryDetails({
           <Button variant="secondary" size="sm" onClick={onCopyCommand}>
             {strings.entry.copyCommand}
           </Button>
+          {details?.canUndo && (
+            <Button variant="secondary" size="sm" onClick={onUndoApply}>
+              {strings.entry.undoLastApply}
+            </Button>
+          )}
         </div>
       </div>
       <EntrySettingsForm entry={entry} onChange={onSetting} />

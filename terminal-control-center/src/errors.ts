@@ -55,6 +55,8 @@ export function describeEntryError(error: unknown): ErrorDescription {
       return { message: messages.notStarted, detail: error.detail }
     case "notOpened":
       return { message: messages.notOpened, detail: error.detail }
+    case "nothingToUndo":
+      return { message: messages.nothingToUndo }
   }
 }
 

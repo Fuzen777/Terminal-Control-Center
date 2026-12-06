@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "undo-lists-changes-made-since-the-apply",
+  "title": "Undo Lists Changes Made Since the Apply",
+  "steps": "1. In a development build, Apply `Apps › Terminal Control Center › core › tests › fixtures › registry › Every Line` (it only writes `HKCU\\Software\\TerminalControlCenterTest`).\n2. In regedit, change `Number` under that key to another value, and delete `Text`.\n3. Press Undo Last Apply in its details.\n4. Cancel, then press Undo Last Apply again and choose Undo Anyway.\n5. Delete `HKCU\\Software\\TerminalControlCenterTest` afterwards if it's still there.",
+  "expected": "Step 3: a Changed Since the Apply dialog lists `Number` with its new value and `Text` as Missing. Cancel changes nothing. Undo Anyway runs the undo: the test key is gone.\n\nClaude checked: the conflict list against the in-memory registry (unit test). The dialog was never opened in the app.",
+  "tasks": [
+    "TCC-005"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T23:20:23Z",
+  "updated_at": "2026-12-06T23:20:23Z"
+}

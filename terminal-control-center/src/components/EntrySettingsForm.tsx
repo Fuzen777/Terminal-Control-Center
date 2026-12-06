@@ -10,11 +10,12 @@ import { SegmentedControl } from "./SegmentedControl"
 /** The run modes, in their segmented control's order. */
 const RUN_MODES: readonly RunMode[] = ["terminal", "detached", "elevated"]
 
-/** Why a run mode can't be picked for an entry of `provider`, as its hover text; none when it can. Elevated comes in
- * M6; an AutoHotkey script only ever opens through its file association, with no terminal. */
+/** Why a run mode can't be picked for an entry of `provider`, as its hover text; none when it can. An AutoHotkey
+ * script only ever opens through its file association, with no terminal; a registry file's import is always watched to
+ * its end, for its snapshot and its Undo. */
 function unavailableMode(mode: RunMode, provider: ProviderId): string | undefined {
-  if (mode === "elevated") return strings.entrySettings.comingLater
   if (provider === "autoHotkey" && mode !== "detached") return strings.entrySettings.notForThisType
+  if (provider === "registry" && mode === "detached") return strings.entrySettings.notForThisType
   return undefined
 }
 

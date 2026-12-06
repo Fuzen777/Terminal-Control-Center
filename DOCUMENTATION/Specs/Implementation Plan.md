@@ -24,7 +24,7 @@ type: Spec
 - [x] M3 Running Entries and History
 - [x] M4 Root Config
 - [x] M5 Remaining Providers and Detached Runs
-- [ ] M6 Elevation and Registry Files
+- [x] M6 Elevation and Registry Files
 - [ ] M7 Tray, Shortcut and Notifications
 - [ ] M8 Appearance, Keyboard and Release
 

@@ -3,6 +3,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -10,11 +11,18 @@ use ts_rs::TS;
 use crate::config::RunMode;
 use crate::history::{EntryHistory, History};
 use crate::index::{Entry, EntryKey, Index};
-use crate::providers::{self, RunOverrides};
+use crate::providers::{self, ProviderId, RunOverrides};
+use crate::registry::apply::RegistryFiles;
+use crate::registry::snapshot::Snapshot;
+use crate::registry::store::SnapshotId;
+use crate::registry::undo::{self, RegistryConflict};
 use crate::roots::Root;
+use crate::runner::elevation::{self, SudoMode, WindowError};
 use crate::runner::environment::fresh_environment;
 use crate::runner::interpreters::{self, MissingProgram};
-use crate::runner::{RunInfo, RunManager, SpawnSpec, arguments, detached};
+use crate::runner::{
+    RunHook, RunInfo, RunManager, RunState, SpawnSpec, StartOptions, arguments, detached,
+};
 use crate::settings::SettingsStore;
 
 /// Why an entry couldn't run or be opened. The UI words each kind.
@@ -38,6 +46,9 @@ pub enum EntryError {
     NotStarted { detail: String },
     #[error("{detail}")]
     NotOpened { detail: String },
+    /// A registry file with no import left to undo.
+    #[error("there is nothing to undo")]
+    NothingToUndo,
 }
 
 /// What the details show of an entry besides what the list has.
@@ -49,6 +60,8 @@ pub struct EntryDetails {
     #[ts(type = "string")]
     pub path: PathBuf,
     pub history: EntryHistory,
+    /// A registry file's: whether an import of it can be undone (Undo Last Apply).
+    pub can_undo: bool,
 }
 
 /// What the UI asks to run.
@@ -74,6 +87,10 @@ pub enum RunStart {
     Tab { run: RunInfo },
     /// It was started Detached: no tab, nothing more to hear of it.
     Detached,
+    /// It runs elevated in an administrator's window of its own, whose output the app doesn't see.
+    Window,
+    /// Elevated, but Windows' prompt was declined.
+    Cancelled,
 }
 
 /// The file an entry is in.
@@ -161,12 +178,29 @@ fn quoted(part: &OsStr) -> String {
     format!("\"{}\"", text.replace('"', "\\\""))
 }
 
+/// Told when a run in an administrator's window of its own ends: no `run-changed` follows for it.
+pub trait WindowRunListener: Send + Sync {
+    fn ended(&self, entry: Option<&EntryKey>);
+}
+
+/// A run about to start, wherever it goes.
+struct Start {
+    spec: SpawnSpec,
+    elevated: bool,
+    title: String,
+    entry: Option<EntryKey>,
+    arguments: String,
+    hook: Option<Arc<dyn RunHook>>,
+}
+
 /// What the app's run commands need.
 pub struct Launcher<'a> {
     pub settings: &'a SettingsStore,
     pub index: &'a Index,
-    pub history: &'a History,
+    pub history: &'a Arc<History>,
     pub runs: &'a RunManager,
+    pub registry: &'a Arc<RegistryFiles>,
+    pub window_runs: &'a Arc<dyn WindowRunListener>,
 }
 
 impl Launcher<'_> {
@@ -191,7 +225,8 @@ impl Launcher<'_> {
     }
 
     /// Starts the entry, or, when it is already running in a tab and `another` isn't asked, returns that run for the
-    /// UI to show. A Detached entry (and an AutoHotkey script, always) starts with no tab, every time.
+    /// UI to show. A Detached entry (and an AutoHotkey script, always) starts with no tab, every time. A registry file
+    /// never runs Detached: its import needs its snapshot settled once it ends.
     pub fn run(&self, request: RunRequest) -> Result<RunStart, EntryError> {
         if !request.another
             && let Some(running) = self.runs.running_run_of(&request.entry)
@@ -223,18 +258,122 @@ impl Launcher<'_> {
         }
         spec.program =
             interpreters::resolve(&spec.program, path_variable, &spec.folder).map_err(missing)?;
-        if entry.mode == RunMode::Detached {
+        let is_registry = entry.provider == ProviderId::Registry;
+        if entry.mode == RunMode::Detached && !is_registry {
             detached::start(&spec).map_err(|error| EntryError::NotStarted {
                 detail: error.to_string(),
             })?;
             return self.record_detached(&request.entry, &arguments);
         }
+        let hook = is_registry.then(|| {
+            self.registry
+                .apply_hook(request.entry.clone(), entry_file(&root, &entry.key))
+        });
+        self.start(Start {
+            spec,
+            elevated: entry.mode == RunMode::Elevated,
+            title: request.title,
+            entry: Some(request.entry),
+            arguments,
+            hook,
+        })
+    }
+
+    /// Starts `start` in a tab, or, elevated while `sudo` doesn't run inline, in an administrator's window.
+    fn start(&self, start: Start) -> Result<RunStart, EntryError> {
+        if start.elevated {
+            if elevation::sudo_mode() != SudoMode::Inline {
+                return self.start_in_window(start);
+            }
+            let sudo = elevation::sudo_path();
+            return self.start_in_tab(Start {
+                spec: elevation::inline_spec(start.spec, sudo),
+                ..start
+            });
+        }
+        self.start_in_tab(start)
+    }
+
+    fn start_in_tab(&self, start: Start) -> Result<RunStart, EntryError> {
         self.runs
-            .start(request.title, spec, Some(request.entry), arguments)
+            .start_with(
+                start.title,
+                start.spec,
+                start.entry,
+                start.arguments,
+                StartOptions {
+                    hook: start.hook,
+                    elevated: start.elevated,
+                },
+            )
             .map(|run| RunStart::Tab { run })
             .map_err(|error| EntryError::NotStarted {
                 detail: error.to_string(),
             })
+    }
+
+    /// Opens the run in an administrator's console window, once Windows' prompt is answered, and waits for it on a
+    /// thread of its own. A declined prompt is a cancelled run.
+    fn start_in_window(&self, start: Start) -> Result<RunStart, EntryError> {
+        if let Err(character) = elevation::window_parameters(&start.spec) {
+            return Err(EntryError::UnsafeName {
+                name: start.title,
+                character: character.to_string(),
+            });
+        }
+        if let Some(hook) = &start.hook {
+            hook.starting()
+                .map_err(|detail| EntryError::NotStarted { detail })?;
+        }
+        let started_at = crate::runner::now_ms();
+        let process = match elevation::start_in_window(&start.spec) {
+            Ok(process) => process,
+            Err(error) => {
+                if let Some(hook) = &start.hook {
+                    hook.ended(RunState::Stopped);
+                }
+                return match error {
+                    WindowError::Cancelled => {
+                        if let Some(key) = &start.entry
+                            && let Err(error) =
+                                self.history.cancelled(key, &start.arguments, started_at)
+                        {
+                            eprintln!("Couldn't record the run of {}: {error}", key.path);
+                        }
+                        Ok(RunStart::Cancelled)
+                    }
+                    WindowError::Failed(detail) => Err(EntryError::NotStarted { detail }),
+                };
+            }
+        };
+        let row = start.entry.as_ref().and_then(|key| {
+            self.history
+                .started_in(key, &start.arguments, started_at, RunMode::Elevated)
+                .map_err(|error| eprintln!("Couldn't record the run of {}: {error}", key.path))
+                .ok()
+        });
+        let history = Arc::clone(self.history);
+        let window_runs = Arc::clone(self.window_runs);
+        let Start { entry, hook, .. } = start;
+        std::thread::spawn(move || {
+            let exit_code = process.wait();
+            let state = if exit_code == Some(0) {
+                RunState::Succeeded
+            } else {
+                RunState::Failed
+            };
+            if let Some(hook) = hook {
+                hook.ended(state);
+            }
+            if let Some(row) = row {
+                let duration = crate::runner::now_ms().saturating_sub(started_at);
+                if let Err(error) = history.finished(row, state.into(), exit_code, Some(duration)) {
+                    eprintln!("Couldn't record the end of a run: {error}");
+                }
+            }
+            window_runs.ended(entry.as_ref());
+        });
+        Ok(RunStart::Window)
     }
 
     fn record_detached(&self, key: &EntryKey, arguments: &str) -> Result<RunStart, EntryError> {
@@ -246,6 +385,58 @@ impl Launcher<'_> {
             eprintln!("Couldn't record the run of {}: {error}", key.path);
         }
         Ok(RunStart::Detached)
+    }
+
+    /// The latest import of the registry file `key` that can be undone.
+    fn latest_import(&self, key: &EntryKey) -> Result<(SnapshotId, Snapshot), EntryError> {
+        self.registry
+            .latest(key)
+            .map_err(|error| EntryError::NotStarted {
+                detail: error.to_string(),
+            })?
+            .ok_or(EntryError::NothingToUndo)
+    }
+
+    /// What changed since the latest import of the registry file `key`, which undoing it would overwrite.
+    pub fn registry_conflicts(&self, key: &EntryKey) -> Result<Vec<RegistryConflict>, EntryError> {
+        let (_, snapshot) = self.latest_import(key)?;
+        self.registry
+            .conflicts(&snapshot)
+            .map_err(|error| EntryError::NotStarted {
+                detail: error.to_string(),
+            })
+    }
+
+    /// Undoes the latest import of the registry file `key`: its undo file is imported as the file was, in a tab named
+    /// `title` (elevated when it writes outside `HKEY_CURRENT_USER`).
+    pub fn undo_registry(&self, key: &EntryKey, title: String) -> Result<RunStart, EntryError> {
+        self.find(key)?;
+        let (id, snapshot) = self.latest_import(key)?;
+        let undo_file = self.registry.undo_file(id);
+        let environment = fresh_environment();
+        let folder = undo_file
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let program = interpreters::resolve(
+            Path::new("reg"),
+            interpreters::path_variable(&environment),
+            &folder,
+        )
+        .map_err(|MissingProgram(program)| EntryError::MissingProgram { program })?;
+        self.start(Start {
+            spec: SpawnSpec {
+                program,
+                arguments: vec!["import".into(), undo_file.into_os_string()],
+                folder,
+            },
+            elevated: undo::needs_elevation(&snapshot),
+            title,
+            // Not a run of the entry: its history and its Run stay its imports'.
+            entry: None,
+            arguments: String::new(),
+            hook: Some(self.registry.undo_hook(key.clone(), id)),
+        })
     }
 
     /// What the details show of `key`.
@@ -260,6 +451,7 @@ impl Launcher<'_> {
         Ok(EntryDetails {
             path: entry_path(&root, &entry),
             history,
+            can_undo: entry.provider == ProviderId::Registry && self.registry.can_undo(key),
         })
     }
 
@@ -331,6 +523,165 @@ mod tests {
         }
     }
 
+    struct NoWindows;
+
+    impl WindowRunListener for NoWindows {
+        fn ended(&self, _entry: Option<&EntryKey>) {}
+    }
+
+    struct NoRegistryChanges;
+
+    impl crate::registry::apply::RegistryListener for NoRegistryChanges {
+        fn changed(&self, _change: &crate::registry::apply::RegistryChange) {}
+    }
+
+    /// The live registry's files, with their undo files under `folder`.
+    fn registry_files(database: Arc<Database>, folder: &Path) -> Arc<RegistryFiles> {
+        Arc::new(
+            RegistryFiles::new(
+                database,
+                Arc::new(crate::registry::view::LiveRegistry),
+                folder.join("undo"),
+                Arc::new(NoRegistryChanges),
+            )
+            .unwrap(),
+        )
+    }
+
+    /// The only key live tests write: `HKEY_CURRENT_USER\<TEST_KEY>`.
+    #[cfg(windows)]
+    const TEST_KEY: &str = r"Software\TerminalControlCenterTest";
+
+    /// Deletes the test key when dropped, so a live test leaves the registry as it found it, pass or fail.
+    #[cfg(windows)]
+    struct TestKeyCleanup;
+
+    #[cfg(windows)]
+    impl Drop for TestKeyCleanup {
+        fn drop(&mut self) {
+            crate::registry::view::delete_user_key(TEST_KEY);
+        }
+    }
+
+    /// Runs `reg` with `arguments`, failing the test if it fails or takes longer than `TIME_LIMIT` (then ending it).
+    #[cfg(windows)]
+    fn reg(arguments: &[&str]) {
+        let mut child = std::process::Command::new("reg")
+            .args(arguments)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let deadline = std::time::Instant::now() + TIME_LIMIT;
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                assert!(status.success(), "reg {arguments:?} failed");
+                return;
+            }
+            if std::time::Instant::now() > deadline {
+                let _ = child.kill();
+                panic!("reg {arguments:?} didn't end within {TIME_LIMIT:?}");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Applies a registry file under the test key through the app's own path (a run of `reg import` in a
+    /// pseudo-console, with its snapshot), checks it shows Applied, then undoes it and checks the key is as before,
+    /// value for value.
+    #[cfg(windows)]
+    #[test]
+    fn applies_then_undoes_a_registry_file_for_real() {
+        use crate::registry::RegistryStatus;
+        use crate::registry::view::{LiveRegistry, RegistryView};
+        use crate::registry::{Hive, KeyPath};
+
+        crate::registry::view::delete_user_key(TEST_KEY);
+        let _cleanup = TestKeyCleanup;
+        reg(&[
+            "add",
+            r"HKCU\Software\TerminalControlCenterTest",
+            "/v",
+            "Kept",
+            "/t",
+            "REG_DWORD",
+            "/d",
+            "1",
+            "/f",
+        ]);
+        let test_key = KeyPath::new(Hive::CurrentUser, TEST_KEY);
+        let before = LiveRegistry.subtree(&test_key).unwrap();
+
+        let folder = tempfile::tempdir().unwrap();
+        let root_folder = folder.path().join("Root");
+        std::fs::create_dir_all(&root_folder).unwrap();
+        let file = root_folder.join("Test.reg");
+        std::fs::write(
+            &file,
+            "Windows Registry Editor Version 5.00\r\n\r\n; Only for the app's tests.\r\n\r\n[HKEY_CURRENT_USER\\Software\\TerminalControlCenterTest]\r\n\"Kept\"=dword:00000002\r\n\"Added\"=\"new\"\r\n\r\n[HKEY_CURRENT_USER\\Software\\TerminalControlCenterTest\\Made]\r\n\"Inner\"=\"x\"\r\n",
+        )
+        .unwrap();
+        let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
+        let root = crate::roots::add_root(&settings, &root_folder).unwrap();
+        let database = Arc::new(Database::open_in_memory().unwrap());
+        let index = Index::new(database.clone(), Arc::new(Quiet));
+        index
+            .rescan(&root, &Sources::default(), &RootConfig::default())
+            .unwrap();
+        let history = Arc::new(History::open(database.clone()).unwrap());
+        let (ended, ends) = mpsc::channel();
+        let runs = RunManager::new(Arc::new(HistoryRecorder::new(
+            history.clone(),
+            Arc::new(Ends(Mutex::new(ended))),
+        )));
+        let registry = registry_files(database, folder.path());
+        let window_runs: Arc<dyn WindowRunListener> = Arc::new(NoWindows);
+        let launcher = Launcher {
+            settings: &settings,
+            index: &index,
+            history: &history,
+            runs: &runs,
+            registry: &registry,
+            window_runs: &window_runs,
+        };
+        let entry = index.snapshot().entries.remove(0);
+        assert_eq!(entry.provider, ProviderId::Registry);
+        assert_eq!(entry.mode, RunMode::Terminal, "only HKEY_CURRENT_USER");
+        assert_eq!(registry.status_of(&file), Some(RegistryStatus::NotApplied));
+        let wait_for_end = || {
+            ends.recv_timeout(TIME_LIMIT).unwrap_or_else(|_| {
+                runs.stop_all();
+                panic!("the import didn't end within {TIME_LIMIT:?}");
+            })
+        };
+
+        let started = launcher
+            .run(RunRequest {
+                entry: entry.key.clone(),
+                arguments: None,
+                another: false,
+                title: "Test".into(),
+            })
+            .unwrap();
+        assert!(matches!(started, RunStart::Tab { .. }));
+        assert_eq!(wait_for_end().state, RunState::Succeeded);
+        assert_eq!(registry.status_of(&file), Some(RegistryStatus::Applied));
+        assert!(launcher.details(&entry.key).unwrap().can_undo);
+        assert!(launcher.registry_conflicts(&entry.key).unwrap().is_empty());
+
+        let started = launcher
+            .undo_registry(&entry.key, "Undo Test".into())
+            .unwrap();
+        assert!(matches!(started, RunStart::Tab { .. }));
+        assert_eq!(wait_for_end().state, RunState::Succeeded);
+        assert_eq!(LiveRegistry.subtree(&test_key).unwrap(), before);
+        assert!(!launcher.details(&entry.key).unwrap().can_undo);
+        assert_eq!(
+            launcher.undo_registry(&entry.key, "Undo Test".into()),
+            Err(EntryError::NothingToUndo)
+        );
+    }
+
     #[test]
     fn shows_a_command_line_as_it_runs() {
         let spec = SpawnSpec {
@@ -386,17 +737,21 @@ mod tests {
         index
             .rescan(&root, &Sources::default(), &RootConfig::default())
             .unwrap();
-        let history = Arc::new(History::open(database).unwrap());
+        let history = Arc::new(History::open(database.clone()).unwrap());
         let (ended, ends) = mpsc::channel();
         let runs = RunManager::new(Arc::new(HistoryRecorder::new(
             history.clone(),
             Arc::new(Ends(Mutex::new(ended))),
         )));
+        let registry = registry_files(database, folder.path());
+        let window_runs: Arc<dyn WindowRunListener> = Arc::new(NoWindows);
         let launcher = Launcher {
             settings: &settings,
             index: &index,
             history: &history,
             runs: &runs,
+            registry: &registry,
+            window_runs: &window_runs,
         };
         let key = index.snapshot().entries[0].key.clone();
 

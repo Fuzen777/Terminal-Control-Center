@@ -9,6 +9,7 @@ mod dotnet;
 mod npm;
 mod powershell;
 mod python;
+mod registry;
 mod vbscript;
 
 use std::ffi::OsString;
@@ -29,6 +30,7 @@ pub use dotnet::DotNet;
 pub use npm::Npm;
 pub use powershell::PowerShell;
 pub use python::Python;
+pub use registry::Registry;
 pub use vbscript::VbScript;
 
 /// A script type, which Settings → Sources switches on or off.
@@ -128,6 +130,10 @@ pub struct FoundEntry {
     /// entries.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub workspace: bool,
+    /// The mode this file runs in by default, when it isn't its type's: a registry file that writes outside
+    /// `HKEY_CURRENT_USER` is Elevated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<RunMode>,
 }
 
 impl FoundEntry {
@@ -216,10 +222,11 @@ fn cmd_unsafe_character(text: &str) -> Option<char> {
     })
 }
 
-/// Every provider of a file type: all but registry files (M6) and custom commands, which come from the config.
-pub static ALL: [&dyn Provider; 9] = [
+/// Every provider of a file type: all but custom commands, which come from the config.
+pub static ALL: [&dyn Provider; 10] = [
     &PowerShell,
     &Batch,
+    &Registry,
     &VbScript,
     &AutoHotkey,
     &Bash,

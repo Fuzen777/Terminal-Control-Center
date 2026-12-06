@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react"
+import type { Entry } from "./bindings/Entry"
 import type { RunRequest } from "./bindings/RunRequest"
+import type { RunStart } from "./bindings/RunStart"
 import { Settings } from "lucide-react"
 import { showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
 import { CommandDialog, type CommandToEdit } from "./components/CommandDialog"
 import { CommandLineField } from "./components/CommandLineField"
 import { LibrarySidebar } from "./components/LibrarySidebar"
+import { RegistryConflictsDialog } from "./components/RegistryConflictsDialog"
 import { SidebarItem } from "./components/Sidebar"
 import { TerminalPanel } from "./components/TerminalPanel"
 import { ToastRegion } from "./components/UndoToast"
@@ -13,9 +16,11 @@ import { WindowControls } from "./components/WindowControls"
 import { DetailsDockContext } from "./detailsDock"
 import { usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
+import { entryTitle } from "./search"
 import { strings } from "./strings"
 import { OfferToastContext, useToasts } from "./undo"
 import { useAddFolder, useConfigErrors, useEntries, useRoots } from "./useLibrary"
+import { useRegistryUndo } from "./useRegistryUndo"
 import { useRuns } from "./useRuns"
 import { EntriesView } from "./views/EntriesView"
 import { SettingsView } from "./views/SettingsView"
@@ -67,16 +72,35 @@ export function App() {
 
   const toasts = useToasts()
 
-  /** Runs an entry, or shows its run in progress, with the terminal panel open on its tab. A Detached run opens no tab:
-   * a toast says it started. */
-  const runEntry = async (request: RunRequest) => {
-    const started = await runs.startEntry(request)
-    if (started.kind === "detached") {
-      toasts.show({ message: strings.runs.startedEntry(request.title) })
-      return
+  /** Shows what starting `title` did: its tab, with the terminal panel open. A Detached run opens no tab: a toast says
+   * it started. One in an administrator's window: a toast says its output isn't kept. A declined prompt shows nothing. */
+  const showStart = (started: RunStart, title: string) => {
+    switch (started.kind) {
+      case "tab":
+        if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
+        return
+      case "detached":
+        toasts.show({ message: strings.runs.startedEntry(title) })
+        return
+      case "window":
+        toasts.show({ message: strings.runs.inWindow(title) })
+        return
+      case "cancelled":
+        return
     }
-    if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
   }
+
+  /** Runs an entry, or shows its run in progress. */
+  const runEntry = async (request: RunRequest) => showStart(await runs.startEntry(request), request.title)
+
+  const registryUndo = useRegistryUndo({
+    entries: index.entries,
+    startUndo: async (entry: Entry) => {
+      const title = strings.registry.undoTitle(entryTitle(entry))
+      showStart(await runs.startUndo(entry.key, title), title)
+    },
+    showToast: toasts.show,
+  })
 
   const selectPlace = (next: Place) => {
     setPlace(next)
@@ -150,6 +174,7 @@ export function App() {
                     addError={addError}
                     configErrors={configErrors}
                     onEditCommand={setCommandToEdit}
+                    onUndoApply={registryUndo.undoApply}
                   />
                 )}
               </OfferToastContext>
@@ -172,6 +197,14 @@ export function App() {
           <div ref={setDetailsDock} />
         </main>
         {commandToEdit && <CommandDialog command={commandToEdit} onClose={() => setCommandToEdit(null)} />}
+        {registryUndo.pending && (
+          <RegistryConflictsDialog
+            title={entryTitle(registryUndo.pending.entry)}
+            conflicts={registryUndo.pending.conflicts}
+            onUndo={registryUndo.confirm}
+            onClose={registryUndo.cancel}
+          />
+        )}
       </div>
     </div>
   )

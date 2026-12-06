@@ -1,8 +1,14 @@
 import type { Entry } from "./bindings/Entry"
+import { strings } from "./strings"
 
 /** The folders shown before an entry's name: its project, then its subfolders (`Apps › Kotodama`). */
 export function entryPlace(entry: Entry): string[] {
   return [...entry.project, ...entry.subfolders]
+}
+
+/** An entry's name line, which titles its tab, its details and its toasts: "Apps › Tsundoku › Check". */
+export function entryTitle(entry: Entry): string {
+  return [...entryPlace(entry), entry.name].join(strings.places.separator)
 }
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true })

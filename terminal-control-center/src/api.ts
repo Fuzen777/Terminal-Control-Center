@@ -20,6 +20,8 @@ import type { RootId } from "./bindings/RootId"
 import type { RunId } from "./bindings/RunId"
 import type { RunInfo } from "./bindings/RunInfo"
 import type { ProviderId } from "./bindings/ProviderId"
+import type { RegistryChange } from "./bindings/RegistryChange"
+import type { RegistryConflict } from "./bindings/RegistryConflict"
 import type { RunRequest } from "./bindings/RunRequest"
 import type { RunStart } from "./bindings/RunStart"
 import type { SourceSetting } from "./bindings/SourceSetting"
@@ -266,7 +268,7 @@ export function setSource(provider: ProviderId, enabled: boolean): Promise<Sourc
 /** The entry's file and its history. Fails with an `EntryError`. */
 export function entryDetails(entry: EntryKey): Promise<EntryDetails> {
   if (!isTauri()) {
-    return Promise.resolve({ path: entry.path, history: { lastArguments: null, runs: [] } })
+    return Promise.resolve({ path: entry.path, history: { lastArguments: null, runs: [] }, canUndo: false })
   }
   return invoke<EntryDetails>("entry_details", { entry })
 }
@@ -287,6 +289,38 @@ export async function openInEditor(entry: EntryKey): Promise<void> {
 export async function revealInFolder(entry: EntryKey): Promise<void> {
   if (!isTauri()) return
   await invoke("reveal_in_folder", { entry })
+}
+
+/** Sent by the app with a `RegistryChange` once an import or an undo of a registry file ended. */
+const REGISTRY_CHANGED_EVENT = "registry-changed"
+
+/** Sent by the app with the entry (or null) once a run in an administrator's window of its own ended. */
+const ELEVATED_RUN_ENDED_EVENT = "elevated-run-ended"
+
+/** What changed since the registry file's latest import, which undoing it would overwrite. Fails with an
+ * `EntryError`. */
+export function registryUndoConflicts(entry: EntryKey): Promise<RegistryConflict[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<RegistryConflict[]>("registry_undo_conflicts", { entry })
+}
+
+/** Undoes the registry file's latest import, in a tab named `title` (or an administrator's window). Fails with an
+ * `EntryError`. */
+export function undoRegistry(entry: EntryKey, title: string): Promise<RunStart> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<RunStart>("undo_registry", { entry, title })
+}
+
+/** Calls `handler` once an import or an undo of a registry file ended. */
+export function onRegistryChanged(handler: (change: RegistryChange) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen<RegistryChange>(REGISTRY_CHANGED_EVENT, (event) => handler(event.payload))
+}
+
+/** Calls `handler` once a run in an administrator's window ended: no `run-changed` tells of it. */
+export function onElevatedRunEnded(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen(ELEVATED_RUN_ENDED_EVENT, () => handler())
 }
 
 /** Sent by the app, with nothing more, when a root's config starts or stops failing to parse. */

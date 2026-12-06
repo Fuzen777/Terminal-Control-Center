@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex, Weak};
 
 use super::session::{Ended, RunOutput, RunSession};
 use super::{
-    OutputSink, RunError, RunId, RunInfo, RunListener, RunState, SpawnSpec, TerminalSize, now_ms,
+    OutputSink, RunError, RunHook, RunId, RunInfo, RunListener, RunState, SpawnSpec, StartOptions,
+    TerminalSize, now_ms,
 };
 use crate::index::EntryKey;
 use crate::sync::lock;
@@ -33,6 +34,7 @@ struct Run {
     output: Arc<Mutex<RunOutput>>,
     /// While it runs.
     session: Option<Arc<RunSession>>,
+    hook: Option<Arc<dyn RunHook>>,
 }
 
 impl RunManager {
@@ -53,12 +55,40 @@ impl RunManager {
         entry: Option<EntryKey>,
         arguments: String,
     ) -> Result<RunInfo, RunError> {
+        self.start_with(title, spec, entry, arguments, StartOptions::default())
+    }
+
+    /// `start`, with a hook told before the run starts and once it ends, and whether it is elevated.
+    pub fn start_with(
+        &self,
+        title: String,
+        spec: SpawnSpec,
+        entry: Option<EntryKey>,
+        arguments: String,
+        options: StartOptions,
+    ) -> Result<RunInfo, RunError> {
+        let not_started = |reason: String| RunError::Start {
+            program: spec.program.display().to_string(),
+            reason,
+        };
+        if let Some(hook) = &options.hook {
+            hook.starting().map_err(not_started)?;
+        }
         let mut runs = lock(&self.shared.runs);
         runs.last_id += 1;
         let id = RunId(runs.last_id);
         let size = TerminalSize::default();
         let output = Arc::default();
-        let session = self.launch(id, &spec, size, &output)?;
+        let session = match self.launch(id, &spec, size, &output) {
+            Ok(session) => session,
+            Err(error) => {
+                drop(runs);
+                if let Some(hook) = &options.hook {
+                    hook.ended(RunState::Failed);
+                }
+                return Err(error);
+            }
+        };
         let info = RunInfo {
             id,
             title,
@@ -68,6 +98,7 @@ impl RunManager {
             started_at: now_ms(),
             ended_at: None,
             exit_code: None,
+            elevated: options.elevated,
         };
         runs.by_id.insert(
             id,
@@ -77,6 +108,7 @@ impl RunManager {
                 size,
                 output,
                 session: Some(session),
+                hook: options.hook,
             },
         );
         drop(runs);
@@ -92,9 +124,23 @@ impl RunManager {
         if run.session.is_some() {
             return Err(RunError::StillRunning);
         }
+        if let Some(hook) = &run.hook {
+            hook.starting().map_err(|reason| RunError::Start {
+                program: run.spec.program.display().to_string(),
+                reason,
+            })?;
+        }
         let output = Arc::clone(&run.output);
         lock(&output).reset();
-        let session = self.launch(id, &run.spec.clone(), run.size, &output)?;
+        let session = match self.launch(id, &run.spec.clone(), run.size, &output) {
+            Ok(session) => session,
+            Err(error) => {
+                if let Some(hook) = &run.hook {
+                    hook.ended(RunState::Failed);
+                }
+                return Err(error);
+            }
+        };
         let run = runs.by_id.get_mut(&id).ok_or(RunError::UnknownRun)?;
         run.session = Some(session);
         run.info.state = RunState::Running;
@@ -220,7 +266,7 @@ impl Shared {
         let Some(shared) = shared.upgrade() else {
             return;
         };
-        let info = {
+        let (info, hook) = {
             let mut runs = lock(&shared.runs);
             let Some(run) = runs.by_id.get_mut(&id) else {
                 return;
@@ -235,8 +281,11 @@ impl Shared {
             };
             run.info.exit_code = ended.exit_code;
             run.info.ended_at = Some(now_ms());
-            run.info.clone()
+            (run.info.clone(), run.hook.clone())
         };
+        if let Some(hook) = hook {
+            hook.ended(info.state);
+        }
         shared.listener.changed(&info);
     }
 }

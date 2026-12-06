@@ -30,6 +30,11 @@ export const strings = {
     started: "Started",
     /** The toast after a Detached run starts. */
     startedEntry: (name: string) => `Started ${name}`,
+    /** An Elevated run whose Windows prompt was declined. */
+    cancelled: "Cancelled",
+    /** The toast after an Elevated run opens in an administrator's window, when sudo doesn't run inline. */
+    inWindow: (name: string) =>
+      `${name} runs in an administrator's window, so its output isn't kept here. Set sudo to Inline to keep it.`,
   },
   /** When something happened, as the list and the details say it. */
   time: {
@@ -158,6 +163,9 @@ export const strings = {
     removeFromFavorites: "Remove from Favorites",
     /** Run, pressed once on an entry that asks first. */
     confirmRun: "Confirm",
+    /** A registry file's Run. */
+    apply: "Apply",
+    undoLastApply: "Undo Last Apply",
     /** Under the selected entry that asks first, after one Enter. */
     pressEnterAgain: "Press Enter again to run it.",
     hide: "Hide",
@@ -177,6 +185,38 @@ export const strings = {
         `Couldn't find ${program}. Install ${installName(program)}, then try again.`,
       notOpened: "Couldn't open it.",
       notCopied: "Couldn't copy to the clipboard.",
+      nothingToUndo: "There is no apply left to undo.",
+    },
+  },
+  /** Registry files: their status, Apply's toast, and Undo. */
+  registry: {
+    statuses: {
+      applied: "Applied",
+      notApplied: "Not Applied",
+      partly: "Partly Applied",
+      nothingToApply: "Nothing to Apply",
+    },
+    /** A status's hover text. */
+    statusHints: {
+      applied: "The registry already holds everything this file writes.",
+      notApplied: "The registry holds none of what this file writes.",
+      partly: "The registry holds some of what this file writes.",
+      nothingToApply: "This file writes nothing: every line is a comment.",
+    },
+    applied: (name: string) => `Applied ${name}`,
+    undone: (name: string) => `Undid ${name}`,
+    /** The tab of an undo. */
+    undoTitle: (name: string) => `Undo ${name}`,
+    conflicts: {
+      title: "Changed Since the Apply",
+      body: (name: string) => `These changed after ${name} was applied. Undoing it overwrites them.`,
+      defaultValue: "(Default)",
+      /** A conflict on a key the file wrote, rather than a value. */
+      key: "The Key",
+      missing: "Missing",
+      present: "Present",
+      undoAnyway: "Undo Anyway",
+      cancel: "Cancel",
     },
   },
   /** The script types, as Settings → Sources and the type filters name them. Brand names keep their own case. */
@@ -209,8 +249,6 @@ export const strings = {
       detached: "Detached",
       elevated: "Elevated",
     },
-    /** A run mode the app can't run yet, as its hover text. */
-    comingLater: "Coming Later",
     /** A run mode the entry's type can't run in, as its hover text. */
     notForThisType: "Not for This Type",
     interpreter: "Interpreter",

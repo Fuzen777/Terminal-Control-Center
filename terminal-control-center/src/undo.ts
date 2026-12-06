@@ -12,6 +12,8 @@ export interface ToastOffer {
   action?: { label: string; run: () => Promise<void> | void }
   /** Turns a failure of the action into a sentence. Without it, a failure closes the toast. */
   describeError?: (error: unknown) => ErrorDescription
+  /** How long it stays while the pointer and the keyboard are elsewhere, when not the toasts' usual time. */
+  shownForMs?: number
 }
 
 /** Shows the toast, replacing the one before. App keeps it, so it stays when another view opens. */

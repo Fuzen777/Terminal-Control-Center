@@ -31,12 +31,12 @@ interface ToastProps {
  * says why and stays until dismissed.
  */
 function Toast({ offer, onClose }: ToastProps) {
-  const { key, message, action, describeError } = offer
+  const { key, message, action, describeError, shownForMs = SHOWN_FOR_MS } = offer
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<ErrorDescription | null>(null)
-  const timeLeft = useRef(SHOWN_FOR_MS)
+  const timeLeft = useRef(shownForMs)
   const waiting = hovered || focused || running || error !== null
 
   useEffect(() => {
@@ -89,7 +89,9 @@ function Toast({ offer, onClose }: ToastProps) {
         </div>
       ) : (
         <>
-          <p className="min-w-0 truncate">{message}</p>
+          <p className="min-w-0 truncate" title={message}>
+            {message}
+          </p>
           {action && (
             <Button size="sm" loading={running} onClick={runAction}>
               {action.label}

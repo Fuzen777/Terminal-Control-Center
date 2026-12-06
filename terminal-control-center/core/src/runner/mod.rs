@@ -6,6 +6,7 @@
 
 pub mod arguments;
 pub mod detached;
+pub mod elevation;
 pub mod environment;
 pub mod interpreters;
 pub mod job;
@@ -15,6 +16,7 @@ pub mod session;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -87,6 +89,8 @@ pub struct RunInfo {
     pub ended_at: Option<u64>,
     /// None while it runs, or when it couldn't be read.
     pub exit_code: Option<u32>,
+    /// Whether it runs as an administrator, through `sudo`.
+    pub elevated: bool,
 }
 
 /// A terminal's size in character cells.
@@ -129,6 +133,22 @@ pub trait OutputSink: Send {
     fn scrollback(&mut self, bytes: Vec<u8>);
     /// Output as it comes, after the scrollback.
     fn output(&mut self, bytes: &[u8]);
+}
+
+/// What a run of an entry does around its program: a registry file's snapshot before the import, and its status after.
+pub trait RunHook: Send + Sync {
+    /// Before the run starts, and before each Rerun. An error keeps it from starting, and says why.
+    fn starting(&self) -> Result<(), String>;
+    /// Once it has ended (or failed to start after `starting`), before any listener hears of it.
+    fn ended(&self, state: RunState);
+}
+
+/// How `RunManager::start_with` starts a run.
+#[derive(Clone, Default)]
+pub struct StartOptions {
+    pub hook: Option<Arc<dyn RunHook>>,
+    /// Shown on the run: its program is `sudo`.
+    pub elevated: bool,
 }
 
 /// Milliseconds since 1970 (UTC).

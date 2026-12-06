@@ -3,6 +3,7 @@
 mod config;
 mod entries;
 mod library;
+mod registry;
 mod runs;
 mod shell;
 mod title_bar;
@@ -20,6 +21,8 @@ use tcc_core::config::ConfigStore;
 use tcc_core::database::Database;
 use tcc_core::history::{History, HistoryRecorder};
 use tcc_core::index::Index;
+use tcc_core::registry::apply::RegistryFiles;
+use tcc_core::registry::view::LiveRegistry;
 use tcc_core::runner::RunManager;
 use tcc_core::settings::SettingsStore;
 use tcc_core::windows_build::windows_build;
@@ -111,10 +114,19 @@ pub fn run() {
             let database = Arc::new(Database::open(&data_folder.join("tcc.db"))?);
             let history = Arc::new(History::open(database.clone())?);
             // Every run of an entry is recorded before the UI hears of it.
-            app.manage(runs::Runs(RunManager::new(Arc::new(HistoryRecorder::new(
-                history.clone(),
-                Arc::new(runs::RunEvents(app.handle().clone())),
-            )))));
+            app.manage(runs::Runs(
+                RunManager::new(Arc::new(HistoryRecorder::new(
+                    history.clone(),
+                    Arc::new(runs::RunEvents(app.handle().clone())),
+                ))),
+                Arc::new(registry::WindowRunEvents(app.handle().clone())),
+            ));
+            app.manage(registry::Registry(Arc::new(RegistryFiles::new(
+                database.clone(),
+                Arc::new(LiveRegistry),
+                data_folder.join("undo"),
+                Arc::new(registry::RegistryEvents(app.handle().clone())),
+            )?)));
             let library = library::Library::new(
                 Arc::new(SettingsStore::open(data_folder.join("settings.json"))?),
                 Arc::new(Index::new(
@@ -172,6 +184,8 @@ pub fn run() {
             entries::command_line,
             entries::open_in_editor,
             entries::reveal_in_folder,
+            entries::registry_undo_conflicts,
+            entries::undo_registry,
             config::set_entry_setting,
             config::save_preset,
             config::remove_preset,

@@ -11,6 +11,7 @@ use rusqlite::{OptionalExtension, Row, params};
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::config::RunMode;
 use crate::database::{Database, DatabaseError};
 use crate::index::{Entry, EntryKey};
 use crate::roots::RootId;
@@ -31,6 +32,8 @@ pub enum RunOutcome {
     Stopped,
     /// Started with no terminal: how it ended isn't known.
     Detached,
+    /// Elevated, but Windows' prompt was declined: it never started.
+    Cancelled,
 }
 
 impl RunOutcome {
@@ -41,6 +44,7 @@ impl RunOutcome {
             RunOutcome::Failed => "failed",
             RunOutcome::Stopped => "stopped",
             RunOutcome::Detached => "detached",
+            RunOutcome::Cancelled => "cancelled",
         }
     }
 
@@ -51,6 +55,7 @@ impl RunOutcome {
             "succeeded" => RunOutcome::Succeeded,
             "failed" => RunOutcome::Failed,
             "detached" => RunOutcome::Detached,
+            "cancelled" => RunOutcome::Cancelled,
             _ => RunOutcome::Stopped,
         }
     }
@@ -97,7 +102,7 @@ pub struct EntryHistory {
 }
 
 /// `ms` since 1970 as `started` stores it: UTC, ISO 8601 with milliseconds (`2026-11-25T10:00:00.123Z`).
-fn iso_8601(ms: u64) -> String {
+pub(crate) fn iso_8601(ms: u64) -> String {
     let days = (ms / 86_400_000) as i64;
     let in_day = ms % 86_400_000;
     // Howard Hinnant's `civil_from_days`, for days since 1970 (no dates before it occur).
@@ -169,7 +174,18 @@ impl History {
         arguments: &str,
         started_at: u64,
     ) -> Result<i64, DatabaseError> {
-        self.insert(key, arguments, started_at, RunOutcome::Running)
+        self.started_in(key, arguments, started_at, RunMode::Terminal)
+    }
+
+    /// `started`, for a run in `mode`: Terminal, or Elevated (in a tab through `sudo`, or in a window of its own).
+    pub fn started_in(
+        &self,
+        key: &EntryKey,
+        arguments: &str,
+        started_at: u64,
+        mode: RunMode,
+    ) -> Result<i64, DatabaseError> {
+        self.insert(key, arguments, started_at, RunOutcome::Running, mode)
     }
 
     /// Records a Detached run of `key`, which has no end to record.
@@ -179,8 +195,31 @@ impl History {
         arguments: &str,
         started_at: u64,
     ) -> Result<(), DatabaseError> {
-        self.insert(key, arguments, started_at, RunOutcome::Detached)
-            .map(drop)
+        self.insert(
+            key,
+            arguments,
+            started_at,
+            RunOutcome::Detached,
+            RunMode::Detached,
+        )
+        .map(drop)
+    }
+
+    /// Records an Elevated run of `key` whose prompt was declined.
+    pub fn cancelled(
+        &self,
+        key: &EntryKey,
+        arguments: &str,
+        started_at: u64,
+    ) -> Result<(), DatabaseError> {
+        self.insert(
+            key,
+            arguments,
+            started_at,
+            RunOutcome::Cancelled,
+            RunMode::Elevated,
+        )
+        .map(drop)
     }
 
     fn insert(
@@ -189,11 +228,12 @@ impl History {
         arguments: &str,
         started_at: u64,
         outcome: RunOutcome,
+        mode: RunMode,
     ) -> Result<i64, DatabaseError> {
-        let mode = if outcome == RunOutcome::Detached {
-            "detached"
-        } else {
-            "terminal"
+        let mode = match mode {
+            RunMode::Terminal => "terminal",
+            RunMode::Detached => "detached",
+            RunMode::Elevated => "elevated",
         };
         let connection = self.database.lock();
         connection.execute(
@@ -223,12 +263,24 @@ impl History {
         let duration = run
             .ended_at
             .map(|ended_at| ended_at.saturating_sub(run.started_at));
+        self.finished(row, RunOutcome::from(run.state), run.exit_code, duration)
+    }
+
+    /// Records how the run in `row` ended, after `duration_ms`: also a run in a window of its own, which has no
+    /// `RunInfo`.
+    pub fn finished(
+        &self,
+        row: i64,
+        outcome: RunOutcome,
+        exit_code: Option<u32>,
+        duration_ms: Option<u64>,
+    ) -> Result<(), DatabaseError> {
         self.database.lock().execute(
             "UPDATE runs SET duration_ms = ?1, exit_code = ?2, outcome = ?3 WHERE id = ?4",
             params![
-                duration.map(|duration| duration as i64),
-                run.exit_code,
-                RunOutcome::from(run.state).key(),
+                duration_ms.map(|duration| duration as i64),
+                exit_code,
+                outcome.key(),
                 row
             ],
         )?;
@@ -315,8 +367,15 @@ impl HistoryRecorder {
     }
 
     fn record(&self, run: &RunInfo, key: &EntryKey) -> Result<(), DatabaseError> {
+        let mode = if run.elevated {
+            RunMode::Elevated
+        } else {
+            RunMode::Terminal
+        };
         if run.state == RunState::Running {
-            let row = self.history.started(key, &run.arguments, run.started_at)?;
+            let row = self
+                .history
+                .started_in(key, &run.arguments, run.started_at, mode)?;
             lock(&self.rows).insert(run.id, row);
             return Ok(());
         }
@@ -324,7 +383,9 @@ impl HistoryRecorder {
         // A run that ended before its start was recorded (never seen) is recorded whole.
         let row = match row {
             Some(row) => row,
-            None => self.history.started(key, &run.arguments, run.started_at)?,
+            None => self
+                .history
+                .started_in(key, &run.arguments, run.started_at, mode)?,
         };
         self.history.ended(row, run)
     }
@@ -368,6 +429,7 @@ mod tests {
                 RunState::Failed => Some(2),
                 _ => None,
             },
+            elevated: false,
         }
     }
 
@@ -389,6 +451,7 @@ mod tests {
             command: None,
             confirm_by_default: false,
             mode_by_default: crate::config::RunMode::Terminal,
+            registry_status: None,
             last_run: None,
             run_count: 0,
         }

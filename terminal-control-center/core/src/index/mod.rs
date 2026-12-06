@@ -18,6 +18,7 @@ use crate::config::{ArgumentPreset, EntrySettings, RootConfig, RunMode};
 use crate::database::{Database, DatabaseError};
 use crate::history::PastRun;
 use crate::providers::{self, FoundEntry, ParsedFile, Provider, ProviderId};
+use crate::registry::RegistryStatus;
 use crate::roots::{Root, RootId};
 use crate::settings::Sources;
 use crate::sync::lock;
@@ -72,6 +73,9 @@ pub struct Entry {
     #[serde(skip)]
     #[ts(skip)]
     pub mode_by_default: RunMode,
+    /// A registry file's status, read when the list is (`RegistryFiles::annotate`); none for other types, or a file
+    /// that can't be read.
+    pub registry_status: Option<RegistryStatus>,
     /// Its latest run, from the history (`History::annotate`).
     pub last_run: Option<PastRun>,
     pub run_count: u32,
@@ -261,32 +265,36 @@ impl Index {
         let entries = without_redundant_files(read_files)
             .into_iter()
             .flat_map(|read| {
-                let mode = providers::of(read.file.provider)
+                let type_mode = providers::of(read.file.provider)
                     .map_or(RunMode::Terminal, |provider| provider.default_mode());
                 let (project, subfolders) = names::place(&read.file.path, root.project_depth);
-                read.entries.into_iter().map(move |found| Entry {
-                    key: EntryKey {
-                        root: root.id.clone(),
-                        path: read.file.path.clone(),
-                        task: found.task,
-                    },
-                    provider: read.file.provider,
-                    name: found.name,
-                    project: project.clone(),
-                    subfolders: subfolders.clone(),
-                    summary: found.summary,
-                    description: found.description,
-                    mode,
-                    confirm: false,
-                    favorite: false,
-                    hidden: false,
-                    presets: Vec::new(),
-                    settings: EntrySettings::default(),
-                    command: None,
-                    confirm_by_default: false,
-                    mode_by_default: mode,
-                    last_run: None,
-                    run_count: 0,
+                read.entries.into_iter().map(move |found| {
+                    let mode = found.mode.unwrap_or(type_mode);
+                    Entry {
+                        key: EntryKey {
+                            root: root.id.clone(),
+                            path: read.file.path.clone(),
+                            task: found.task,
+                        },
+                        provider: read.file.provider,
+                        name: found.name,
+                        project: project.clone(),
+                        subfolders: subfolders.clone(),
+                        summary: found.summary,
+                        description: found.description,
+                        mode,
+                        confirm: false,
+                        favorite: false,
+                        hidden: false,
+                        presets: Vec::new(),
+                        settings: EntrySettings::default(),
+                        command: None,
+                        confirm_by_default: false,
+                        mode_by_default: mode,
+                        registry_status: None,
+                        last_run: None,
+                        run_count: 0,
+                    }
                 })
             })
             .collect();

@@ -1,5 +1,4 @@
-//! `tcc.db`: the SQLite database holding the index cache, the runs (and, from a later milestone, the registry
-//! snapshots), and its migrations.
+//! `tcc.db`: the SQLite database holding the index cache, the runs, the registry snapshots, and its migrations.
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -49,6 +48,18 @@ const MIGRATIONS: &[&str] = &[
     // 3: entries cached before 0.0.6 lack what M5's scan reads (a batch file's wrapped script, a Cargo workspace), so
     // every file is read once more.
     "DELETE FROM index_cache;",
+    // 4: registry snapshots (registry/store.rs), taken before each import of a registry file: `snapshot_json` is the
+    // `Snapshot`, `taken` is ISO 8601 as `runs.started`. `state` is `pending` while the import runs, `applied` once it
+    // changed something, `undone` after its undo; an import that changed nothing leaves no row.
+    "CREATE TABLE registry_snapshots (
+        id INTEGER PRIMARY KEY,
+        root_id TEXT NOT NULL,
+        path TEXT NOT NULL,
+        taken TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL,
+        state TEXT NOT NULL
+    );
+    CREATE INDEX registry_snapshots_by_entry ON registry_snapshots (root_id, path, state);",
 ];
 
 #[derive(Debug, thiserror::Error, PartialEq)]

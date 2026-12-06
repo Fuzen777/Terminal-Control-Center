@@ -26,4 +26,8 @@ endedAt: number | null,
 /**
  * None while it runs, or when it couldn't be read.
  */
-exitCode: number | null, };
+exitCode: number | null, 
+/**
+ * Whether it runs as an administrator, through `sudo`.
+ */
+elevated: boolean, };

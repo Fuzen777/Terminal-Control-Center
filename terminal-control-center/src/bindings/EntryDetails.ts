@@ -8,4 +8,8 @@ export type EntryDetails = {
 /**
  * The entry's file, whole.
  */
-path: string, history: EntryHistory, };
+path: string, history: EntryHistory, 
+/**
+ * A registry file's: whether an import of it can be undone (Undo Last Apply).
+ */
+canUndo: boolean, };

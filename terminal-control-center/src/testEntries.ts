@@ -3,8 +3,9 @@ import type { Entry } from "./bindings/Entry"
 /** What an entry has when its root's config says nothing of it, for tests to build entries from. */
 export const UNCONFIGURED: Pick<
   Entry,
-  "mode" | "confirm" | "favorite" | "hidden" | "presets" | "settings" | "command"
+  "mode" | "confirm" | "favorite" | "hidden" | "presets" | "settings" | "command" | "registryStatus"
 > = {
+  registryStatus: null,
   mode: "terminal",
   confirm: false,
   favorite: false,

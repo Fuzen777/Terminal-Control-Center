@@ -4286,7 +4286,7 @@ dependencies = [
 
 [[package]]
 name = "tcc-core"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "dirs",
  "encoding_rs",
@@ -4340,7 +4340,7 @@ dependencies = [
 
 [[package]]
 name = "terminal-control-center"
-version = "0.0.7"
+version = "0.0.8"
 dependencies = [
  "serde_json",
  "tauri",

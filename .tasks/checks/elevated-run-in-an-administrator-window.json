@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "elevated-run-in-an-administrator-window",
+  "title": "Elevated Run in an Administrator Window",
+  "steps": "1. Set sudo to New Window or turn it off (`sudo config --enable forceNewWindow`, from an elevated terminal).\n2. Apply `Registry › AAC Enable` (or set any harmless script's Run Mode to Elevated and run it).\n3. Accept the prompt, read the window, press a key to close it.\n4. Run it again and decline the prompt.\n5. Set sudo back to Inline (`sudo config --enable normal`).",
+  "expected": "Step 2: an administrator's console window opens, and a toast says the output isn't kept here and that sudo Inline keeps it. Step 3: the window pauses at the end; once closed, the row's last run shows Succeeded (or the exit code). Step 4: nothing opens, no toast, and the last run shows Cancelled.\n\nClaude checked: the window's cmd line is unit tested. The window itself was never opened, since it needs your prompt and a sudo setting change.",
+  "tasks": [
+    "TCC-005"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T23:20:22Z",
+  "updated_at": "2026-12-06T23:20:22Z"
+}

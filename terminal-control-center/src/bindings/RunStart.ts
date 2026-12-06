@@ -4,4 +4,4 @@ import type { RunInfo } from "./RunInfo";
 /**
  * What running an entry did.
  */
-export type RunStart = { "kind": "tab", run: RunInfo, } | { "kind": "detached" };
+export type RunStart = { "kind": "tab", run: RunInfo, } | { "kind": "detached" } | { "kind": "window" } | { "kind": "cancelled" };

@@ -107,6 +107,7 @@ fn command_entry(root: &Root, name: &str, command: &CommandSettings) -> Entry {
         confirm: command.confirm.unwrap_or(confirm_by_default),
         confirm_by_default,
         mode_by_default: RunMode::Terminal,
+        registry_status: None,
         favorite: command.favorite,
         hidden: command.hidden,
         presets: Vec::new(),

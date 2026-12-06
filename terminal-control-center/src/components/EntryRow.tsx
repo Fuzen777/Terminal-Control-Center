@@ -2,12 +2,13 @@ import type { MouseEvent } from "react"
 import { Play, PanelBottom, Star } from "lucide-react"
 import type { Entry } from "../bindings/Entry"
 import { formatTimeAgo } from "../duration"
-import { providerIcons, providerLabel } from "../providers"
+import { canRun, providerIcons, providerLabel, runLabel } from "../providers"
 import { runStatus } from "../runStatus"
 import { entryPlace } from "../search"
 import { strings } from "../strings"
 import { Button } from "./Button"
 import { IconButton } from "./IconButton"
+import { RegistryStatusBadge } from "./RegistryStatusBadge"
 import { classes } from "./styles"
 
 interface EntryRowProps {
@@ -28,8 +29,9 @@ interface EntryRowProps {
 }
 
 /** An entry in the list: its type's icon, where it sits then its name, and its summary, each cut short to one line,
- * then its last run, its favorite star and Run. The full name and the full description are their hover texts. A click
- * selects it, a double-click runs it. A hidden entry, shown with Show Hidden, is dimmed. */
+ * then a registry file's status, its last run, its favorite star and Run (Apply for a registry file, none for one with
+ * nothing to apply). The full name and the full description are their hover texts. A click selects it, a double-click
+ * runs it. A hidden entry, shown with Show Hidden, is dimmed. */
 export function EntryRow({
   entry,
   id,
@@ -71,6 +73,7 @@ export function EntryRow({
           {entry.summary}
         </p>
       </div>
+      {entry.registryStatus !== null && <RegistryStatusBadge status={entry.registryStatus} />}
       <LastRun entry={entry} now={now} />
       <IconButton
         label={entry.favorite ? strings.entry.removeFromFavorites : strings.entry.addToFavorites}
@@ -86,7 +89,7 @@ export function EntryRow({
           entry.favorite ? "text-accent hover:text-accent-hover" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
         )}
       />
-      {confirming ? (
+      {!canRun(entry) ? null : confirming ? (
         <Button
           variant="danger"
           size="sm"
@@ -101,7 +104,7 @@ export function EntryRow({
         </Button>
       ) : (
         <IconButton
-          label={running ? strings.entry.showRun : strings.entry.run}
+          label={running ? strings.entry.showRun : runLabel(entry)}
           icon={running ? PanelBottom : Play}
           data-confirm-run
           onClick={(event) => {
@@ -116,6 +119,7 @@ export function EntryRow({
     </li>
   )
 }
+
 
 /** How the entry's latest run went and when, or nothing when it never ran. */
 function LastRun({ entry, now }: { entry: Entry; now: number }) {

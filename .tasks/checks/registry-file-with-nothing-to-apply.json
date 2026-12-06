@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "registry-file-with-nothing-to-apply",
+  "title": "Registry File With Nothing to Apply",
+  "steps": "1. In a root, create `Template.reg` holding only `Windows Registry Editor Version 5.00` and a few `;` lines.\n2. Find it in the list, select it, and right-click it.\n3. Delete the file afterwards.",
+  "expected": "Its row shows Nothing to Apply and has no Apply button. The details have no Apply, the menu has no Apply, and Enter does nothing.\n\nNote: the plan named `“New File” Collection.reg` for this, but that file writes HKCR keys, so it shows a real status.\n\nClaude checked: the status logic (unit test). The UI wasn't driven with such a file.",
+  "tasks": [
+    "TCC-005"
+  ],
+  "runs": [],
+  "created_at": "2026-12-06T23:20:24Z",
+  "updated_at": "2026-12-06T23:20:24Z"
+}

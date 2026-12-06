@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tcc_core::launch::WindowRunListener;
 use tcc_core::runner::{
     OutputSink, RunId, RunInfo, RunListener, RunManager, SpawnSpec, TerminalSize,
 };
@@ -21,8 +22,8 @@ const FORWARD_INTERVAL: Duration = Duration::from_millis(16);
 /// Output gathered past this is sent at once, so a flood of lines is a few large messages rather than one huge one.
 const FORWARD_SIZE: usize = 64 * 1024;
 
-/// The app's runs.
-pub struct Runs(pub RunManager);
+/// The app's runs, and who hears of a run in an administrator's window of its own ending.
+pub struct Runs(pub RunManager, pub Arc<dyn WindowRunListener>);
 
 /// Tells the UI when a run starts or ends.
 pub struct RunEvents(pub AppHandle);

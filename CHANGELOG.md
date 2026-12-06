@@ -2,6 +2,18 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.0.8 · 2026-12-07
+
+### Added
+
+- **Registry files (`.reg`)**: listed and described from their leading `;` lines, with a status on each row and in the details (Applied, Not Applied, Partly Applied, or Nothing to Apply for a file of comments). Their Run reads Apply and imports them with `reg import`.
+- **Snapshots and Undo**: each apply records what it is about to change, then a toast offers Undo for ten seconds, and Undo Last Apply stays in the details. Undo restores old values, deletes new ones, restores deleted keys whole and deletes keys the apply created; when something changed since the apply, a dialog lists it first, with Undo Anyway.
+- **Elevated runs**: Run Mode → Elevated runs an entry as an administrator, through `sudo` in its own tab when `sudo` is set to Inline, else in an administrator's window with a toast saying its output isn't kept. A registry file that writes outside `HKEY_CURRENT_USER` is Elevated by default. A declined prompt shows as Cancelled in the history.
+
+### Changed
+
+- The history records each run's mode, and Elevated runs as such.
+
 ## 0.0.7 · 2026-12-06
 
 ### Changed

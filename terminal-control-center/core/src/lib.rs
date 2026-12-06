@@ -12,6 +12,7 @@ pub mod history;
 pub mod index;
 pub mod launch;
 pub mod providers;
+pub mod registry;
 pub mod roots;
 pub mod runner;
 pub mod settings;
