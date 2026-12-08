@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "project-depth-all-and-sidebar-guides",
+  "title": "Project Depth All and Sidebar Guides",
+  "steps": "1. Settings → Roots → Coding → Project Depth: pick All.\n2. In the sidebar, open Game Mods › Enshrouded › My Mods.\n3. Set Project Depth back to 2 (or keep All if you like it).\n\nAlready checked by Claude in the development build: All stores 100; `Game Mods/Enshrouded/My Mods/Perennial Crops/Scripts/Build.ps1` lands in project Game Mods › Enshrouded › My Mods › Perennial Crops; `Apps/Tsundoku/Scripts/Check.cmd` stays Apps › Tsundoku; the sidebar showed four nested levels with a dotted guide per level (screenshot); going back to 2 restored the old tree.",
+  "expected": "Every folder becomes a level of the tree, a trailing Scripts folder left out. Each nesting level has a dotted guide line under where its parent's label starts, so `-- Dev`'s children read as its own.",
+  "tasks": [
+    "TCC-001",
+    "TCC-007"
+  ],
+  "runs": [
+    {
+      "id": "bd373ee0-823d-4ed5-a2c5-cb93a3137e24",
+      "result": "passed",
+      "evidence": "Development build over DevTools, see steps. Sidebar screenshot showed guides at each of four levels.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:17:02Z"
+    }
+  ],
+  "created_at": "2026-12-08T15:17:02Z",
+  "updated_at": "2026-12-08T15:17:02Z"
+}

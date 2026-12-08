@@ -15,4 +15,6 @@ pub struct AppInfo {
     pub windows_build: u32,
     /// Whether Windows started the app at sign-in (`--in-tray`): the window then stays hidden until it is asked for.
     pub started_in_tray: bool,
+    /// Where the app keeps its settings, history and undo files, for Settings → About; empty when Windows can't say.
+    pub data_folder: String,
 }

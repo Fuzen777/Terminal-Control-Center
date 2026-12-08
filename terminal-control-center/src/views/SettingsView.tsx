@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import type { Root } from "../bindings/Root"
 import type { RootChanges } from "../bindings/RootChanges"
 import { queryKeys, removeRoot, updateRoot } from "../api"
+import { AboutSection } from "../components/AboutSection"
 import { AppearanceSection } from "../components/AppearanceSection"
 import { BackgroundSection } from "../components/BackgroundSection"
 import { Button } from "../components/Button"
@@ -19,8 +20,15 @@ import { Tooltip } from "../components/Tooltip"
 import { describeRootError, type ErrorDescription } from "../errors"
 import { strings } from "../strings"
 
-/** Project Depth's choices, 0 to 4 (`MAX_PROJECT_DEPTH` in roots.rs). */
-const PROJECT_DEPTHS = ["0", "1", "2", "3", "4"] as const
+/** Project Depth's choices: 0 to 4 (`MAX_PROJECT_DEPTH` in roots.rs), then All. */
+const PROJECT_DEPTHS = ["0", "1", "2", "3", "4", "all"] as const
+type ProjectDepthChoice = (typeof PROJECT_DEPTHS)[number]
+/** How All is stored (`ALL_PROJECT_DEPTH` in roots.rs); the core reads any depth above 4 as All. */
+const ALL_PROJECT_DEPTH = 100
+
+function depthChoice(depth: number): ProjectDepthChoice {
+  return depth > 4 ? "all" : (String(depth) as ProjectDepthChoice)
+}
 
 interface SettingsViewProps {
   roots: readonly Root[]
@@ -29,7 +37,7 @@ interface SettingsViewProps {
   addError: ErrorDescription | null
 }
 
-/** Settings: the roots, the sources, the background and the appearance, each saved the moment it changes. */
+/** Settings: the roots, the sources, the background and the appearance, each saved the moment it changes, then About. */
 export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsViewProps) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<ErrorDescription | null>(null)
@@ -46,8 +54,8 @@ export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsV
 
   const shownError = error ?? addError
   return (
-    <Page title={strings.places.settings}>
-      <div className="flex max-w-3xl flex-col gap-6">
+    <Page title={strings.places.settings} narrow>
+      <div className="flex flex-col gap-6">
         <Section
           title={strings.roots.title}
           actions={
@@ -73,6 +81,7 @@ export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsV
         <SourcesSettings />
         <BackgroundSection />
         <AppearanceSection />
+        <AboutSection />
       </div>
     </Page>
   )
@@ -133,9 +142,14 @@ function RootCard({ root, onChange, onRemove }: RootCardProps) {
           </Tooltip>
           <SegmentedControl
             label={strings.roots.projectDepth}
-            options={PROJECT_DEPTHS.map((depth) => ({ value: depth, label: depth }))}
-            value={String(root.projectDepth) as (typeof PROJECT_DEPTHS)[number]}
-            onChange={(depth) => onChange({ ...current, projectDepth: Number(depth) })}
+            options={PROJECT_DEPTHS.map((depth) => ({
+              value: depth,
+              label: depth === "all" ? strings.roots.allDepths : depth,
+            }))}
+            value={depthChoice(root.projectDepth)}
+            onChange={(depth) =>
+              onChange({ ...current, projectDepth: depth === "all" ? ALL_PROJECT_DEPTH : Number(depth) })
+            }
           />
         </div>
         <div className="ml-auto">

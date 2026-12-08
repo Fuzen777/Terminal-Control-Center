@@ -122,8 +122,12 @@ export function TerminalPanel({
       ref={panel}
       aria-label={strings.runs.panel}
       onKeyDown={onTerminalKeyDown}
-      style={layout.maximized || layout.collapsed ? undefined : { height: layout.height }}
-      className={classes("relative flex shrink-0 flex-col border-t border-line", layout.maximized && "min-h-0 flex-1")}
+      // Open at its height, it gives way down to its least when the details below need the room.
+      style={layout.maximized || layout.collapsed ? undefined : { height: layout.height, minHeight: MINIMUM_HEIGHT }}
+      className={classes(
+        "relative flex flex-col border-t border-line",
+        layout.maximized ? "min-h-0 flex-1" : layout.collapsed ? "shrink-0" : "shrink",
+      )}
     >
       {open && !layout.maximized && (
         <div

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "TCC-010",
+  "aliases": [],
+  "title": "About Section in Settings with current version",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "quick-win"
+  ],
+  "order": 4000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "49297263-743a-41b6-a881-69be72f84a37",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Done in 0.1.1: `AboutSection` last in Settings. `AppInfo` gained `dataFolder`; new command `open_data_folder` shows the folder with settings.json selected (reuses `shell::show_in_folder`).",
+      "created_at": "2026-12-08T15:17:14Z",
+      "updated_at": "2026-12-08T15:17:14Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-08T15:17:14Z",
+  "changelog_entry": "Settings → About shows the version and the data folder, with Open Data Folder.",
+  "created_at": "2026-12-08T14:54:59Z",
+  "updated_at": "2026-12-08T15:17:14Z",
+  "closed_at": null
+}

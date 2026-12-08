@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "theme-button-and-settings-layout",
+  "title": "Theme Button and Settings Layout",
+  "steps": "1. In the app (0.1.1), hover the sun/moon button left of Minimize, then click it twice, then right-click it.\n2. Open Settings: look at the page's position, then scroll to About and press Open Data Folder.\n\nAlready checked by Claude in the development build over DevTools: click → Dark, click → Light, right-click → Auto, each saved to settings.json and matching Settings → Appearance; the tooltip's two lines; Settings' title and sections start at the same x, centered; About shows 0.1.1's version and the data folder's path. Not checked: the look with Mica under a real pointer, and that Open Data Folder opens your folder app.",
+  "expected": "The tooltip says what a click does, then the right-click line. Each click flips the whole window (and Mica) between light and dark; the right-click goes back to following Windows, and the icon shows Sun, Moon or the half-and-half. Settings sits centered with its title above the column. Open Data Folder opens the data folder with settings.json selected.",
+  "tasks": [
+    "TCC-010",
+    "TCC-011",
+    "TCC-012"
+  ],
+  "runs": [
+    {
+      "id": "6a62d50a-adcd-4120-a4ca-f87c2bbe0020",
+      "result": "partial",
+      "evidence": "Development build over DevTools: theme button cycles dark/light/auto and saves; Settings h1 and sections both at 91 px from the content's edge; About lists the version and C:\\Users\\Fuzen\\AppData\\Local\\io.github.fuzen777.terminal-control-center.dev. Open Data Folder not pressed (opens a window on your desktop).",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:17:02Z"
+    }
+  ],
+  "created_at": "2026-12-08T15:17:02Z",
+  "updated_at": "2026-12-08T15:17:02Z"
+}

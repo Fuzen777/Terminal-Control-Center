@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "TCC-011",
+  "aliases": [],
+  "title": "Center Settings on the page",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "quick-win"
+  ],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "9d9d341b-bd03-4526-ad3b-080c9506ba1e",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Done in 0.1.1: `Page` takes `narrow`, centering the title and content in a 768 px column; the header keeps the scrollbar's room so the title lines up with the sections.",
+      "created_at": "2026-12-08T15:17:15Z",
+      "updated_at": "2026-12-08T15:17:15Z"
+    }
+  ],
+  "template": "feature",
+  "review_since": "2026-12-08T15:17:15Z",
+  "changelog_entry": "Settings sits centered in the window, at most 768 px wide.",
+  "created_at": "2026-12-08T14:55:17Z",
+  "updated_at": "2026-12-08T15:17:15Z",
+  "closed_at": null
+}

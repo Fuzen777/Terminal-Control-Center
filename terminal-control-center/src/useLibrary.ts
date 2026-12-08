@@ -13,9 +13,11 @@ export function useRoots() {
 export function useEntries() {
   const queryClient = useQueryClient()
   useEffect(() => {
-    // A hand edit of a config reaches the list, the ignore globs and the orphaned settings this way.
+    // A config's change, by hand or from the details, reaches the list, the command lines (a working folder or an
+    // interpreter changes them), the ignore globs and the orphaned settings this way.
     const listening = onIndexChanged(() => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.commandLine })
       void queryClient.invalidateQueries({ queryKey: queryKeys.ignoreGlobs })
       void queryClient.invalidateQueries({ queryKey: queryKeys.orphanedEntries })
     })

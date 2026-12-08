@@ -9,6 +9,7 @@ type: Features
 ## Window
 
 - **A Windows 11 window**: Mica, its own title bar with Minimize, Maximize (Snap Layouts on hover) and Close, and its size, position and maximized state kept from one start to the next.
+- **Theme button**: in the title bar, before Minimize, a sun, moon or half of each for Light, Dark or Auto. A click switches between light and dark from the theme shown; a right-click goes back to Auto. It changes Settings → Appearance's theme.
 - **Lives in the tray**: Close, or Escape with nothing left to clear, hides the window and the app keeps running; the tray icon (a click, or Show in its menu) brings it back. Its tooltip counts the runs in progress, its menu lists them (picking one shows its tab), and Quit asks first while runs are in progress, naming them.
 - **Global shortcut**: picked in Settings → Background by pressing it. It brings the window up from any app with the search focused and selected; pressed again, it hides it. Ctrl+Alt chords (AltGr) and chords another app holds are refused.
 - **Start with Windows**: the installed app starts at sign-in, in the tray.
@@ -16,6 +17,7 @@ type: Features
 - **First steps**: after the first folder, a card offers the shortcut, then Start with Windows, each skippable.
 - **One copy at a time**: starting it again brings the running window to the front.
 - **Appearance**: Settings → Appearance picks the theme (Auto follows Windows, or Light, or Dark) and the accent color (Blue, Indigo, Teal, Green, Amber, Rose, Purple, or Custom Color… from Windows' color picker), each taken at once. The window, its title bar and Mica, and every open terminal (One Half Light or One Half Dark) follow. The accent colors primary buttons, focus rings, links and the favorite star.
+- **Settings** sits centered in the window, at most 768 px wide. Its last section, About, shows the version and the data folder (settings, run history, registry undo files), with Open Data Folder.
 - **Tooltips**: hovering a control, or reaching it with the keyboard, shows the app's own tooltip, with its shortcut as key caps (Collapse **Ctrl** **Shift** **J**). A name, path or title cut short shows in full in its tooltip only while it is cut short.
 - **Install**: `Scripts\Terminal Control Center - Build-Portable.cmd` builds the app, swaps it into `D:\Apps\Fuzen\Terminal Control Center` (a copy running quits first, unless runs are in progress), starts it, and adds Terminal Control Center to the Start menu. `Scripts\Uninstall.cmd` removes the shortcut, the startup entry and the install folder; the settings, history and snapshots stay.
 
@@ -50,13 +52,13 @@ In a terminal, only Ctrl+Tab and Ctrl+Shift chords belong to the app: every othe
 
 - **Folders to search**: Add Folder… (in the empty list or Settings → Roots) adds a folder as a root. Its PowerShell scripts, batch files and npm scripts show in the list within about a second, skipping `node_modules`, `.git`, `target`, `dist`, `.venv`, `venv`, `__pycache__`, `obj` and `.vscode-test`. A folder inside a root, or holding one, is refused with a message.
 - **What each one does**: a row shows the type's icon, where the entry sits then its name (`Game Mods › Enshrouded › My Mods › Grimoire › Build`), and the first sentence of its description, from the script's own header (`.SYNOPSIS`, leading `#`, `rem` or `::` lines) or, for npm, a description of the usual script names. The full description shows on hover.
-- **Browsing**: the sidebar lists All Entries, Favorites (the starred entries, with their count), Running (the entries in progress, with their count) and Recent (the last 15 entries run), then each root's categories and projects; picking one narrows the list to it.
+- **Browsing**: the sidebar lists All Entries, Favorites (the starred entries, with their count), Running (the entries in progress, with their count) and Recent (the last 15 entries run), then each root's categories and projects; picking one narrows the list to it. A dotted guide line runs down each nesting level, so what sits under what reads at a glance.
 - **Sorting**: Recent (latest run first, entries never run after the others by name), Most Used (most runs first) or Name, remembered between starts.
 - **Search**: every word typed must be found in the name, the folders, the description or the path, across every root; the best matches come first. Escape or clearing the field brings the list back.
 - **Type filters**: one toggle per type in the list, remembered between starts.
 - **Fast starts**: the folders are scanned again at every start, reading only the files that changed; Scan Folders Again (the refresh button) does it on demand.
 - **Last run**: a row shows how its latest run went (an icon: check, cross, stop sign, or a spinner while it runs) and when ("3 min ago"); its hover text adds how many times it ran.
-- **Settings → Roots**: each root's name, Enabled, Project Depth (how many folder levels name a project, 0 to 4) and Remove (pressed twice).
+- **Settings → Roots**: each root's name, Enabled, Project Depth (how many folder levels name a project, 0 to 4, or All: every folder down to the script's, leaving out a last `Scripts` folder and a folder repeating the one above it) and Remove (pressed twice).
 
 ## Script Types
 

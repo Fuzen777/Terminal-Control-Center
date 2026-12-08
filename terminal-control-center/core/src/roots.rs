@@ -52,8 +52,12 @@ pub struct RootChanges {
     pub project_depth: u8,
 }
 
-/// The deepest a project can be.
+/// The deepest project depth offered as a number; anything deeper is All.
 pub const MAX_PROJECT_DEPTH: u8 = 4;
+
+/// Project Depth's All: every folder down to the file's is a level of its project (`names::place`). Stored as this
+/// number, which no real folder tree reaches.
+pub const ALL_PROJECT_DEPTH: u8 = 100;
 
 /// The project depth of a new root: `Apps › Tsundoku` in the Coding folder.
 const DEFAULT_PROJECT_DEPTH: u8 = 2;
@@ -122,7 +126,11 @@ pub fn update_root(
                 name.to_owned()
             };
             root.enabled = changes.enabled;
-            root.project_depth = changes.project_depth.min(MAX_PROJECT_DEPTH);
+            root.project_depth = if changes.project_depth > MAX_PROJECT_DEPTH {
+                ALL_PROJECT_DEPTH
+            } else {
+                changes.project_depth
+            };
             Ok(root.clone())
         })
         .map_err(not_saved)?
@@ -305,7 +313,7 @@ mod tests {
                 changed.enabled,
                 changed.project_depth
             ),
-            ("Code", false, 4)
+            ("Code", false, ALL_PROJECT_DEPTH)
         );
         let renamed_back = RootChanges {
             name: String::new(),

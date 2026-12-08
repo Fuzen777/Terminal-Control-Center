@@ -2,6 +2,24 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.1.1 · 2026-12-08
+
+### Added
+
+- **Project Depth All** (TCC-001): Settings → Roots → Project Depth has All after 0 to 4, making every folder down to a script's a level of its project, so the sidebar shows the whole tree. A last `Scripts` folder and a folder repeating the one above it are still left out.
+- **Guide lines in the sidebar** (TCC-007): a dotted line down each nesting level of the folder tree, so what sits under what reads at a glance.
+- **Settings → About** (TCC-010): the version and the data folder, with Open Data Folder.
+- **Theme button** (TCC-012): in the title bar, before Minimize. A click switches between light and dark, a right-click goes back to Auto.
+
+### Changed
+
+- **Settings is centered** (TCC-011) in the window, at most 768 px wide, its title above the column.
+
+### Fixed
+
+- With the details open and the terminal panel open in a short window, the list's title and toolbar no longer draw over the terminal panel: the panel gives way down to 120 px and the list keeps at least 120 px.
+- The details' Command Line follows a changed Working Folder or Interpreter at once, instead of when the entry is selected again.
+
 ## 0.1.0 · 2026-12-08
 
 The first release: everything in v1's plan, from 0.0.1 to 0.0.9, folded into one entry.

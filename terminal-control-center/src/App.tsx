@@ -14,10 +14,11 @@ import { LibrarySidebar } from "./components/LibrarySidebar"
 import { RegistryConflictsDialog } from "./components/RegistryConflictsDialog"
 import { SidebarItem } from "./components/Sidebar"
 import { TerminalPanel } from "./components/TerminalPanel"
+import { ThemeButton } from "./components/ThemeButton"
 import { ToastRegion } from "./components/UndoToast"
 import { WindowControls } from "./components/WindowControls"
 import { DetailsDockContext } from "./detailsDock"
-import { usePanelLayout } from "./panelLayout"
+import { ROOM_KEPT_ABOVE, usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
 import { entryTitle } from "./search"
 import { inTerminal, isTextEntry, neighborRun, typesIntoSearch, windowShortcut } from "./shortcuts"
@@ -250,11 +251,16 @@ export function App() {
       </div>
       <div className="flex min-h-0 flex-col">
         <div data-tauri-drag-region="deep" className="flex h-14 shrink-0 items-center justify-end gap-2">
+          <ThemeButton />
           <WindowControls />
         </div>
         <main className="flex min-h-0 flex-1 flex-col rounded-tl-lg border-t border-l border-line bg-surface">
           <DetailsDockContext value={detailsDock}>
-            <div hidden={panelShown && panelLayout.maximized} className="relative min-h-0 flex-1">
+            <div
+              hidden={panelShown && panelLayout.maximized}
+              style={{ minHeight: ROOM_KEPT_ABOVE }}
+              className="relative flex-1 overflow-hidden"
+            >
               <OfferToastContext value={toasts.show}>
                 {view === "settings" ? (
                   <SettingsView

@@ -350,7 +350,8 @@ export const strings = {
     name: "Name",
     enabled: "Enabled",
     projectDepth: "Project Depth",
-    projectDepthHint: "How many folder levels under the root name a project.",
+    projectDepthHint: "How many folder levels under the root name a project. All makes every folder a level.",
+    allDepths: "All",
     remove: "Remove",
     confirmRemove: "Confirm",
     none: "No folder added yet.",
@@ -391,6 +392,23 @@ export const strings = {
       custom: "Custom Color…",
     },
     notSaved: "Couldn't save the setting. Try again.",
+  },
+  /** The title bar's theme button: a click switches between light and dark, a right-click goes back to Auto (Settings →
+   * Appearance's theme). Its tooltip: what a click does, then a line on the right-click, or that it's on Auto. */
+  themeButton: {
+    toLight: "Switch to Light Theme",
+    toDark: "Switch to Dark Theme",
+    rightClickForAuto: "Right-Click to Follow Windows",
+    followingWindows: "Following Windows",
+  },
+  /** Settings → About: the version and the data folder. */
+  about: {
+    title: "About",
+    version: "Version",
+    dataFolder: "Data Folder",
+    dataFolderHint: "Settings, run history and registry undo files. Kept when the app is uninstalled.",
+    openDataFolder: "Open Data Folder",
+    notOpened: "Couldn't open the data folder.",
   },
   /** Settings → Sources: each script type on or off. */
   sources: {

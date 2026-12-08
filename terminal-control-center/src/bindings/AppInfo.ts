@@ -20,4 +20,8 @@ windowsBuild: number,
 /**
  * Whether Windows started the app at sign-in (`--in-tray`): the window then stays hidden until it is asked for.
  */
-startedInTray: boolean, };
+startedInTray: boolean, 
+/**
+ * Where the app keeps its settings, history and undo files, for Settings → About; empty when Windows can't say.
+ */
+dataFolder: string, };

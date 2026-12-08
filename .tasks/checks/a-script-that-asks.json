@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-002"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "7804599f-a863-49bd-8e1d-91251254a92a",
+      "result": "passed",
+      "evidence": "",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-08T14:50:31Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:25Z",
-  "updated_at": "2026-12-06T22:14:42Z"
+  "updated_at": "2026-12-08T14:50:31Z"
 }

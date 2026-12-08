@@ -64,7 +64,17 @@ export function SidebarItem({
   onContextMenu,
 }: SidebarItemProps) {
   return (
-    <li>
+    <li className="relative">
+      {/* A dotted guide for each level it sits in, under where that level's labels start (its icon, for a root), so
+          what belongs to what reads at a glance. Each reaches up over the gap above, joining the row's above it. */}
+      {Array.from({ length: depth }, (_, level) => (
+        <span
+          key={level}
+          aria-hidden
+          style={{ left: 18 + level * 16 }}
+          className="pointer-events-none absolute -top-0.5 bottom-0 border-l border-dotted border-line-strong"
+        />
+      ))}
       {/* The hint, or the label while it's cut short. */}
       <Tooltip label={hint ?? label} onlyWhenTruncated={hint === undefined} className="flex w-full">
       <button

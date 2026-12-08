@@ -5,15 +5,26 @@
   "title": "No Depth Limit",
   "description": "## Current\n\n0~4 currently.\n\n## Proposed\n\nAdd an unlimited option. (With a hidden guard at 100 or so, just in case.)\n",
   "type": "improvement",
-  "status": "pending",
+  "status": "review",
   "priority": 5,
   "labels": [],
   "order": 1000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "4ee754af-5f09-4474-9169-ecd1a14933cf",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Done in 0.1.1 (branch claude/project-thread-67feli). Project Depth has All after 0 to 4, stored as 100 (`ALL_PROJECT_DEPTH`, the hidden guard); any depth above 4 sent to the core is read as All. Under All, `names::place` makes every folder a project level, leaving out a folder repeating the one above it and a last `Scripts`. Unit test added; tried in the dev build (check Project Depth All and Sidebar Guides).",
+      "created_at": "2026-12-08T15:17:13Z",
+      "updated_at": "2026-12-08T15:17:13Z"
+    }
+  ],
   "template": "improvement",
+  "review_since": "2026-12-08T15:17:13Z",
+  "changelog_entry": "Project Depth All: every folder down to a script's becomes a level of its project.",
   "created_at": "2026-12-06T21:04:25Z",
-  "updated_at": "2026-12-06T21:13:16Z",
+  "updated_at": "2026-12-08T15:17:13Z",
   "closed_at": null
 }

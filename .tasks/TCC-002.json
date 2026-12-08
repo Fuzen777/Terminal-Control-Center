@@ -5,7 +5,7 @@
   "title": "M3 Running Entries and History",
   "description": "Shipped in 0.0.4. Waiting on Fuzen's hand check of the Deploy prompt, which Claude can't run (it starts a production deploy).",
   "type": "task",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [],
   "order": 1000.0,
@@ -15,6 +15,6 @@
   "template": "feature",
   "review_since": "2026-12-06T22:14:35Z",
   "created_at": "2026-12-06T22:14:35Z",
-  "updated_at": "2026-12-06T22:14:35Z",
-  "closed_at": null
+  "updated_at": "2026-12-08T14:50:31Z",
+  "closed_at": "2026-12-08T14:50:31Z"
 }

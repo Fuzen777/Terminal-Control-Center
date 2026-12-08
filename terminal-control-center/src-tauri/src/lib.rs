@@ -47,7 +47,28 @@ fn app_info(app: AppHandle, backdrop: State<'_, Backdrop>) -> AppInfo {
         started_in_tray: app
             .try_state::<background::StartedInTray>()
             .is_some_and(|started| started.0),
+        data_folder: app
+            .path()
+            .app_local_data_dir()
+            .map(|folder| folder.display().to_string())
+            .unwrap_or_default(),
     }
+}
+
+/// Shows the data folder, its `settings.json` selected (`shell::show_in_folder`), for Settings → About.
+#[tauri::command]
+async fn open_data_folder(app: AppHandle) -> Result<(), String> {
+    let folder = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| error.to_string())?;
+    shell::in_background(
+        move || {
+            shell::show_in_folder(&folder.join("settings.json")).map_err(|error| error.to_string())
+        },
+        |failure| failure,
+    )
+    .await
 }
 
 /// Brings the main window to the front: for a second launch of the app, the tray icon, the shortcut or a notification.
@@ -189,6 +210,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
+            open_data_folder,
             title_bar::place_maximize_button,
             runs::list_runs,
             runs::run_command_line,

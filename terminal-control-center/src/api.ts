@@ -59,11 +59,23 @@ export const queryKeys = {
 const MAXIMIZE_BUTTON_EVENT = "maximize-button"
 
 /** What a browser shows in place of the app's answers. */
-const BROWSER_APP_INFO: AppInfo = { version: "browser", hasMicaBackdrop: false, windowsBuild: 0, startedInTray: false }
+const BROWSER_APP_INFO: AppInfo = {
+  version: "browser",
+  hasMicaBackdrop: false,
+  windowsBuild: 0,
+  startedInTray: false,
+  dataFolder: "",
+}
 
 export function getAppInfo(): Promise<AppInfo> {
   if (!isTauri()) return Promise.resolve(BROWSER_APP_INFO)
   return invoke<AppInfo>("app_info")
+}
+
+/** Shows the data folder, its settings.json selected, in the default folder app. */
+export async function openDataFolder(): Promise<void> {
+  if (!isTauri()) return
+  await invoke("open_data_folder")
 }
 
 /** The window starts hidden (tauri.conf.json); the UI shows it once its first frame is painted. */
