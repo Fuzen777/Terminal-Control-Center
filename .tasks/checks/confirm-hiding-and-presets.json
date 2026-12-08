@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-003"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "b2635e43-085e-46ca-9f40-8a556ffa0b80",
+      "result": "passed",
+      "evidence": "Dev build over DevTools, 2026-12-08, on a probe .cmd with Confirm Before Running ticked (no real publish run): first Enter showed \"Press Enter again to run it.\" and started nothing, second Enter ran it; picking another row in between made it ask again; unticking removed `confirm` from .tcc.toml. Hide from the row menu took it out of the list and the count (177 → 176); Show Hidden showed it dimmed with Show Again, which restored it and removed `hidden`. Preset: Save as Preset… \"Alpha\" wrote it, picking it filled the field (`--alpha beta`), Remove Alpha took it out of the menu and the file.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:20Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:27Z",
-  "updated_at": "2026-12-06T22:14:42Z"
+  "updated_at": "2026-12-08T15:26:20Z"
 }

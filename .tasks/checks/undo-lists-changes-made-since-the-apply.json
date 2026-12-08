@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-005"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "66306449-fc05-4531-81e8-323d4ed9e714",
+      "result": "passed",
+      "evidence": "Dev build: Apply Every Line (Confirm, no prompt) → Applied toast with Undo, badge Applied. With `reg` set Number to 7 and deleted Text. Undo Last Apply opened Changed Since the Apply listing Text Missing and Number 0x00000007 (7); Cancel changed nothing; Undo Anyway ran an \"Undo …\" tab, toast \"Undid …\", the test key was gone, Undo Last Apply disappeared.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:24Z"
+    }
+  ],
   "created_at": "2026-12-06T23:20:23Z",
-  "updated_at": "2026-12-06T23:20:23Z"
+  "updated_at": "2026-12-08T15:26:24Z"
 }

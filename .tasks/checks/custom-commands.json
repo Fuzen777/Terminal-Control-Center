@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-003"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "5ea7765c-c441-4828-909a-5635eb29a4f6",
+      "result": "passed",
+      "evidence": "Dev build: right-click Coding → New Command… (folder empty) with `git rev-parse --show-toplevel` instead of `git pull` (not pulling your workspace): ran in a tab, Succeeded, printed C:/Users/Fuzen/Coding. Right-click Terminal Control Center → New Command…: Folder prefilled `Apps/Terminal Control Center`, listed under that project; Edit Command… renamed it; Remove Command removed both, `[commands]` gone from .tcc.toml.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:21Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:27Z",
-  "updated_at": "2026-12-06T22:14:43Z"
+  "updated_at": "2026-12-08T15:26:21Z"
 }

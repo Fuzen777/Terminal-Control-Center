@@ -11,11 +11,20 @@
   "order": 5000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "16e2b84e-7319-40ac-b555-2470fb305d00",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "2026-12-08: all six checks left for Fuzen: they need a real BÉPO keyboard (synthetic Ctrl+R/Ctrl+L reached pwsh as other control codes, so DevTools keys aren't a fair test of the shell keys), Windows' color dialog, the look over Mica, and the installed app's Start menu/startup/uninstall.",
+      "created_at": "2026-12-08T19:03:57Z",
+      "updated_at": "2026-12-08T19:03:57Z"
+    }
+  ],
   "template": "feature",
   "review_since": "2026-12-08T12:43:39Z",
   "changelog_entry": "v1 released as 0.1.0: appearance settings, the keyboard shortcuts, the app's own tooltips, and an install and uninstall script.",
   "created_at": "2026-12-08T12:43:39Z",
-  "updated_at": "2026-12-08T12:43:39Z",
+  "updated_at": "2026-12-08T19:03:57Z",
   "closed_at": null
 }

@@ -5,16 +5,25 @@
   "title": "M4 Root Config",
   "description": "Shipped in 0.0.5: `.tcc.toml` read and written in place, favorites, entry settings, Confirm Before Running, hiding, presets, custom commands, ignore globs, orphans with Relink, and the watcher. Waiting on Fuzen's hand checks.",
   "type": "task",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [],
   "order": 2000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "79c6fc00-1731-4499-af27-d2ff5ea8c3d1",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "All five hand checks run by Claude in the dev build on 2026-12-08 and passed (runs recorded on each check). One bug found and fixed in 0.1.1: the details' Command Line didn't follow a changed Working Folder until reselected. Substitutions: a probe script with Confirm Before Running instead of a real publish, and `git rev-parse` instead of `git pull` for Pull Workspace.",
+      "created_at": "2026-12-08T19:03:43Z",
+      "updated_at": "2026-12-08T19:03:43Z"
+    }
+  ],
   "template": "feature",
   "review_since": "2026-12-06T22:14:35Z",
   "created_at": "2026-12-06T22:14:35Z",
-  "updated_at": "2026-12-06T22:14:35Z",
-  "closed_at": null
+  "updated_at": "2026-12-08T19:03:43Z",
+  "closed_at": "2026-12-08T19:03:43Z"
 }

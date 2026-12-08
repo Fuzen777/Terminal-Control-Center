@@ -11,10 +11,19 @@
   "order": 3000.0,
   "parent": null,
   "blocked_by": [],
-  "comments": [],
+  "comments": [
+    {
+      "id": "bb34bb34-56bf-4b11-884d-d6f775809648",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "2026-12-08: Sources, Folding and Workspaces, Missing Programs (cargo check, Python interpreter, Git Bash) passed in the dev build. Detached Runs partial: probe .vbs/.ps1 detached, back to Terminal and the cscript tab all right; left for Fuzen: Kotodama start-tray, reloading a running .ahk, and that no window flashes.",
+      "created_at": "2026-12-08T19:03:55Z",
+      "updated_at": "2026-12-08T19:03:55Z"
+    }
+  ],
   "template": "feature",
   "review_since": "2026-12-06T22:14:35Z",
   "created_at": "2026-12-06T22:14:35Z",
-  "updated_at": "2026-12-06T22:14:35Z",
+  "updated_at": "2026-12-08T19:03:55Z",
   "closed_at": null
 }

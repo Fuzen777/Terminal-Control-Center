@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-005"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "aae3d42e-072a-46e1-8a76-52753bea5589",
+      "result": "passed",
+      "evidence": "Dev build: a Template.reg holding only the header and `;` lines showed Nothing to Apply, no Apply on the row or in the details, no Apply in the right-click menu (Add to Favorites, Hide, Open in Editor, Reveal in Folder, Copy Command, Copy Path), and Enter started nothing. File deleted afterwards.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:24Z"
+    }
+  ],
   "created_at": "2026-12-06T23:20:24Z",
-  "updated_at": "2026-12-06T23:20:24Z"
+  "updated_at": "2026-12-08T15:26:24Z"
 }

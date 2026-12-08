@@ -19,12 +19,20 @@
       "body": "Implemented in 0.0.8. Check.cmd passes: 208 Rust tests, including a live HKCU round trip through `reg import` in a pseudo-console, plus tsc, ESLint and Vitest. In the dev build over DevTools, applying the `Every Line` fixture moved its badge from Partly Applied to Applied, the toast's Undo brought it back, and the test key was cleaned up. Five checks are linked; they need UAC, a change to the sudo setting, or regedit.",
       "created_at": "2026-12-06T23:20:28Z",
       "updated_at": "2026-12-06T23:20:28Z"
+    },
+    {
+      "id": "e185649f-4355-4f2c-a791-29187e57c17b",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "2026-12-08: Nothing to Apply and Undo's conflicts dialog passed in the dev build (AAC passed by Fuzen). Left for Fuzen: the two elevated checks, which need Windows' UAC prompt (and a sudo mode change for the administrator window).",
+      "created_at": "2026-12-08T19:03:55Z",
+      "updated_at": "2026-12-08T19:03:55Z"
     }
   ],
   "template": "feature",
   "review_since": "2026-12-06T23:20:03Z",
   "changelog_entry": "Registry files with status, Apply and Undo; Elevated runs through sudo or an administrator's window.",
   "created_at": "2026-12-06T23:20:03Z",
-  "updated_at": "2026-12-06T23:20:28Z",
+  "updated_at": "2026-12-08T19:03:55Z",
   "closed_at": null
 }

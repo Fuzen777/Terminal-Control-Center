@@ -5,7 +5,7 @@
   "title": "Center Settings on the page",
   "description": "",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [
     "quick-win"
@@ -21,12 +21,20 @@
       "body": "Done in 0.1.1: `Page` takes `narrow`, centering the title and content in a 768 px column; the header keeps the scrollbar's room so the title lines up with the sections.",
       "created_at": "2026-12-08T15:17:15Z",
       "updated_at": "2026-12-08T15:17:15Z"
+    },
+    {
+      "id": "16540104-ea8f-4843-a78a-dd38c1fce1bf",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Verified in the dev build: Settings' title and sections both start 91 px in, centered in the content layer. Moving to Done.",
+      "created_at": "2026-12-08T19:03:45Z",
+      "updated_at": "2026-12-08T19:03:45Z"
     }
   ],
   "template": "feature",
   "review_since": "2026-12-08T15:17:15Z",
   "changelog_entry": "Settings sits centered in the window, at most 768 px wide.",
   "created_at": "2026-12-08T14:55:17Z",
-  "updated_at": "2026-12-08T15:17:15Z",
-  "closed_at": null
+  "updated_at": "2026-12-08T19:03:45Z",
+  "closed_at": "2026-12-08T19:03:45Z"
 }

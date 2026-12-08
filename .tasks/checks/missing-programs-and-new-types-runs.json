@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-004"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "2112dfc8-4e66-48c6-8032-255869eb93fa",
+      "result": "passed",
+      "evidence": "Dev build: Tsundoku's cargo `check` ran in a tab, Succeeded (exit 0). A probe .py with Interpreter `nothing-here`: \"Couldn't find nothing-here. Install nothing-here, then try again.\", no run; cleared, it ran with py (Python 3.14.10). A probe .sh ran in a tab with Git Bash 5.3.20.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:23Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:29Z",
-  "updated_at": "2026-12-06T22:14:46Z"
+  "updated_at": "2026-12-08T15:26:23Z"
 }

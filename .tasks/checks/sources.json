@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-004"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "01fe494a-c39a-45fb-941f-502386a6658a",
+      "result": "passed",
+      "evidence": "Dev build: ticking Python listed 52 entries in 1.5 s (179 → 231) and its row said 52 Entries; Cargo 21, Bash 0. The filters then offered Python and Cargo but not Bash (no entries). All switched back off afterwards.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:23Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:28Z",
-  "updated_at": "2026-12-06T22:14:44Z"
+  "updated_at": "2026-12-08T15:26:23Z"
 }

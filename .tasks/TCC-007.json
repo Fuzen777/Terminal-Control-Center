@@ -5,7 +5,7 @@
   "title": "Make hierarchy between elements more obvious.",
   "description": "## Current\n\nIn the screenshot, the indent between -- Dev and its child isn’t obvious.\n\n## Proposed\n\nA dotted line or chevrons would solve that issue.\n",
   "type": "improvement",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [],
   "order": 3000.0,
@@ -19,6 +19,14 @@
       "body": "Done in 0.1.1, option approved: dotted guides. `SidebarItem` draws one dotted `--color-line-strong` line per level the row sits in, under where that level's labels start (a root's icon middle), reaching over the 2 px gap so the lines join.",
       "created_at": "2026-12-08T15:17:14Z",
       "updated_at": "2026-12-08T15:17:14Z"
+    },
+    {
+      "id": "9c53d29d-4486-4810-8032-316927bea270",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "Check Project Depth All and Sidebar Guides passed in the dev build (four nested levels, a dotted guide on each); moving to Done.",
+      "created_at": "2026-12-08T19:03:44Z",
+      "updated_at": "2026-12-08T19:03:44Z"
     }
   ],
   "template": "improvement",
@@ -30,6 +38,6 @@
     }
   ],
   "created_at": "2026-12-08T11:04:54Z",
-  "updated_at": "2026-12-08T15:17:14Z",
-  "closed_at": null
+  "updated_at": "2026-12-08T19:03:44Z",
+  "closed_at": "2026-12-08T19:03:44Z"
 }

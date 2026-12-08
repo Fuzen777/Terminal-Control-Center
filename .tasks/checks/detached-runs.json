@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-004"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "baa958e9-4c22-4892-bd02-b3ee1dea5024",
+      "result": "partial",
+      "evidence": "Dev build with probe scripts: a .vbs (default Detached) showed \"Started …\", no tab, ran under wscript.exe (marker file), row shows its time. A .ps1 set to Detached wrote `mode = \"detached\"`, ran with no tab and a Started toast (marker written); back to Terminal removed the line. The .vbs set to Terminal wrote `mode = \"terminal\"`, showed `cscript //nologo …` and ran in a tab printing its echo; back to Detached removed the line. AutoHotkey's Run Mode: Detached, Terminal and Elevated disabled. Not tried: Kotodama's start-tray and reloading your running .ahk (your own apps), and whether a window flashes (needs eyes).",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:22Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:28Z",
-  "updated_at": "2026-12-06T22:14:46Z"
+  "updated_at": "2026-12-08T15:26:22Z"
 }

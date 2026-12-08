@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-003"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "a54da2f8-13ce-4485-bdc2-ec4adbf1a082",
+      "result": "passed",
+      "evidence": "Dev build on probe scripts: star added `favorite = true` and Favorites 4 → 5, unstar removed it. Display Name, Description, Working Folder each written on Enter and removed when cleared; the row followed. Found and fixed in 0.1.1: the Command Line didn't follow a changed Working Folder until reselected. A hand comment survived the app's next write. Breaking the file showed the notice with file and line 22; a star then said the config doesn't parse and wasn't changed; fixing the file cleared the notice (the action's own error stays in the details until the next action). .tcc.toml restored to its original afterwards.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:21Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:26Z",
-  "updated_at": "2026-12-06T22:14:42Z"
+  "updated_at": "2026-12-08T15:26:21Z"
 }

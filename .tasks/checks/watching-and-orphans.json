@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-003"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "368e370d-3415-401b-a201-34ccb02731ef",
+      "result": "passed",
+      "evidence": "Dev build: a new .cmd in tests showed in 0.7 s, deleted it went in 0.7 s. A starred probe renamed showed under Settings Without an Entry; Relink to the new name moved its table; another orphan's Remove → Confirm deleted its table. Ignore Globs `**/Probe Second.cmd` dropped the entry (177 → 176), cleared brought it back, `ignore` key removed. Keep Config in the App moved .tcc.toml into the dev data folder (favorites kept); a copy put back in the root then unticking showed Two Configs Found; Keep the Folder's kept the root file and renamed the app's to .bak (deleted afterwards).",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:21Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:27Z",
-  "updated_at": "2026-12-06T22:14:44Z"
+  "updated_at": "2026-12-08T15:26:21Z"
 }

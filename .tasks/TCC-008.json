@@ -19,12 +19,20 @@
       "body": "Implemented in v0.0.9. Checked in the dev build over DevTools: Ctrl+Alt+T is refused (AltGr), T and Shift+T are refused (needs a modifier), Ctrl+Shift+F9 registers; Ctrl+Shift+F10, held by another process through RegisterHotKey, is refused as taken and Ctrl+Shift+F9 still works. Ctrl+Shift+F9 pressed at the OS level (keybd_event) shows the window with the search focused and its text selected, then hides it, then shows it again. Escape clears the search, then the selection, then hides the window. A run that failed while the window was hidden left \"Failed with exit code 2 after 2 s\" in Windows' notification database; a stopped run left none. Left for hand checks: the tray menu, Quit with runs in progress, and the release exe with --in-tray.",
       "created_at": "2026-12-08T11:24:06Z",
       "updated_at": "2026-12-08T11:24:06Z"
+    },
+    {
+      "id": "76b6dad5-d7d6-4f04-8942-7508e922c414",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "2026-12-08: none of the three checks could run here. The tray menu needs a right-click on the taskbar, which Claude's desktop access refuses for the Windows shell; the --in-tray start needs the installed copy quit, and Fuzen was using it. Start with Windows is on and HKCU\\...\\Run holds `\"D:\\Apps\\Fuzen\\Terminal Control Center\\TerminalControlCenter.exe\" --in-tray`.",
+      "created_at": "2026-12-08T19:03:56Z",
+      "updated_at": "2026-12-08T19:03:56Z"
     }
   ],
   "template": "feature",
   "review_since": "2026-12-08T11:24:05Z",
   "changelog_entry": "Global shortcut, Start with Windows, notifications when a run ends, the tray's list of runs in progress, Quit that asks, first steps, and Escape that hides the window.",
   "created_at": "2026-12-08T11:08:51Z",
-  "updated_at": "2026-12-08T11:24:06Z",
+  "updated_at": "2026-12-08T19:03:56Z",
   "closed_at": null
 }

@@ -7,7 +7,16 @@
   "tasks": [
     "TCC-004"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "af151f26-2ee9-478d-a296-13cca2b4f084",
+      "result": "passed",
+      "evidence": "Dev build: `restart explorer` lists PowerShell › Restart Explorer once (plus this app's own test fixture). With Cargo on, Apps › Tsundoku lists its cargo tasks once (check ran and Succeeded), no core or src-tauri entries.",
+      "author": "Claude",
+      "author_type": "agent",
+      "ran_at": "2026-12-08T15:26:22Z"
+    }
+  ],
   "created_at": "2026-12-06T22:14:28Z",
-  "updated_at": "2026-12-06T22:14:45Z"
+  "updated_at": "2026-12-08T15:26:22Z"
 }
