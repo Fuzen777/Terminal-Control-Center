@@ -4,7 +4,7 @@ type: Features
 # Features
 
 > [!abstract]
-> What the app does today. The full v1 design is in [PROJECT](./PROJECT.md).
+> What the app does today. [PROJECT](./PROJECT.md) is the original v1 spec, kept as it was written.
 
 ## Window
 
@@ -15,13 +15,34 @@ type: Features
 - **Notifications**: a run that ends while the window is away says so, with how long it took or its exit code; a run you stopped stays quiet.
 - **First steps**: after the first folder, a card offers the shortcut, then Start with Windows, each skippable.
 - **One copy at a time**: starting it again brings the running window to the front.
+- **Appearance**: Settings → Appearance picks the theme (Auto follows Windows, or Light, or Dark) and the accent color (Blue, Indigo, Teal, Green, Amber, Rose, Purple, or Custom Color… from Windows' color picker), each taken at once. The window, its title bar and Mica, and every open terminal (One Half Light or One Half Dark) follow. The accent colors primary buttons, focus rings, links and the favorite star.
+- **Tooltips**: hovering a control, or reaching it with the keyboard, shows the app's own tooltip, with its shortcut as key caps (Collapse **Ctrl** **Shift** **J**). A name, path or title cut short shows in full in its tooltip only while it is cut short.
+- **Install**: `Scripts\Terminal Control Center - Build-Portable.cmd` builds the app, swaps it into `D:\Apps\Fuzen\Terminal Control Center` (a copy running quits first, unless runs are in progress), starts it, and adds Terminal Control Center to the Start menu. `Scripts\Uninstall.cmd` removes the shortcut, the startup entry and the install folder; the settings, history and snapshots stay.
+
+## Keyboard
+
+All shortcuts work by key position, whatever the keyboard layout types there.
+
+| Keys | Does | Where |
+| --- | --- | --- |
+| Typing a character | Goes to the search, which takes the keyboard | The list or the sidebar |
+| Ctrl+F | Focuses the search, its text selected | Anywhere but a terminal |
+| Arrows, Home, End, Enter | Move the selection, run it | The search or the list |
+| Ctrl+Tab, Ctrl+Shift+Tab | The next or previous run tab, opening the panel | Anywhere |
+| Ctrl+Shift+F | Find in Output: Enter for the next match, Shift+Enter for the one before, Escape to close | A terminal |
+| Ctrl+Shift+W | Closes a finished run's tab | A terminal |
+| Ctrl+Shift+J | Collapses or expands the terminal panel | Anywhere |
+| Escape | Closes a menu or dialog, clears the search, then the selection, then hides the window | Anywhere but a terminal |
+
+In a terminal, only Ctrl+Tab and Ctrl+Shift chords belong to the app: every other key (Ctrl+C, Ctrl+R, Ctrl+L, Ctrl+D, Escape…) reaches the script. Ctrl+Shift+V pastes as Ctrl+V does.
 
 ## Runs
 
 - **Terminal tabs**: each run has a tab in the panel along the bottom of the content area, showing whether it's running, succeeded, failed or was stopped (an icon, with the exit code on hover) and how long it ran.
 - **A real terminal**: colors, typing, arrow keys and history, Ctrl+C to interrupt (or to copy when text is selected), Ctrl+V to paste, and the program's layout follows the panel's size.
 - **Stop, Rerun, Close**: Stop ends the run and everything it started at once; Rerun starts a finished run again in its tab; Close removes a finished tab.
-- **Panel layout**: drag its top edge to resize it, collapse it to its tabs, or maximize it over the content area. It stays that way between starts.
+- **Panel layout**: drag its top edge to resize it, collapse it to its tabs (Ctrl+Shift+J), or maximize it over the content area. It stays that way between starts.
+- **Find in Output**: the search button over a terminal (or Ctrl+Shift+F in it) finds text in its output, selecting each match in turn.
 - **Nothing lost, nothing left behind**: a run keeps going and keeps its output while the window is hidden; quitting the app ends every run.
 - **Command field** (development builds only): a command line typed above the panel runs with `cmd` in the home folder.
 

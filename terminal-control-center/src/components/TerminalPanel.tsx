@@ -1,14 +1,28 @@
-import { useEffect, useRef, type PointerEvent } from "react"
-import { ChevronDown, ChevronUp, Maximize2, Minimize2, RotateCw, Square, X } from "lucide-react"
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  Maximize2,
+  Minimize2,
+  RotateCw,
+  Search,
+  Square,
+  X,
+} from "lucide-react"
 import type { RunId } from "../bindings/RunId"
 import type { RunInfo } from "../bindings/RunInfo"
 import { formatDuration } from "../duration"
 import { MINIMUM_HEIGHT, ROOM_KEPT_ABOVE, type PanelLayout } from "../panelLayout"
 import { runStatus } from "../runStatus"
+import { inTerminal, SHORTCUT_KEYS, windowShortcut } from "../shortcuts"
 import { useNow } from "../useNow"
 import { strings } from "../strings"
-import { fitTerminal, showTerminal } from "../terminals"
+import { endTerminalFind, findInTerminal, fitTerminal, focusTerminal, showTerminal } from "../terminals"
+import { TextInput } from "./Field"
 import { IconButton } from "./IconButton"
+import { Tooltip } from "./Tooltip"
 import { classes } from "./styles"
 
 interface TerminalPanelProps {
@@ -24,7 +38,8 @@ interface TerminalPanelProps {
 
 /**
  * The runs' terminals along the bottom of the content layer: a tab per run, the shown run's actions, and the
- * terminal itself. Dragging its top edge resizes it; it collapses to its tabs or fills the content layer.
+ * terminal itself. Dragging its top edge resizes it; it collapses to its tabs or fills the content layer. In a
+ * terminal, Ctrl+Shift+F finds in its output and Ctrl+Shift+W closes a finished run.
  */
 export function TerminalPanel({
   runs,
@@ -44,6 +59,8 @@ export function TerminalPanel({
   )
   const shown = runs.find(({ id }) => id === activeRun)
   const open = !layout.collapsed
+  const [finding, setFinding] = useState(false)
+  const showFind = finding && open && shown !== undefined
 
   useEffect(() => {
     if (activeRun === null || !open || !host.current) return
@@ -81,10 +98,30 @@ export function TerminalPanel({
     handle.addEventListener("pointercancel", end)
   }
 
+  // The terminal's own shortcuts, from its keys that xterm.js leaves to the app (`belongsToApp`).
+  const onTerminalKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!inTerminal(event.target)) return
+    const shortcut = windowShortcut(event.nativeEvent, true)
+    if (shortcut === "findInTerminal") setFinding(true)
+    else if (shortcut === "closeRun" && shown && shown.state !== "running") onClose(shown.id)
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  const endFind = () => {
+    setFinding(false)
+    if (shown) {
+      endTerminalFind(shown.id)
+      focusTerminal(shown.id)
+    }
+  }
+
   return (
     <section
       ref={panel}
       aria-label={strings.runs.panel}
+      onKeyDown={onTerminalKeyDown}
       style={layout.maximized || layout.collapsed ? undefined : { height: layout.height }}
       className={classes("relative flex shrink-0 flex-col border-t border-line", layout.maximized && "min-h-0 flex-1")}
     >
@@ -103,15 +140,31 @@ export function TerminalPanel({
             <RunTab key={run.id} run={run} now={now} selected={run.id === activeRun} onSelect={onSelect} />
           ))}
         </div>
-        {shown?.state === "running" && <IconButton label={strings.runs.stop} icon={Square} onClick={() => onStop(shown.id)} />}
+        {showFind ? (
+          <TerminalFind run={shown.id} onEnd={endFind} />
+        ) : (
+          shown &&
+          open && (
+            <IconButton
+              label={strings.runs.find}
+              keys={SHORTCUT_KEYS.findInTerminal}
+              icon={Search}
+              onClick={() => setFinding(true)}
+            />
+          )
+        )}
+        {shown?.state === "running" && (
+          <IconButton label={strings.runs.stop} icon={Square} onClick={() => onStop(shown.id)} />
+        )}
         {shown && shown.state !== "running" && (
           <>
             <IconButton label={strings.runs.rerun} icon={RotateCw} onClick={() => onRerun(shown.id)} />
-            <IconButton label={strings.runs.close} icon={X} onClick={() => onClose(shown.id)} />
+            <IconButton label={strings.runs.close} keys={SHORTCUT_KEYS.closeRun} icon={X} onClick={() => onClose(shown.id)} />
           </>
         )}
         <IconButton
           label={layout.collapsed ? strings.runs.expand : strings.runs.collapse}
+          keys={SHORTCUT_KEYS.togglePanel}
           icon={layout.collapsed ? ChevronUp : ChevronDown}
           onClick={() => onLayoutChange({ ...layout, collapsed: !layout.collapsed, maximized: false })}
         />
@@ -140,21 +193,72 @@ function RunTab({ run, now, selected, onSelect }: RunTabProps) {
   const StateIcon = state.icon
   const duration = (run.endedAt ?? now) - run.startedAt
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      title={`${run.title}\n${state.label}`}
-      onClick={() => onSelect(run.id)}
-      className={classes(
-        "flex h-8 max-w-64 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-        selected ? "bg-input text-fg" : "text-fg-secondary hover:bg-input hover:text-fg",
-      )}
-    >
-      <StateIcon size={14} aria-label={state.label} className={classes("shrink-0", state.className)} />
-      {/* A command line typed in development is code; an entry's tab has its name line. */}
-      <span className={classes("truncate text-xs", run.entry === null && "font-mono")}>{run.title}</span>
-      <span className="shrink-0 text-xs text-fg-muted tabular-nums">{formatDuration(duration)}</span>
-    </button>
+    <Tooltip label={`${run.title}\n${state.label}`}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        onClick={() => onSelect(run.id)}
+        className={classes(
+          "flex h-8 max-w-64 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+          selected ? "bg-input text-fg" : "text-fg-secondary hover:bg-input hover:text-fg",
+        )}
+      >
+        <StateIcon size={14} aria-label={state.label} className={classes("shrink-0", state.className)} />
+        {/* A command line typed in development is code; an entry's tab has its name line. */}
+        <span className={classes("truncate text-xs", run.entry === null && "font-mono")}>{run.title}</span>
+        <span className="shrink-0 text-xs text-fg-muted tabular-nums">{formatDuration(duration)}</span>
+      </button>
+    </Tooltip>
+  )
+}
+
+interface TerminalFindProps {
+  run: RunId
+  /** Escape or Close: the terminal takes the keyboard back. */
+  onEnd: () => void
+}
+
+/** Find in the shown run's output: Enter selects the next match, Shift+Enter the one before, going round. */
+function TerminalFind({ run, onEnd }: TerminalFindProps) {
+  const [text, setText] = useState("")
+  const [noMatch, setNoMatch] = useState(false)
+
+  const find = (forward: boolean, searched = text, incremental = false) => {
+    setNoMatch(searched !== "" && !findInTerminal(run, searched, forward, incremental))
+  }
+
+  return (
+    <div className="mr-1 flex items-center gap-1 border-r border-line pr-1">
+      {noMatch && <span className="px-1 text-xs text-fg-muted">{strings.runs.noMatches}</span>}
+      <TextInput
+        autoFocus
+        aria-label={strings.runs.find}
+        aria-invalid={noMatch}
+        placeholder={strings.runs.findPlaceholder}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value)
+          find(true, event.target.value, true)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") find(!event.shiftKey)
+          else if (event.key === "Escape") onEnd()
+          else return
+          // Escape goes no further: it would hide the window.
+          event.preventDefault()
+          event.stopPropagation()
+        }}
+        className="h-7 w-48 text-xs"
+      />
+      <IconButton
+        label={strings.runs.previousMatch}
+        icon={ArrowUp}
+        disabled={text === ""}
+        onClick={() => find(false)}
+      />
+      <IconButton label={strings.runs.nextMatch} icon={ArrowDown} disabled={text === ""} onClick={() => find(true)} />
+      <IconButton label={strings.runs.closeFind} icon={X} onClick={onEnd} />
+    </div>
   )
 }

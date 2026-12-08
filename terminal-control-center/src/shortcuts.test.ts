@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { isTextEntry, keepsPageMenu, pressedShortcut, shortcutKeys } from "./shortcuts"
+import {
+  belongsToApp,
+  isTextEntry,
+  keepsPageMenu,
+  neighborRun,
+  pressedShortcut,
+  shortcutKeys,
+  typesIntoSearch,
+  windowShortcut,
+  type KeyPress,
+} from "./shortcuts"
 
 describe("a text entry", () => {
   it("is a text field, a select or anything editable", () => {
@@ -61,5 +71,95 @@ describe("a shortcut", () => {
     expect(shortcutKeys({ ctrl: false, alt: false, shift: false, win: true, keyCode: 32 })).toEqual(["Win", "Space"])
     expect(shortcutKeys({ ctrl: false, alt: true, shift: false, win: false, keyCode: 120 })).toEqual(["Alt", "F9"])
     expect(shortcutKeys({ ctrl: true, alt: false, shift: false, win: false, keyCode: 53 })).toEqual(["Ctrl", "5"])
+  })
+})
+
+/** A key press with these modifiers held; `key` is what the layout types. */
+function press(keyCode: number, key: string, held: Partial<Record<"ctrl" | "alt" | "shift" | "win", boolean>> = {}): KeyPress {
+  return {
+    keyCode,
+    key,
+    ctrlKey: held.ctrl ?? false,
+    altKey: held.alt ?? false,
+    shiftKey: held.shift ?? false,
+    metaKey: held.win ?? false,
+  }
+}
+
+describe("the window's shortcuts", () => {
+  it("are read by virtual key, whatever the layout types", () => {
+    // BÉPO on AZERTY's virtual keys: the F key types "e", J types "t".
+    expect(windowShortcut(press(70, "e", { ctrl: true }), false)).toBe("focusSearch")
+    expect(windowShortcut(press(74, "T", { ctrl: true, shift: true }), false)).toBe("togglePanel")
+    expect(windowShortcut(press(74, "T", { ctrl: true, shift: true }), true)).toBe("togglePanel")
+  })
+
+  it("cycle the run tabs with Ctrl+Tab, anywhere", () => {
+    expect(windowShortcut(press(9, "Tab", { ctrl: true }), true)).toBe("nextRun")
+    expect(windowShortcut(press(9, "Tab", { ctrl: true, shift: true }), false)).toBe("previousRun")
+    expect(windowShortcut(press(9, "Tab"), false)).toBeNull()
+  })
+
+  it("leave Ctrl+F to a terminal, and find or close only in one", () => {
+    expect(windowShortcut(press(70, "f", { ctrl: true }), true)).toBeNull()
+    expect(windowShortcut(press(70, "F", { ctrl: true, shift: true }), true)).toBe("findInTerminal")
+    expect(windowShortcut(press(70, "F", { ctrl: true, shift: true }), false)).toBeNull()
+    expect(windowShortcut(press(87, "W", { ctrl: true, shift: true }), true)).toBe("closeRun")
+    expect(windowShortcut(press(87, "W", { ctrl: true, shift: true }), false)).toBeNull()
+  })
+
+  it("never take AltGr, which is Ctrl and Alt together", () => {
+    expect(windowShortcut(press(70, "@", { ctrl: true, alt: true }), false)).toBeNull()
+    expect(belongsToApp(press(87, "€", { ctrl: true, alt: true, shift: true }))).toBe(false)
+  })
+})
+
+describe("a terminal's keys", () => {
+  it("reach the script, except Ctrl+Tab and Ctrl+Shift chords", () => {
+    for (const [keyCode, key] of [
+      [67, "c"],
+      [82, "r"],
+      [76, "l"],
+      [68, "d"],
+      [70, "f"],
+    ] as const) {
+      expect(belongsToApp(press(keyCode, key, { ctrl: true }))).toBe(false)
+    }
+    expect(belongsToApp(press(9, "Tab", { ctrl: true }))).toBe(true)
+    expect(belongsToApp(press(70, "F", { ctrl: true, shift: true }))).toBe(true)
+    expect(belongsToApp(press(78, "N", { shift: true }))).toBe(false)
+  })
+})
+
+describe("typing into the search", () => {
+  it("takes one character, with or without Shift or AltGr", () => {
+    expect(typesIntoSearch(press(65, "a"))).toBe(true)
+    expect(typesIntoSearch(press(65, "A", { shift: true }))).toBe(true)
+    expect(typesIntoSearch(press(69, "€", { ctrl: true, alt: true }))).toBe(true)
+    expect(typesIntoSearch(press(50, "é"))).toBe(true)
+  })
+
+  it("leaves keys that type nothing, Space and shortcuts alone", () => {
+    expect(typesIntoSearch(press(13, "Enter"))).toBe(false)
+    expect(typesIntoSearch(press(40, "ArrowDown"))).toBe(false)
+    expect(typesIntoSearch(press(32, " "))).toBe(false)
+    expect(typesIntoSearch(press(65, "a", { ctrl: true }))).toBe(false)
+    expect(typesIntoSearch(press(65, "a", { alt: true }))).toBe(false)
+    expect(typesIntoSearch(press(65, "a", { win: true }))).toBe(false)
+    expect(typesIntoSearch(press(222, "Dead"))).toBe(false)
+  })
+})
+
+describe("the next run tab", () => {
+  it("goes round, either way", () => {
+    expect(neighborRun(["a", "b", "c"], "c", 1)).toBe("a")
+    expect(neighborRun(["a", "b", "c"], "a", -1)).toBe("c")
+    expect(neighborRun(["a", "b", "c"], "b", 1)).toBe("c")
+  })
+
+  it("starts at an end when none is shown, and is none without runs", () => {
+    expect(neighborRun(["a", "b"], null, 1)).toBe("a")
+    expect(neighborRun(["a", "b"], null, -1)).toBe("b")
+    expect(neighborRun([], null, 1)).toBeNull()
   })
 })

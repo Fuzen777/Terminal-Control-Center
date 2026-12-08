@@ -19,6 +19,7 @@ import { Checkbox, TextArea } from "./Field"
 import { Menu } from "./Menu"
 import { Modal } from "./Modal"
 import { StatusMessage } from "./StatusMessage"
+import { Tooltip } from "./Tooltip"
 
 /** The part of a root's card that lives in its config: Ignore Globs, Keep Config in the App, and the settings left
  * without an entry, with Relink and Remove. */
@@ -69,13 +70,13 @@ export function RootConfigSettings({ root }: { root: Root }) {
           onSave={(globs) => void change(() => setIgnoreGlobs(root.id, globs))}
         />
       )}
-      <div title={strings.roots.keepConfigInAppHint} className="w-fit">
+      <Tooltip label={strings.roots.keepConfigInAppHint} className="flex w-fit">
         <Checkbox
           label={strings.roots.keepConfigInApp}
           checked={root.configLocation === "inApp"}
           onChange={(inApp) => void moveConfig(inApp ? "inApp" : "inRoot", null)}
         />
-      </div>
+      </Tooltip>
       {orphans.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <h3 className="font-semibold text-fg-secondary">{strings.roots.orphans}</h3>
@@ -83,9 +84,9 @@ export function RootConfigSettings({ root }: { root: Root }) {
           <ul className="flex flex-col gap-1">
             {orphans.map((orphan) => (
               <li key={orphan.key} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-mono select-text" title={orphan.key}>
-                  {orphan.key}
-                </span>
+                <Tooltip label={orphan.key} onlyWhenTruncated className="flex min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 truncate font-mono select-text">{orphan.key}</span>
+                </Tooltip>
                 {orphan.candidates.length > 0 && (
                   <Menu
                     label={strings.roots.relink}

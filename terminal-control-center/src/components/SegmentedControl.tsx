@@ -41,7 +41,6 @@ export function SegmentedControl<Value extends string>({
             role="radio"
             aria-checked={selected}
             aria-label={Icon ? option.label : undefined}
-            title={Icon ? undefined : option.hint}
             disabled={disabled || option.disabled}
             onClick={() => {
               if (!selected) onChange(option.value)
@@ -53,8 +52,10 @@ export function SegmentedControl<Value extends string>({
             {Icon ? <Icon size={14} /> : option.label}
           </button>
         )
-        return Icon ? (
-          <Tooltip key={option.value} label={option.label}>
+        // An icon names itself in its tooltip; a text option's tooltip says what it does, when there's more to say.
+        const tooltip = Icon ? option.label : option.hint
+        return tooltip ? (
+          <Tooltip key={option.value} label={tooltip}>
             {button}
           </Tooltip>
         ) : (
@@ -85,16 +86,17 @@ interface ToggleButtonProps {
 export function ToggleButton({ label, hint, pressed, onChange, disabled = false }: ToggleButtonProps) {
   return (
     <div className="inline-flex w-fit rounded-md border border-line bg-input p-0.5">
-      <button
-        type="button"
-        aria-pressed={pressed}
-        title={hint}
-        disabled={disabled}
-        onClick={() => onChange(!pressed)}
-        className={toggleClasses(pressed)}
-      >
-        {label}
-      </button>
+      <Tooltip label={hint ?? ""}>
+        <button
+          type="button"
+          aria-pressed={pressed}
+          disabled={disabled}
+          onClick={() => onChange(!pressed)}
+          className={toggleClasses(pressed)}
+        >
+          {label}
+        </button>
+      </Tooltip>
     </div>
   )
 }
@@ -115,16 +117,16 @@ export function ToggleGroup<Value extends string>({ label, options, pressed, onC
       {options.map((option) => {
         const on = pressed.has(option.value)
         return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={on}
-            title={option.hint}
-            onClick={() => onChange(option.value, !on)}
-            className={toggleClasses(on)}
-          >
-            {option.label}
-          </button>
+          <Tooltip key={option.value} label={option.hint ?? ""}>
+            <button
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(option.value, !on)}
+              className={toggleClasses(on)}
+            >
+              {option.label}
+            </button>
+          </Tooltip>
         )
       })}
     </div>

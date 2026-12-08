@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import type { AppInfo } from "./bindings/AppInfo"
+import type { AppearanceSettings } from "./bindings/AppearanceSettings"
 import type { ArgumentPreset } from "./bindings/ArgumentPreset"
 import type { BackgroundSettings } from "./bindings/BackgroundSettings"
 import type { CommandDraft } from "./bindings/CommandDraft"
@@ -50,6 +51,7 @@ export const queryKeys = {
   orphanedEntries: ["orphaned-entries"],
   sources: ["sources"],
   background: ["background"],
+  appearance: ["appearance"],
 } as const
 
 /** Sent by the app when the pointer comes onto the maximize button, presses it or leaves: a window of the app's lies
@@ -446,4 +448,37 @@ export function saveBackgroundOptions(options: BackgroundSettings): Promise<Back
 export function changeShortcut(shortcut: Shortcut | null): Promise<BackgroundSettings> {
   if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
   return invoke<BackgroundSettings>("change_shortcut", { shortcut })
+}
+
+/** Settings → Appearance, as a browser shows it: the defaults. */
+const BROWSER_APPEARANCE: AppearanceSettings = { theme: "auto", accent: "blue", customAccent: "#155dfc" }
+
+/** Settings → Appearance: the theme and the accent. */
+export function appearanceOptions(): Promise<AppearanceSettings> {
+  if (!isTauri()) return Promise.resolve(BROWSER_APPEARANCE)
+  return invoke<AppearanceSettings>("appearance_options")
+}
+
+/** Saves Settings → Appearance, which also gives the window the theme, and gives the options as saved. */
+export function saveAppearanceOptions(options: AppearanceSettings): Promise<AppearanceSettings> {
+  if (!isTauri()) return Promise.resolve(options)
+  return invoke<AppearanceSettings>("save_appearance_options", { options })
+}
+
+/** Opens Windows' color picker on `initial` (`#rrggbb`) and gives the color chosen, or null when it was cancelled.
+ * WebView2 doesn't open a picker for a color input; in a browser, one does. */
+export function pickColor(initial: string): Promise<string | null> {
+  if (!isTauri()) return pickColorInBrowser(initial)
+  return invoke<string | null>("pick_color", { initial })
+}
+
+function pickColorInBrowser(initial: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input")
+    input.type = "color"
+    input.value = initial
+    input.addEventListener("change", () => resolve(input.value))
+    input.addEventListener("cancel", () => resolve(null))
+    input.click()
+  })
 }

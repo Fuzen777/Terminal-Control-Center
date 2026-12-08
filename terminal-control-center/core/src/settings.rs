@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::appearance::AppearanceSettings;
 use crate::atomic_file::write_atomically;
 use crate::background::BackgroundSettings;
 use crate::providers::ProviderId;
@@ -24,6 +25,7 @@ pub struct Settings {
     pub roots: Vec<Root>,
     pub sources: Sources,
     pub background: BackgroundSettings,
+    pub appearance: AppearanceSettings,
 }
 
 /// Which script types are on (Settings → Sources). A type the file doesn't name takes its default, so a type added

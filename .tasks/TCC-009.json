@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "TCC-009",
+  "aliases": [],
+  "title": "M8 Appearance, Keyboard and Release",
+  "description": "Milestone M8 of the Implementation Plan, shipped as v0.1.0: Settings → Appearance (theme, accent, custom color), terminals following the theme, the keyboard table, the app's own tooltips everywhere, Build-Portable as the install with a Start menu shortcut, Uninstall.cmd, performance numbers in AGENTS.md, and the 0.0.x changelog folded into 0.1.0.",
+  "type": "task",
+  "status": "review",
+  "priority": 5,
+  "labels": [],
+  "order": 5000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "review_since": "2026-12-08T12:43:39Z",
+  "changelog_entry": "v1 released as 0.1.0: appearance settings, the keyboard shortcuts, the app's own tooltips, and an install and uninstall script.",
+  "created_at": "2026-12-08T12:43:39Z",
+  "updated_at": "2026-12-08T12:43:39Z",
+  "closed_at": null
+}

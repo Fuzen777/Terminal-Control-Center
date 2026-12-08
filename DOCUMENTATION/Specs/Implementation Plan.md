@@ -26,7 +26,7 @@ type: Spec
 - [x] M5 Remaining Providers and Detached Runs
 - [x] M6 Elevation and Registry Files
 - [x] M7 Tray, Shortcut and Notifications
-- [ ] M8 Appearance, Keyboard and Release
+- [x] M8 Appearance, Keyboard and Release
 
 ### Definition of Done
 
@@ -604,7 +604,7 @@ Add `tauri-plugin-global-shortcut`, `tauri-plugin-autostart`, `tauri-plugin-noti
    In a terminal, only chords with Ctrl+Shift, and Ctrl+Tab, belong to the app; everything else reaches the script.
 4. Tooltips on every icon-only control, the same text as its `aria-label`; keyboard focus rings; `aria-pressed` and `aria-current` where the workspace `DESIGN.md` asks for them.
 5. Performance pass, with numbers written in `AGENTS.md`: the scan of `Coding` cold and warm, the time from the shortcut to a painted window, idle memory. If a root ever lists more than 500 rows, add row virtualization with `@tanstack/react-virtual` as Kotodama does.
-6. `Scripts\Install.cmd`, after `Apps\Icon Picker\Scripts\Install.cmd`: builds the release exe, asks before closing a running copy (its runs would end), copies the exe to `%LocalAppData%\Programs\Terminal Control Center`, makes a Start menu shortcut, and starts it. `Scripts\Uninstall.cmd` removes those and the startup entry, keeping the data folder.
+6. **Done differently** (Fuzen's choice, 2026-12-08): the existing `Scripts\Terminal Control Center - Build-Portable.cmd` is the install, into `D:\Apps\Fuzen\Terminal Control Center`, and adds the Start menu shortcut; `Scripts\Uninstall.cmd` is as below. As first planned: `Scripts\Install.cmd`, after `Apps\Icon Picker\Scripts\Install.cmd`: builds the release exe, asks before closing a running copy (its runs would end), copies the exe to `%LocalAppData%\Programs\Terminal Control Center`, makes a Start menu shortcut, and starts it. `Scripts\Uninstall.cmd` removes those and the startup entry, keeping the data folder.
 7. Replace the placeholder icon if Fuzen has provided one.
 8. Finish `FEATURES.md`, `DESIGN.md`, `AGENTS.md` and the Koma checks; in `TODO.md`, tick nothing (its items are all after v1); set PROJECT.md aside as the original spec, as Tsundoku's `AGENTS.md` introduction does.
 9. Version `0.1.0`: a minor release that folds the `0.0.x` entries, per the workspace's changelog rule.

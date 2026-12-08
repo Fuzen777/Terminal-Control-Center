@@ -84,3 +84,78 @@ export function shortcutKeys(shortcut: Shortcut): string[] {
 export function inTerminal(target: unknown): boolean {
   return target instanceof Element && target.closest(".xterm") !== null
 }
+
+/** A key press, as the window's shortcuts read it. */
+export interface KeyPress {
+  keyCode: number
+  key: string
+  ctrlKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+  metaKey: boolean
+}
+
+/** What the window's own shortcuts do (DESIGN.md → Keyboard). */
+export type WindowShortcut =
+  | "focusSearch"
+  | "nextRun"
+  | "previousRun"
+  | "togglePanel"
+  | "findInTerminal"
+  | "closeRun"
+
+const VK_TAB = 9
+const VK_F = 70
+const VK_J = 74
+const VK_W = 87
+
+/**
+ * Whether a key press in a terminal belongs to the app rather than to the script: Ctrl+Tab and any chord of Ctrl and
+ * Shift. Everything else (Ctrl+C, Ctrl+R, Ctrl+L, Ctrl+D…) reaches the script.
+ */
+export function belongsToApp(press: KeyPress): boolean {
+  if (!press.ctrlKey || press.altKey || press.metaKey) return false
+  return press.shiftKey || press.keyCode === VK_TAB
+}
+
+/** The window's shortcut a key press makes, read by virtual key; null for any other key. */
+export function windowShortcut(press: KeyPress, inATerminal: boolean): WindowShortcut | null {
+  if (!press.ctrlKey || press.altKey || press.metaKey) return null
+  if (press.keyCode === VK_TAB) return press.shiftKey ? "previousRun" : "nextRun"
+  if (!press.shiftKey) return press.keyCode === VK_F && !inATerminal ? "focusSearch" : null
+  switch (press.keyCode) {
+    case VK_J:
+      return "togglePanel"
+    case VK_F:
+      return inATerminal ? "findInTerminal" : null
+    case VK_W:
+      return inATerminal ? "closeRun" : null
+    default:
+      return null
+  }
+}
+
+/**
+ * Whether a key press types a character that should go to the search instead: one character, without Ctrl, Alt or
+ * Win (AltGr, which is Ctrl and Alt together, types too), and not Space, which a list leaves alone.
+ */
+export function typesIntoSearch(press: KeyPress): boolean {
+  if (press.metaKey || press.ctrlKey !== press.altKey) return false
+  return [...press.key].length === 1 && press.key !== " "
+}
+
+/** The run after (`step` 1) or before (`step` -1) the shown one, going round; null without runs. */
+export function neighborRun<Run>(runs: readonly Run[], shown: Run | null, step: 1 | -1): Run | null {
+  if (runs.length === 0) return null
+  const position = shown === null ? -1 : runs.indexOf(shown)
+  if (position === -1) return step === 1 ? runs[0] : runs[runs.length - 1]
+  return runs[(position + step + runs.length) % runs.length]
+}
+
+/** The window's shortcuts as tooltips show them. */
+export const SHORTCUT_KEYS = {
+  focusSearch: "Ctrl+F",
+  togglePanel: "Ctrl+Shift+J",
+  findInTerminal: "Ctrl+Shift+F",
+  closeRun: "Ctrl+Shift+W",
+} as const

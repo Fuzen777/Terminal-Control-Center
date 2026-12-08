@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "accent-presets-and-custom-color",
+  "title": "Accent Presets and Custom Color",
+  "steps": "1. Settings → Appearance → Accent Color: click each preset swatch (Blue, Indigo, Teal, Green, Amber, Rose, Purple).\n2. Click the last swatch (pipette, Custom Color…): Windows' color dialog opens. Pick a color, OK.\n3. Open it again and Cancel.\n4. For each, look at a primary button (Settings → Roots → Add Folder…), a keyboard focus ring (Tab onto a button) and a favorite star in the list.\n\nAlready checked by Claude: every preset sets its own fill (`data-accent` and `--color-accent-fill` change). Windows' color dialog couldn't be driven by script.",
+  "expected": "Each accent colors primary buttons, focus rings and the favorite star at once. The custom swatch shows the picked color and becomes the accent; Cancel changes nothing. The choice survives a restart.",
+  "tasks": [
+    "TCC-009"
+  ],
+  "runs": [],
+  "created_at": "2026-12-08T12:44:01Z",
+  "updated_at": "2026-12-08T12:44:01Z"
+}

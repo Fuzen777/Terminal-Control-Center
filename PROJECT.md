@@ -3,6 +3,9 @@ type: General Documentation
 ---
 # Terminal Control Center
 
+> [!note]
+> The original v1 spec, kept as it was written. v1 shipped as 0.1.0 on 2026-12-08; [FEATURES](./FEATURES.md) says what the app does now, and [AGENTS](./AGENTS.md) how it is built.
+
 > [!abstract]
 > A Windows tray app (Tauri 2) that lists every script and task found under the folders it is given (PowerShell, batch, registry files, npm scripts and more), says what each one does from the script's own header comment, and runs them in terminals inside its own window. A global shortcut shows it; Favorites, Recent and Most Used keep the common ones one keystroke away.
 

@@ -499,6 +499,7 @@ export function EntriesView({
       ) : shown.length > 0 ? (
         <ul
           id="entry-list"
+          data-type-to-search
           role="listbox"
           tabIndex={0}
           aria-label={strings.entries.list}

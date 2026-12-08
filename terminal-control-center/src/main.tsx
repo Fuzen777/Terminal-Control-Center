@@ -2,18 +2,22 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { App } from "./App"
-import { getAppInfo, queryKeys } from "./api"
+import { appearanceOptions, getAppInfo, queryKeys } from "./api"
 import { limitPageMenu } from "./shortcuts"
 import { configureTerminals } from "./terminals"
+import { applyAppearance } from "./theme"
 import "./index.css"
 
 const queryClient = new QueryClient()
 
-// Read before the first render: the page's background depends on whether the window has Mica.
-const appInfo = await getAppInfo()
+// Read before the first render: the page's background depends on whether the window has Mica, its colors on the theme
+// and accent picked in Settings → Appearance.
+const [appInfo, appearance] = await Promise.all([getAppInfo(), appearanceOptions()])
 queryClient.setQueryData(queryKeys.appInfo, appInfo)
+queryClient.setQueryData(queryKeys.appearance, appearance)
 document.documentElement.dataset.backdrop = appInfo.hasMicaBackdrop ? "mica" : "solid"
 configureTerminals(appInfo.windowsBuild)
+applyAppearance(appearance)
 
 limitPageMenu()
 

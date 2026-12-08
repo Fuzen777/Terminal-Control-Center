@@ -22,6 +22,13 @@ export const strings = {
     restore: "Restore",
     /** The line between the list and the panel, which drags to resize it. */
     resize: "Resize",
+    /** Find in the shown run's output. */
+    find: "Find in Output",
+    findPlaceholder: "Find in Output…",
+    noMatches: "No Matches",
+    previousMatch: "Previous Match",
+    nextMatch: "Next Match",
+    closeFind: "Close Find",
     running: "Running",
     succeeded: "Succeeded",
     failed: (exitCode: number | null) => (exitCode === null ? "Failed" : `Failed with Exit Code ${exitCode}`),
@@ -59,10 +66,6 @@ export const strings = {
     sidebar: "Entries",
     /** The views' tabs, as screen readers name them. */
     views: "Views",
-  },
-  shortcuts: {
-    /** A control's hover text with its shortcut: "Settings (Ctrl+,)". */
-    withKeys: (label: string, keys: string) => `${label} (${keys})`,
   },
   undoToast: {
     undo: "Undo",
@@ -368,6 +371,26 @@ export const strings = {
       unknownRoot: "This folder was already removed.",
       notSaved: "Couldn't save the settings. Try again.",
     },
+  },
+  /** Settings → Appearance: the theme and the accent, each taken at once. */
+  appearance: {
+    title: "Appearance",
+    theme: "Theme",
+    themeHint: "Auto follows Windows' own light or dark mode.",
+    themes: { auto: "Auto", light: "Light", dark: "Dark" },
+    accent: "Accent Color",
+    accentHint: "Colors primary buttons, focus rings, links and the favorite star.",
+    accents: {
+      blue: "Blue",
+      indigo: "Indigo",
+      teal: "Teal",
+      green: "Green",
+      amber: "Amber",
+      rose: "Rose",
+      purple: "Purple",
+      custom: "Custom Color…",
+    },
+    notSaved: "Couldn't save the setting. Try again.",
   },
   /** Settings → Sources: each script type on or off. */
   sources: {

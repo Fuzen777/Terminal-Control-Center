@@ -5,6 +5,7 @@ import { WebglAddon } from "@xterm/addon-webgl"
 import "@xterm/xterm/css/xterm.css"
 import { attachRun, detachRun, resizeRun, writeRun } from "./api"
 import type { RunId } from "./bindings/RunId"
+import { belongsToApp } from "./shortcuts"
 import { terminalTheme } from "./terminalTheme"
 
 /*
@@ -56,9 +57,14 @@ export function configureTerminals(build: number) {
       else if (entry.opened) void attach(run, entry)
     }
   })
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-    for (const { terminal } of runTerminals.values()) terminal.options.theme = terminalTheme()
-  })
+  // Under Auto, Windows switching between light and dark restyles them too.
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", restyleTerminals)
+}
+
+/** Gives every terminal the palette of the theme now shown, after the theme changed. */
+export function restyleTerminals() {
+  const theme = terminalTheme()
+  for (const { terminal } of runTerminals.values()) terminal.options.theme = theme
 }
 
 function monospaceFont(): string {
@@ -99,10 +105,12 @@ function create(run: RunId): RunTerminal {
 }
 
 /**
- * Whether xterm.js handles a key itself. Ctrl+C with text selected and Ctrl+V are left to the WebView, whose copy and
- * paste xterm.js then handles; Ctrl+C without a selection reaches the program and interrupts it.
+ * Whether xterm.js handles a key itself. The app's own chords (Ctrl+Tab, Ctrl+Shift and a key) go on to the window's
+ * shortcuts. Ctrl+C with text selected and Ctrl+V are left to the WebView, whose copy and paste xterm.js then handles;
+ * Ctrl+C without a selection reaches the program and interrupts it.
  */
 function keepsKey(event: KeyboardEvent, terminal: Terminal): boolean {
+  if (belongsToApp(event)) return false
   if (event.type !== "keydown") return true
   const ctrlAlone = event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey
   if (!ctrlAlone) return true
@@ -194,6 +202,21 @@ export function disposeTerminal(run: RunId) {
   entry.terminal.dispose()
   entry.element.remove()
   runTerminals.delete(run)
+}
+
+/**
+ * Selects the next match of `text` in the run's output, after the current one (`forward`) or before it, going round;
+ * `incremental` keeps the current match while it still matches, as the text is typed. False when nothing matches.
+ */
+export function findInTerminal(run: RunId, text: string, forward: boolean, incremental = false): boolean {
+  const entry = runTerminals.get(run)
+  if (!entry || text === "") return false
+  return forward ? entry.search.findNext(text, { incremental }) : entry.search.findPrevious(text)
+}
+
+/** Ends a find: the match is no longer selected. */
+export function endTerminalFind(run: RunId) {
+  runTerminals.get(run)?.terminal.clearSelection()
 }
 
 /** Puts the keyboard in the run's terminal. */

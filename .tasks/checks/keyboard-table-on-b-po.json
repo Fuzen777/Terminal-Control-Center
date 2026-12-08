@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "keyboard-table-on-b-po",
+  "title": "Keyboard Table on BÉPO",
+  "steps": "On your own layout, in the installed app with two or three run tabs:\n1. Click a row, type a few letters (including an accented one and an AltGr character): they go to the search.\n2. Ctrl+F from the list or Settings: the search is focused.\n3. Ctrl+Tab and Ctrl+Shift+Tab, from the list and from inside a terminal: the tabs cycle both ways.\n4. Ctrl+Shift+J: the panel collapses and expands.\n5. Click in a terminal, Ctrl+Shift+F: Find in Output opens; Enter and Shift+Enter move between matches; Escape closes it and the window stays.\n6. In a finished run's terminal, Ctrl+Shift+W closes its tab; in a running one it does nothing.\n7. Hover Collapse, Close and the search button over the terminal: their tooltips show the keys.\n\nAlready checked by Claude with simulated keys (virtual key codes) in the development build: all of the above, 29 scripted checks.",
+  "expected": "Every shortcut works by key position on BÉPO, never by the character it types. AltGr characters type into the search rather than triggering anything.",
+  "tasks": [
+    "TCC-009"
+  ],
+  "runs": [],
+  "created_at": "2026-12-08T12:44:02Z",
+  "updated_at": "2026-12-08T12:44:02Z"
+}

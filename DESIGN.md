@@ -10,11 +10,11 @@ type: Agent Instructions
 
 | Declaration | Choice |
 | --- | --- |
-| Signature color | Blue: Fill `#155dfc`, Text `#51a2ff`. Settings → Appearance → Accent Color as in Tsundoku, with Blue as the default (M8) |
+| Signature color | Blue: Fill `#155dfc`, Text `#51a2ff`, the default of Settings → Appearance → Accent Color, which also offers Tsundoku's Indigo, Teal, Green, Amber, Rose and Purple, and a custom color |
 | Density | Compact |
 | Icon set | lucide |
 | Touch support | No |
-| Themes | Dark and light, following Windows by default, as in Tsundoku: the tokens carry both |
+| Themes | Dark and light, following Windows by default (Settings → Appearance → Theme), as in Tsundoku: the tokens carry both |
 | Deviations | Tsundoku's Windows 11 layout (Mica, title bar drawn by the app), with its translucent layers rather than the shared neutral ladder. The terminal's ANSI colors are the script's own output, not design tokens; it has one palette per theme |
 
 ---
@@ -40,6 +40,7 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 | Text Primary, Secondary, Muted | `--color-fg`, `--color-fg-secondary`, `--color-fg-muted` | Primary text; supporting details; labels, empty states and placeholders |
 | Signature Text | `--color-accent`, `--color-accent-hover` | `light-dark(#1447e6, #51a2ff)`: focus outlines, the current navigation item's pill, links, the favorite star |
 | Signature Fill | `--color-accent-fill`, `--color-accent-fill-hover`, `--color-on-accent` | `#155dfc`, under white text: primary buttons, the selected segment, count badges |
+| Tooltip | `--color-tooltip`, `--color-on-tooltip`, `--color-on-tooltip-soft`, `--color-tooltip-key` | The tooltip's chip (`#2b2b2b` in light, `#404040` in dark), its text, its later lines, and a shortcut's key caps |
 | Error | `--color-danger`, `--color-danger-fill`, `--color-danger-fill-hover`, `--color-on-danger` | Errors, a failed run, destructive actions |
 | Close | `--color-close`, `--color-close-pressed`, `--color-on-close` | The title bar's Close under the pointer: Windows' own red |
 | Warning | `--color-warning` | Warnings that don't block |
@@ -47,6 +48,10 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 
 > [!tip]
 > When one color would serve two distinct roles, add a token rather than sharing one.
+
+### Accents
+
+Each accent is a `[data-accent]` block in `index.css` setting the four Signature tokens, light and dark. `theme.ts` puts `data-accent` on `<html>`; each swatch in the picker carries its own, so it shows its color whichever accent is on. Blue repeats the `@theme` values. Custom derives the four from `--accent-custom` in OKLCH, keeping its hue and some of its chroma at fixed lightnesses, so white text on it reads as on the presets.
 
 ---
 
@@ -84,6 +89,7 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 - Sources, under the roots: a hint in 12 px Text Muted, then one `Card` whose rows are split by hairlines: the type's icon in Text Muted, a checkbox labelled with the type's name, and on the right its entry count (or Off) in 12 px Text Muted with tabular figures.
 - Background, under the sources: one `Card` with Shortcut (a read-only text field that, focused, shows Press the Keys and the modifiers held, then the chord written `Ctrl+Shift+T`; Clear, `ghost`, beside it; a refusal as a `danger` `StatusMessage` under it; its hint in 12 px Text Muted) and Start with Windows (a checkbox, disabled in development builds with the reason as its hint).
 - The first steps' card sits above the entry list once a folder exists: a semibold title and a Text Secondary sentence, then the shortcut field with Skip (`ghost`), then Start with Windows (`primary`) beside Skip.
+- Appearance, under Background: one `Card` with Theme (a `SegmentedControl`: Auto, Light, Dark) and Accent Color (a `radiogroup` of 28 px round swatches in each accent's fill, the selected one with a check and a Text Secondary ring; the last is Custom Color…, a pipette until it is picked). Each is a `Field` with its hint under it.
 - Run Mode in the details is a segmented control; a mode the entry can't use is disabled with its reason as hover text (Elevated: Coming Later; Terminal on an AutoHotkey script: Not for This Type). A Detached run's status is `CircleArrowOutUpRight` in Text Muted, labelled Started.
 
 ## App Icon
@@ -95,4 +101,14 @@ A placeholder until Fuzen provides one: a `>_` prompt in the signature blue on a
 - Along the bottom of the content layer, under a Border, shown once there is a run. Its top edge drags to resize it (120 px at least, leaving 120 px above); its state is kept in `localStorage`.
 - A 40 px bar: the run tabs on the left, then the shown run's actions (Stop while it runs; Rerun and Close once it ended), Collapse or Expand, and Maximize or Restore (`aria-pressed`). All are `ghost` icon buttons.
 - A tab is the run's state icon (a spinning loader; a green check; a red cross, with its exit code in the hover text; a muted stop sign), its title in 12 px (monospace for a command line typed in development, since it's code), and its duration in tabular figures. The selected tab takes the Control fill and Text Primary, as hovered tabs do.
-- The terminal is Cascadia Mono 13 px over a transparent background, so the content layer shows through. Its palette is One Half Dark or One Half Light (`src/terminalTheme.ts`), the programs' colors rather than the app's.
+- The terminal is Cascadia Mono 13 px over a transparent background, so the content layer shows through. Its palette is One Half Dark or One Half Light (`src/terminalTheme.ts`), the programs' colors rather than the app's, and changes with the theme.
+- Find in Output (`Search`, a `ghost` icon button before the run's actions) turns into the find bar in the panel's bar: No Matches in 12 px Text Muted when nothing matches, a 28 px field 192 px wide, Previous Match and Next Match (`ArrowUp`, `ArrowDown`) and Close Find (`X`), set apart from the run's actions by a hairline.
+- Collapse or Expand, Close and Find in Output show their shortcut in their tooltip.
+
+## Tooltips
+
+`Tooltip` follows the workspace's Tooltips section: a `--color-tooltip` chip with 12 px text, 8 px corners, no border, a shadow and an arrow pointing at its element; under it, or over it when there's no room. It centers on an element narrower than itself and starts at the left edge of a wider one. A label's later lines are `--color-on-tooltip-soft`; a shortcut follows as key caps on `--color-tooltip-key`. With `onlyWhenTruncated`, it shows only while its element is cut short. No component uses a native `title`.
+
+## Keyboard
+
+The window's shortcuts are matched by virtual key in `shortcuts.ts` (`windowShortcut`, `belongsToApp`, `typesIntoSearch`); FEATURES.md → Keyboard lists them. A terminal keeps every key but Ctrl+Tab and Ctrl+Shift chords. Escape in a field that reverts, a menu, a dialog or the find bar stops there.

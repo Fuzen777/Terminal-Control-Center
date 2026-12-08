@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "shell-keys-reach-a-terminal",
+  "title": "Shell Keys Reach a Terminal",
+  "steps": "1. Run an interactive shell in a tab (a custom command `pwsh -NoLogo`, or the development build's command field with `pwsh`).\n2. Type a few commands, then Ctrl+R (reverse search), Ctrl+L (clear), Ctrl+C on a running `ping -t 127.0.0.1`, and Ctrl+D or `exit`.\n3. Also try Ctrl+F in the terminal.\n\nAlready checked by Claude: Ctrl+C stops `ping` in a terminal; unit tests confirm Ctrl+C, R, L, D and F aren't taken by the app in a terminal.",
+  "expected": "Each key does what the shell does with it: the app takes none of them, and Ctrl+F stays in the terminal rather than jumping to the search.",
+  "tasks": [
+    "TCC-009"
+  ],
+  "runs": [],
+  "created_at": "2026-12-08T12:44:02Z",
+  "updated_at": "2026-12-08T12:44:02Z"
+}

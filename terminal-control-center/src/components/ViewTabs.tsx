@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react"
 import type { LucideIcon } from "lucide-react"
 import { strings } from "../strings"
 import { classes } from "./styles"
+import { Tooltip } from "./Tooltip"
 
 /** A view, as its tab shows it. */
 export interface NavItem<ViewId extends string = string> {
@@ -96,24 +97,25 @@ interface ViewTabProps<ViewId extends string> {
 function ViewTab<ViewId extends string>({ item, selected, count, onSelect }: ViewTabProps<ViewId>) {
   const Icon = item.icon
   return (
-    <button
-      type="button"
-      aria-current={selected ? "page" : undefined}
-      title={item.keys ? strings.shortcuts.withKeys(item.label, item.keys) : item.label}
-      onClick={() => onSelect(item.id)}
-      className={classes(
-        "flex h-9 shrink-0 items-center gap-2 rounded-md px-3 transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-        selected ? "text-fg" : "text-fg-secondary hover:bg-input hover:text-fg",
-      )}
-    >
-      <Icon size={16} />
-      {/* Under 52 rem, the icons alone. */}
-      <span className="@max-[52rem]:sr-only">{item.label}</span>
-      {count !== undefined && count > 0 && (
-        <span className="min-w-5 rounded-full bg-accent-fill px-1.5 text-center text-xs font-medium text-on-accent tabular-nums">
-          {count}
-        </span>
-      )}
-    </button>
+    <Tooltip label={item.label} keys={item.keys}>
+      <button
+        type="button"
+        aria-current={selected ? "page" : undefined}
+        onClick={() => onSelect(item.id)}
+        className={classes(
+          "flex h-9 shrink-0 items-center gap-2 rounded-md px-3 transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+          selected ? "text-fg" : "text-fg-secondary hover:bg-input hover:text-fg",
+        )}
+      >
+        <Icon size={16} />
+        {/* Under 52 rem, the icons alone. */}
+        <span className="@max-[52rem]:sr-only">{item.label}</span>
+        {count !== undefined && count > 0 && (
+          <span className="min-w-5 rounded-full bg-accent-fill px-1.5 text-center text-xs font-medium text-on-accent tabular-nums">
+            {count}
+          </span>
+        )}
+      </button>
+    </Tooltip>
   )
 }

@@ -46,6 +46,12 @@
   --color-close: light-dark(#c42b1c, #c42b1c);
   --color-close-pressed: light-dark(rgb(196 43 28 / 0.9), rgb(196 43 28 / 0.9));
   --color-on-close: light-dark(#ffffff, #ffffff);
+  /* Tooltips: a solid chip a step above the window, so it can't pass for Windows' own tooltip (workspace DESIGN.md →
+     Tooltips); its softer lines, and the key caps of a shortcut */
+  --color-tooltip: light-dark(#2b2b2b, #404040);
+  --color-on-tooltip: light-dark(#ffffff, #f5f5f5);
+  --color-on-tooltip-soft: light-dark(rgb(255 255 255 / 0.75), #c4c4c4);
+  --color-tooltip-key: light-dark(rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.12));
   /* Behind a modal (DESIGN.md → Modals). */
   --color-backdrop: rgb(0 0 0 / 0.6);
   /* Needs attention without blocking */
@@ -89,8 +95,73 @@
   color-scheme: light dark;
 }
 
+/* Settings → Appearance's accents (data-accent, set on <html> by theme.ts, and on each of the picker's swatches). Blue
+   repeats the values above, so a swatch shows it whichever accent the page has. */
+[data-accent="blue"] {
+  --color-accent: light-dark(#1447e6, #51a2ff);
+  --color-accent-hover: light-dark(#193cb8, #8ec5ff);
+  --color-accent-fill: light-dark(#155dfc, #155dfc);
+  --color-accent-fill-hover: light-dark(#1447e6, #2b7fff);
+}
+/* A color picked in Settings: theme.ts sets --accent-custom on <html>; its hue and some of its chroma are kept at set
+   lightnesses, so text on it and it on the background read as well as the presets. */
+[data-accent="custom"] {
+  --color-accent: light-dark(
+    oklch(from var(--accent-custom) 0.46 min(c, 0.15) h),
+    oklch(from var(--accent-custom) 0.76 min(c, 0.12) h)
+  );
+  --color-accent-hover: light-dark(
+    oklch(from var(--accent-custom) 0.4 min(c, 0.15) h),
+    oklch(from var(--accent-custom) 0.82 min(c, 0.1) h)
+  );
+  --color-accent-fill: light-dark(
+    oklch(from var(--accent-custom) 0.46 min(c, 0.15) h),
+    oklch(from var(--accent-custom) 0.5 min(c, 0.14) h)
+  );
+  --color-accent-fill-hover: light-dark(
+    oklch(from var(--accent-custom) 0.4 min(c, 0.15) h),
+    oklch(from var(--accent-custom) 0.55 min(c, 0.14) h)
+  );
+}
+[data-accent="indigo"] {
+  --color-accent: light-dark(#165e83, #79b4da);
+  --color-accent-hover: light-dark(#124d6c, #93c3e3);
+  --color-accent-fill: light-dark(#165e83, #236e98);
+  --color-accent-fill-hover: light-dark(#124d6c, #2a7aa8);
+}
+[data-accent="teal"] {
+  --color-accent: light-dark(#0f6b6b, #5cc4c0);
+  --color-accent-hover: light-dark(#0b5757, #7ed3cf);
+  --color-accent-fill: light-dark(#0f6b6b, #167570);
+  --color-accent-fill-hover: light-dark(#0b5757, #1b8580);
+}
+[data-accent="green"] {
+  --color-accent: light-dark(#2e6b31, #8cc98f);
+  --color-accent-hover: light-dark(#245627, #a6d6a8);
+  --color-accent-fill: light-dark(#2e6b31, #2f7536);
+  --color-accent-fill-hover: light-dark(#245627, #36843e);
+}
+[data-accent="amber"] {
+  --color-accent: light-dark(#875400, #e0b062);
+  --color-accent-hover: light-dark(#6e4400, #e8c283);
+  --color-accent-fill: light-dark(#875400, #8f5c00);
+  --color-accent-fill-hover: light-dark(#6e4400, #9e6700);
+}
+[data-accent="rose"] {
+  --color-accent: light-dark(#a3324f, #ee8fa6);
+  --color-accent-hover: light-dark(#86283f, #f3aabb);
+  --color-accent-fill: light-dark(#a3324f, #a03652);
+  --color-accent-fill-hover: light-dark(#86283f, #b0405e);
+}
+[data-accent="purple"] {
+  --color-accent: light-dark(#5b3a9a, #b39ae6);
+  --color-accent-hover: light-dark(#4a2f7f, #c4b0ec);
+  --color-accent-fill: light-dark(#5b3a9a, #6243a8);
+  --color-accent-fill-hover: light-dark(#4a2f7f, #6d4db8);
+}
+
 /* Light or Dark picks one side of every light-dark(); without data-theme both stay, so the UI follows Windows.
-   Settings → Appearance sets it (M8). */
+   Settings → Appearance sets it (src/theme.ts). */
 :root[data-theme="light"] {
   color-scheme: light;
 }

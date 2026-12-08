@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import type { Entry } from "./bindings/Entry"
 import type { RunRequest } from "./bindings/RunRequest"
+import type { RunId } from "./bindings/RunId"
 import type { RunStart } from "./bindings/RunStart"
 import { Settings } from "lucide-react"
 import type { AppInfo } from "./bindings/AppInfo"
@@ -19,7 +20,7 @@ import { DetailsDockContext } from "./detailsDock"
 import { usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
 import { entryTitle } from "./search"
-import { inTerminal } from "./shortcuts"
+import { inTerminal, isTextEntry, neighborRun, typesIntoSearch, windowShortcut } from "./shortcuts"
 import { strings } from "./strings"
 import { OfferToastContext, useToasts } from "./undo"
 import { useAddFolder, useConfigErrors, useEntries, useRoots } from "./useLibrary"
@@ -123,45 +124,101 @@ export function App() {
   }, [startedInTray])
 
   // Kept current for the listeners below, which are added once.
-  const latest = useRef({ query, panelLayout, setPanelLayout, setActiveRun: runs.setActiveRun })
+  const latest = useRef({
+    query,
+    panelLayout,
+    setPanelLayout,
+    runs: runs.runs,
+    activeRun: runs.activeRun,
+    setActiveRun: runs.setActiveRun,
+  })
   useEffect(() => {
-    latest.current = { query, panelLayout, setPanelLayout, setActiveRun: runs.setActiveRun }
+    latest.current = {
+      query,
+      panelLayout,
+      setPanelLayout,
+      runs: runs.runs,
+      activeRun: runs.activeRun,
+      setActiveRun: runs.setActiveRun,
+    }
   })
 
   useEffect(() => {
-    // The shortcut brought the window forward: the search takes the focus, its text selected to be typed over.
-    const listeningForSearch = onFocusSearch(() => {
+    /** Puts the keyboard in the search, its text selected to be typed over, going to the list first from Settings. */
+    const focusSearch = () => {
       setView("entries")
       requestAnimationFrame(() => {
         searchField.current?.focus()
         searchField.current?.select()
       })
-    })
-    // A run picked in the tray's menu: its tab, with the panel open.
-    const listeningForRuns = onShowRun((run) => {
+    }
+    /** Shows a run's tab, opening the panel if it was collapsed. */
+    const showRun = (run: RunId) => {
       const { panelLayout, setPanelLayout, setActiveRun } = latest.current
       setActiveRun(run)
       if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
-    })
-    // Escape that nothing in the window took (a menu, a dialog, the list's selection): a search is cleared first, then
-    // the window hides to the tray. Never from a terminal, whose keys are its script's.
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || inTerminal(event.target)) return
+    }
+    /** The window's shortcuts (DESIGN.md → Keyboard): what a menu, a dialog, a field or a terminal didn't take. */
+    const runShortcut = (event: KeyboardEvent): boolean => {
+      const { panelLayout, setPanelLayout, runs, activeRun } = latest.current
+      switch (windowShortcut(event, inTerminal(event.target))) {
+        case "focusSearch":
+          focusSearch()
+          return true
+        case "nextRun":
+        case "previousRun": {
+          const ids = runs.map(({ id }) => id)
+          const next = neighborRun(ids, activeRun, event.shiftKey ? -1 : 1)
+          if (next !== null) showRun(next)
+          return true
+        }
+        case "togglePanel":
+          if (runs.length > 0) setPanelLayout({ ...panelLayout, collapsed: !panelLayout.collapsed, maximized: false })
+          return true
+        default:
+          // Find and Close belong to the terminal, which takes them itself (`TerminalPanel`).
+          return false
+      }
+    }
+    /** A character typed in the list or the sidebar goes to the search, which takes the keyboard. */
+    const typeIntoSearch = (event: KeyboardEvent): boolean => {
+      const target = event.target
+      if (!(target instanceof Element) || !target.closest("[data-type-to-search]") || isTextEntry(target)) return false
+      if (!typesIntoSearch(event)) return false
+      setView("entries")
+      setQuery(latest.current.query + event.key)
+      requestAnimationFrame(() => searchField.current?.focus())
+      return true
+    }
+
+    // The shortcut brought the window forward: the search takes the focus.
+    const listeningForSearch = onFocusSearch(focusSearch)
+    // A run picked in the tray's menu: its tab, with the panel open.
+    const listeningForRuns = onShowRun(showRun)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return
+      if (runShortcut(event) || typeIntoSearch(event)) {
+        event.preventDefault()
+        return
+      }
+      // Escape that nothing in the window took (a menu, a dialog, the list's selection): a search is cleared first,
+      // then the window hides to the tray. Never from a terminal, whose keys are its script's.
+      if (event.key !== "Escape" || inTerminal(event.target)) return
       if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
-      if (document.querySelector('[aria-modal="true"]')) return
       if (latest.current.query !== "") setQuery("")
       else void hideMainWindow()
     }
-    window.addEventListener("keydown", onEscape)
+    window.addEventListener("keydown", onKeyDown)
     return () => {
-      window.removeEventListener("keydown", onEscape)
+      window.removeEventListener("keydown", onKeyDown)
       for (const listening of [listeningForSearch, listeningForRuns]) void listening.then((unlisten) => unlisten())
     }
   }, [])
 
   return (
     <div className="grid h-full grid-cols-[auto_minmax(0,1fr)]">
-      <div className="flex h-full min-h-0 w-60 flex-col">
+      {/* A character typed here goes to the search (`typeIntoSearch`). */}
+      <div data-type-to-search className="flex h-full min-h-0 w-60 flex-col">
         <div data-tauri-drag-region="deep" className="flex h-14 shrink-0 items-center">
           <div className="min-w-0 flex-1">
             <AppTitle />
@@ -197,13 +254,15 @@ export function App() {
         </div>
         <main className="flex min-h-0 flex-1 flex-col rounded-tl-lg border-t border-l border-line bg-surface">
           <DetailsDockContext value={detailsDock}>
-            <div
-              hidden={panelShown && panelLayout.maximized}
-              className="relative min-h-0 flex-1"
-            >
+            <div hidden={panelShown && panelLayout.maximized} className="relative min-h-0 flex-1">
               <OfferToastContext value={toasts.show}>
                 {view === "settings" ? (
-                  <SettingsView roots={roots} onAddFolder={() => void addFolder()} adding={adding} addError={addError} />
+                  <SettingsView
+                    roots={roots}
+                    onAddFolder={() => void addFolder()}
+                    adding={adding}
+                    addError={addError}
+                  />
                 ) : (
                   <EntriesView
                     roots={roots}

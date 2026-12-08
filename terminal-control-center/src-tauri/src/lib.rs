@@ -1,5 +1,6 @@
 //! The Tauri app: the window, the plugins, and the commands that expose `tcc_core` to the UI.
 
+mod appearance;
 mod background;
 mod config;
 mod entries;
@@ -160,6 +161,9 @@ pub fn run() {
             library.start_watching();
             library.refresh_all_in_background();
             background::start(app.handle(), &library.settings.get().background);
+            // The saved theme, while the window is still hidden, so its title bar, Mica and the WebView match from the
+            // first frame. A window left in Windows' theme is still usable, so a failure doesn't stop the app.
+            let _ = appearance::apply_theme(&window, library.settings.get().appearance.theme);
             app.manage(library);
             // Without a tray icon the window could never come back once hidden, so closing it then quits (below).
             let tray_shown = tray::show(app.handle()).is_ok();
@@ -225,6 +229,9 @@ pub fn run() {
             background::background_options,
             background::save_background_options,
             background::change_shortcut,
+            appearance::appearance_options,
+            appearance::save_appearance_options,
+            appearance::pick_color,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

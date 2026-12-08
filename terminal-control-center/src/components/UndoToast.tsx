@@ -6,6 +6,7 @@ import type { ShownToast } from "../undo"
 import { Button } from "./Button"
 import { IconButton } from "./IconButton"
 import { StatusMessage } from "./StatusMessage"
+import { Tooltip } from "./Tooltip"
 
 /** How long the toast stays while the pointer and the keyboard are elsewhere. */
 const SHOWN_FOR_MS = 8000
@@ -92,9 +93,9 @@ function Toast({ offer, onClose }: ToastProps) {
         </div>
       ) : (
         <>
-          <p className="min-w-0 truncate" title={message}>
-            {message}
-          </p>
+          <Tooltip label={message} onlyWhenTruncated className="flex min-w-0">
+            <p className="min-w-0 truncate">{message}</p>
+          </Tooltip>
           {action && (
             <Button size="sm" loading={running} onClick={runAction}>
               {action.label}

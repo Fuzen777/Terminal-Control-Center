@@ -6,6 +6,7 @@ import type { RunMode } from "../bindings/RunMode"
 import { strings } from "../strings"
 import { Checkbox, TextInput } from "./Field"
 import { SegmentedControl } from "./SegmentedControl"
+import { Tooltip } from "./Tooltip"
 
 /** The run modes, in their segmented control's order. */
 const RUN_MODES: readonly RunMode[] = ["terminal", "detached", "elevated"]
@@ -134,24 +135,25 @@ function SavedTextField({ label, value, placeholder, hint, monospace = false, on
       <label htmlFor={id} className="text-fg-muted">
         {label}
       </label>
-      <TextInput
-        id={id}
-        value={typed}
-        placeholder={placeholder}
-        title={hint}
-        onChange={(event) => setTyped(event.target.value)}
-        onBlur={() => {
-          if (typed.trim() !== value.trim()) onSave(typed)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur()
-          if (event.key === "Escape" && typed !== value) {
-            event.stopPropagation()
-            setTyped(value)
-          }
-        }}
-        className={monospace ? "h-7 font-mono text-xs" : "h-7 text-xs"}
-      />
+      <Tooltip label={hint ?? ""} className="flex min-w-0">
+        <TextInput
+          id={id}
+          value={typed}
+          placeholder={placeholder}
+          onChange={(event) => setTyped(event.target.value)}
+          onBlur={() => {
+            if (typed.trim() !== value.trim()) onSave(typed)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur()
+            if (event.key === "Escape" && typed !== value) {
+              event.stopPropagation()
+              setTyped(value)
+            }
+          }}
+          className={monospace ? "h-7 font-mono text-xs" : "h-7 text-xs"}
+        />
+      </Tooltip>
     </>
   )
 }

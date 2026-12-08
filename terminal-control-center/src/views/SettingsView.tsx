@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import type { Root } from "../bindings/Root"
 import type { RootChanges } from "../bindings/RootChanges"
 import { queryKeys, removeRoot, updateRoot } from "../api"
+import { AppearanceSection } from "../components/AppearanceSection"
 import { BackgroundSection } from "../components/BackgroundSection"
 import { Button } from "../components/Button"
 import { Card } from "../components/Card"
@@ -14,6 +15,7 @@ import { Section } from "../components/Section"
 import { SourcesSettings } from "../components/SourcesSettings"
 import { SegmentedControl } from "../components/SegmentedControl"
 import { StatusMessage } from "../components/StatusMessage"
+import { Tooltip } from "../components/Tooltip"
 import { describeRootError, type ErrorDescription } from "../errors"
 import { strings } from "../strings"
 
@@ -27,7 +29,7 @@ interface SettingsViewProps {
   addError: ErrorDescription | null
 }
 
-/** Settings: the roots, the sources and the background, each saved the moment it changes. */
+/** Settings: the roots, the sources, the background and the appearance, each saved the moment it changes. */
 export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsViewProps) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<ErrorDescription | null>(null)
@@ -70,6 +72,7 @@ export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsV
         </Section>
         <SourcesSettings />
         <BackgroundSection />
+        <AppearanceSection />
       </div>
     </Page>
   )
@@ -118,14 +121,16 @@ function RootCard({ root, onChange, onRemove }: RootCardProps) {
           }}
           className="h-7 w-56 text-sm font-medium"
         />
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-muted select-text" title={root.path}>
-          {root.path}
-        </span>
+        <Tooltip label={root.path} onlyWhenTruncated className="flex min-w-0 flex-1">
+          <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-muted select-text">{root.path}</span>
+        </Tooltip>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
         <Checkbox label={strings.roots.enabled} checked={root.enabled} onChange={(enabled) => onChange({ ...current, enabled })} />
-        <div className="flex items-center gap-2" title={strings.roots.projectDepthHint}>
-          <span>{strings.roots.projectDepth}</span>
+        <div className="flex items-center gap-2">
+          <Tooltip label={strings.roots.projectDepthHint}>
+            <span>{strings.roots.projectDepth}</span>
+          </Tooltip>
           <SegmentedControl
             label={strings.roots.projectDepth}
             options={PROJECT_DEPTHS.map((depth) => ({ value: depth, label: depth }))}

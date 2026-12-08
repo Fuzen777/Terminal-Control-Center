@@ -446,6 +446,34 @@ mod tests {
         assert!(index.snapshot().scanning.is_empty());
     }
 
+    /// The numbers in AGENTS.md → Performance: a first scan of a real folder with an empty cache, then a second one.
+    /// Run in release, with the folder in `TCC_SCAN_ROOT`:
+    /// `cargo test --release -p tcc-core measures_a_real_root -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "reads a real folder, named in TCC_SCAN_ROOT"]
+    fn measures_a_real_root() {
+        let Some(path) = std::env::var_os("TCC_SCAN_ROOT") else {
+            return;
+        };
+        let index = Index::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(CountingListener::default()),
+        );
+        let root = root(std::path::Path::new(&path));
+        for pass in ["empty cache", "warm cache"] {
+            let report = index
+                .rescan(&root, &Sources::default(), &RootConfig::default())
+                .unwrap();
+            println!(
+                "{pass}: {} files, {} parsed, {} entries, in {} ms",
+                report.files,
+                report.parsed,
+                report.entries,
+                report.duration.as_millis()
+            );
+        }
+    }
+
     #[test]
     fn a_second_scan_reads_only_what_changed() {
         let folder = tempfile::tempdir().unwrap();

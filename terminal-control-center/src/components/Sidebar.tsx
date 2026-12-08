@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 import { classes } from "./styles"
+import { Tooltip } from "./Tooltip"
 
 interface SidebarProps {
   /** What the sidebar lists, as screen readers name it. */
@@ -64,10 +65,11 @@ export function SidebarItem({
 }: SidebarItemProps) {
   return (
     <li>
+      {/* The hint, or the label while it's cut short. */}
+      <Tooltip label={hint ?? label} onlyWhenTruncated={hint === undefined} className="flex w-full">
       <button
         type="button"
         aria-current={current ? "location" : undefined}
-        title={hint ?? label}
         onClick={onSelect}
         onContextMenu={onContextMenu}
         // 12 px at the first level, then 16 px a level, so a nested label starts under its parent's.
@@ -81,6 +83,7 @@ export function SidebarItem({
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {count !== undefined && <span className="shrink-0 text-xs font-normal text-fg-muted tabular-nums">{count}</span>}
       </button>
+      </Tooltip>
     </li>
   )
 }

@@ -10,6 +10,7 @@ import { Button } from "./Button"
 import { IconButton } from "./IconButton"
 import { RegistryStatusBadge } from "./RegistryStatusBadge"
 import { classes } from "./styles"
+import { Tooltip } from "./Tooltip"
 
 interface EntryRowProps {
   entry: Entry
@@ -60,18 +61,25 @@ export function EntryRow({
         selected ? "bg-input-hover" : "hover:bg-input",
       )}
     >
-      <span title={providerLabel(entry.provider)} className={classes("shrink-0 text-fg-muted", entry.hidden && "opacity-50")}>
-        <Icon size={16} aria-label={providerLabel(entry.provider)} />
-      </span>
+      <Tooltip label={providerLabel(entry.provider)}>
+        <span className={classes("shrink-0 text-fg-muted", entry.hidden && "opacity-50")}>
+          <Icon size={16} aria-label={providerLabel(entry.provider)} />
+        </span>
+      </Tooltip>
       <div className={classes("min-w-0 flex-1", entry.hidden && "opacity-50")}>
-        <p className="truncate text-sm" title={prefix + entry.name}>
-          <span className="text-fg-secondary">{prefix}</span>
-          <span className="text-fg">{entry.name}</span>
-        </p>
-        {/* Kept when empty, so every row is the same height. */}
-        <p className="min-h-4 truncate text-xs text-fg-muted" title={entry.description || undefined}>
-          {entry.summary}
-        </p>
+        <Tooltip label={prefix + entry.name} onlyWhenTruncated className="flex max-w-full min-w-0">
+          <p className="truncate text-sm">
+            <span className="text-fg-secondary">{prefix}</span>
+            <span className="text-fg">{entry.name}</span>
+          </p>
+        </Tooltip>
+        {/* Kept when empty, so every row is the same height. The full description, when there's more of it. */}
+        <Tooltip
+          label={entry.description !== entry.summary ? entry.description : ""}
+          className="flex max-w-full min-w-0"
+        >
+          <p className="min-h-4 truncate text-xs text-fg-muted">{entry.summary}</p>
+        </Tooltip>
       </div>
       {entry.registryStatus !== null && <RegistryStatusBadge status={entry.registryStatus} />}
       <LastRun entry={entry} now={now} />
@@ -129,12 +137,11 @@ function LastRun({ entry, now }: { entry: Entry; now: number }) {
   const StatusIcon = status.icon
   const when = formatTimeAgo(run.startedAt, now)
   return (
-    <span
-      title={`${strings.entries.lastRun(status.label, when)}\n${strings.entries.runCount(entry.runCount)}`}
-      className="flex shrink-0 items-center gap-1.5 text-xs text-fg-muted tabular-nums"
-    >
-      <StatusIcon size={14} aria-label={status.label} className={classes("shrink-0", status.className)} />
-      {when}
-    </span>
+    <Tooltip label={`${strings.entries.lastRun(status.label, when)}\n${strings.entries.runCount(entry.runCount)}`}>
+      <span className="flex shrink-0 items-center gap-1.5 text-xs text-fg-muted tabular-nums">
+        <StatusIcon size={14} aria-label={status.label} className={classes("shrink-0", status.className)} />
+        {when}
+      </span>
+    </Tooltip>
   )
 }

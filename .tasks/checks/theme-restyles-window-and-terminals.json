@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "theme-restyles-window-and-terminals",
+  "title": "Theme Restyles Window and Terminals",
+  "steps": "1. In the installed app, start a run so a terminal is open (any entry, or a long one such as `ping -t`).\n2. Settings → Appearance → Theme: pick Dark, then Light, then Auto, looking at the whole window each time.\n3. With Auto, switch Windows between light and dark (Settings → Personalization → Colors).\n\nAlready checked by Claude: `data-theme` changes, every open terminal's palette changes (One Half Light / Dark), and Windows draws the window dark (DWM immersive dark mode = 1) under Dark with Windows in light mode.",
+  "expected": "Each choice restyles at once: the content, the title bar area, the Mica tint behind the window and the open terminal's colors all match. Under Auto, the app follows Windows' change without a restart.",
+  "tasks": [
+    "TCC-009"
+  ],
+  "runs": [],
+  "created_at": "2026-12-08T12:44:01Z",
+  "updated_at": "2026-12-08T12:44:01Z"
+}

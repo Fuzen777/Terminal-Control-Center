@@ -20,6 +20,7 @@ import { Modal } from "./Modal"
 import { RegistryStatusBadge } from "./RegistryStatusBadge"
 import { StatusMessage } from "./StatusMessage"
 import { classes } from "./styles"
+import { Tooltip } from "./Tooltip"
 
 interface EntryDetailsProps {
   entry: Entry
@@ -96,9 +97,9 @@ export function EntryDetails({
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-sm font-semibold" title={title}>
-              {title}
-            </h2>
+            <Tooltip label={title} onlyWhenTruncated className="flex min-w-0">
+              <h2 className="truncate text-sm font-semibold">{title}</h2>
+            </Tooltip>
             {entry.registryStatus !== null && <RegistryStatusBadge status={entry.registryStatus} />}
           </div>
           {entry.description && (
@@ -201,12 +202,14 @@ function PastRunLine({ run, now }: { run: PastRun; now: number }) {
   return (
     <li className="flex items-center gap-2 text-xs text-fg-secondary tabular-nums">
       <StatusIcon size={14} aria-label={status.label} className={classes("shrink-0", status.className)} />
-      <span title={new Date(run.startedAt).toLocaleString()}>{formatTimeAgo(run.startedAt, now)}</span>
+      <Tooltip label={new Date(run.startedAt).toLocaleString()}>
+        <span>{formatTimeAgo(run.startedAt, now)}</span>
+      </Tooltip>
       {run.durationMs !== null && <span className="text-fg-muted">{formatDuration(run.durationMs)}</span>}
       {run.arguments && (
-        <span className="min-w-0 truncate font-mono text-fg-muted" title={run.arguments}>
-          {strings.details.withArguments(run.arguments)}
-        </span>
+        <Tooltip label={run.arguments} onlyWhenTruncated className="flex min-w-0">
+          <span className="min-w-0 truncate font-mono text-fg-muted">{strings.details.withArguments(run.arguments)}</span>
+        </Tooltip>
       )}
     </li>
   )
