@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "tray-lists-runs-in-progress",
+  "title": "Tray Lists Runs in Progress",
+  "steps": "1. In the dev build (`Scripts\\Dev.cmd`), run an entry that keeps going (or type `ping -t 127.0.0.1` in the Run with cmd… field).\n2. Hover the tray icon, then right-click it.\n3. Hide the window (Close), then pick the run's item in the tray menu.\n4. Stop the run and open the tray menu again.",
+  "expected": "The tooltip reads \"Terminal Control Center · 1 Run in Progress\". The menu shows Show, the run's tab title, then Quit. Picking the run brings the window back with that tab shown (and the panel expanded if it was collapsed). After Stop, the run's item is gone and the tooltip is just the app's name. Claude couldn't drive the tray from a script, so this is unchecked; the menu's rebuild runs on every run change.",
+  "tasks": [
+    "TCC-008"
+  ],
+  "runs": [],
+  "created_at": "2026-12-08T11:23:54Z",
+  "updated_at": "2026-12-08T11:23:54Z"
+}

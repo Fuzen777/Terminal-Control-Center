@@ -9,7 +9,11 @@ type: Features
 ## Window
 
 - **A Windows 11 window**: Mica, its own title bar with Minimize, Maximize (Snap Layouts on hover) and Close, and its size, position and maximized state kept from one start to the next.
-- **Lives in the tray**: Close hides the window and the app keeps running; the tray icon (a click, or Show in its menu) brings it back, and Quit in its menu exits.
+- **Lives in the tray**: Close, or Escape with nothing left to clear, hides the window and the app keeps running; the tray icon (a click, or Show in its menu) brings it back. Its tooltip counts the runs in progress, its menu lists them (picking one shows its tab), and Quit asks first while runs are in progress, naming them.
+- **Global shortcut**: picked in Settings → Background by pressing it. It brings the window up from any app with the search focused and selected; pressed again, it hides it. Ctrl+Alt chords (AltGr) and chords another app holds are refused.
+- **Start with Windows**: the installed app starts at sign-in, in the tray.
+- **Notifications**: a run that ends while the window is away says so, with how long it took or its exit code; a run you stopped stays quiet.
+- **First steps**: after the first folder, a card offers the shortcut, then Start with Windows, each skippable.
 - **One copy at a time**: starting it again brings the running window to the front.
 
 ## Runs

@@ -82,6 +82,38 @@ export const strings = {
     withArguments: (text: string) => `with ${text}`,
   },
   /** The content layer before any folder is added. */
+  background: {
+    title: "Background",
+    shortcut: "Shortcut",
+    shortcutHint: "Shows the window from any app, with the search ready; pressed again, it hides it.",
+    /** The shortcut field while it waits for keys. */
+    pressKeys: "Press the Keys",
+    /** The shortcut field with no shortcut. */
+    noShortcut: "None",
+    clearShortcut: "Clear",
+    startWithWindows: "Start with Windows",
+    startWithWindowsHint: "Starts in the tray when you sign in.",
+    startWithWindowsDevelopment: "Only the installed app starts with Windows.",
+    notSaved: "Couldn't save the setting.",
+    /** Key names in a shortcut, joined by `+`. */
+    keys: { ctrl: "Ctrl", alt: "Alt", shift: "Shift", win: "Win", space: "Space" },
+    errors: {
+      unsupportedKey: "That key can't be a shortcut. Use a letter, a digit, F1 to F12 or Space.",
+      needsModifier: "Hold Ctrl, Alt or Win with that key, or it would stop typing it everywhere.",
+      altGr: "Ctrl+Alt is AltGr on your layout. Pick another chord.",
+      taken: "Another app already uses that shortcut. The previous one still works.",
+      notSaved: "Couldn't save the shortcut.",
+    },
+  },
+  /** The steps after the first folder is added. */
+  setup: {
+    shortcutTitle: "Pick a Shortcut",
+    shortcutBody: "A shortcut brings this window up from any app, with the search ready.",
+    startupTitle: "Start with Windows?",
+    startupBody: "The app then waits in the tray from the moment you sign in.",
+    startWithWindows: "Start with Windows",
+    skip: "Skip",
+  },
   noRoots: {
     title: "No Folders Yet",
     body: "Folders you add are searched for scripts and tasks, which then show here.",

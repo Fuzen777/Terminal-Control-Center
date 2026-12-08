@@ -80,7 +80,10 @@ function Toast({ offer, onClose }: ToastProps) {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") onClose(key)
+        if (event.key === "Escape") {
+          event.stopPropagation()
+          onClose(key)
+        }
       }}
     >
       {error ? (

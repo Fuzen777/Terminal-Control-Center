@@ -1,6 +1,7 @@
 import type { ConfigWriteError } from "./bindings/ConfigWriteError"
 import type { EntryError } from "./bindings/EntryError"
 import type { RootError } from "./bindings/RootError"
+import type { ShortcutError } from "./bindings/ShortcutError"
 import { strings } from "./strings"
 
 /** A failure as the UI says it (`components/StatusMessage.tsx`): a sentence, and its technical cause. */
@@ -81,6 +82,24 @@ export function describeConfigError(error: unknown): ErrorDescription {
       return { message: strings.entry.errors.unknownEntry }
     case "bothExist":
       return { message: messages.bothExist }
+    case "notSaved":
+      return { message: messages.notSaved, detail: error.detail }
+  }
+}
+
+/** Why a shortcut couldn't be used. */
+export function describeShortcutError(error: unknown): ErrorDescription {
+  if (!isTagged<ShortcutError>(error)) return describeUnexpected(error)
+  const messages = strings.background.errors
+  switch (error.kind) {
+    case "unsupportedKey":
+      return { message: messages.unsupportedKey }
+    case "needsModifier":
+      return { message: messages.needsModifier }
+    case "altGr":
+      return { message: messages.altGr }
+    case "taken":
+      return { message: messages.taken }
     case "notSaved":
       return { message: messages.notSaved, detail: error.detail }
   }

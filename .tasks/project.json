@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "Terminal Control Center",
   "prefix": "TCC",
-  "next_id": 6,
+  "next_id": 9,
   "default_template": null,
   "types": [
     {

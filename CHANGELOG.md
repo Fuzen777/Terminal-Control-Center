@@ -2,6 +2,21 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.0.9 · 2026-12-08
+
+### Added
+
+- **Global shortcut**: Settings → Background takes any chord pressed in its field (a letter, a digit or Space with Ctrl, Alt or Win; F1 to F12 alone or with modifiers). It brings the window up from any app with the search focused and its text selected, and pressed again hides it. Ctrl+Alt chords are refused (AltGr on this layout), and a chord another app holds is refused with the old one kept.
+- **Start with Windows**: the installed app can start at sign-in, waiting in the tray (`--in-tray`). Development builds never register it.
+- **Notifications**: a run that ends while the window is hidden or not in front sends a Windows notification with its name and "Succeeded in 12 s" or "Failed with exit code 1 after 3 s". A run you stopped sends none.
+- **Tray**: the tooltip counts the runs in progress, and the menu lists them between Show and Quit; picking one shows its tab.
+- **Quit with runs in progress** asks first, naming them, with Stop Runs and Quit.
+- **First steps**: once a folder is added, a card above the list offers a shortcut, then Start with Windows, each skippable.
+
+### Changed
+
+- **Escape** clears the search, then the selection, then hides the window to the tray. Menus and dialogs still take it first, and a terminal keeps it for its script.
+
 ## 0.0.8 · 2026-12-07
 
 ### Added

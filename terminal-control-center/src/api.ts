@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import type { AppInfo } from "./bindings/AppInfo"
 import type { ArgumentPreset } from "./bindings/ArgumentPreset"
+import type { BackgroundSettings } from "./bindings/BackgroundSettings"
 import type { CommandDraft } from "./bindings/CommandDraft"
 import type { ConfigError } from "./bindings/ConfigError"
 import type { ConfigLocation } from "./bindings/ConfigLocation"
@@ -24,6 +25,7 @@ import type { RegistryChange } from "./bindings/RegistryChange"
 import type { RegistryConflict } from "./bindings/RegistryConflict"
 import type { RunRequest } from "./bindings/RunRequest"
 import type { RunStart } from "./bindings/RunStart"
+import type { Shortcut } from "./bindings/Shortcut"
 import type { SourceSetting } from "./bindings/SourceSetting"
 import { strings } from "./strings"
 
@@ -47,6 +49,7 @@ export const queryKeys = {
   /** One root's orphaned settings: `[...orphanedEntries, rootId]`. */
   orphanedEntries: ["orphaned-entries"],
   sources: ["sources"],
+  background: ["background"],
 } as const
 
 /** Sent by the app when the pointer comes onto the maximize button, presses it or leaves: a window of the app's lies
@@ -54,7 +57,7 @@ export const queryKeys = {
 const MAXIMIZE_BUTTON_EVENT = "maximize-button"
 
 /** What a browser shows in place of the app's answers. */
-const BROWSER_APP_INFO: AppInfo = { version: "browser", hasMicaBackdrop: false, windowsBuild: 0 }
+const BROWSER_APP_INFO: AppInfo = { version: "browser", hasMicaBackdrop: false, windowsBuild: 0, startedInTray: false }
 
 export function getAppInfo(): Promise<AppInfo> {
   if (!isTauri()) return Promise.resolve(BROWSER_APP_INFO)
@@ -65,6 +68,12 @@ export function getAppInfo(): Promise<AppInfo> {
 export async function showMainWindow(): Promise<void> {
   if (!isTauri()) return
   await getCurrentWindow().show()
+}
+
+/** Hides the window to the tray, as Escape does with nothing left to close. */
+export async function hideMainWindow(): Promise<void> {
+  if (!isTauri()) return
+  await getCurrentWindow().hide()
 }
 
 /** The title bar's Minimize: the window has no frame of its own (`title_bar.rs`). */
@@ -400,4 +409,41 @@ export function configErrors(): Promise<ConfigError[]> {
 export function onConfigError(handler: () => void): Promise<UnlistenFn> {
   if (!isTauri()) return Promise.resolve(() => {})
   return listen(CONFIG_ERROR_EVENT, () => handler())
+}
+
+/** Sent by the app when the shortcut brings the window forward. */
+const FOCUS_SEARCH_EVENT = "focus-search"
+
+/** Sent by the app with a run's id when its item in the tray's menu is picked. */
+const SHOW_RUN_EVENT = "show-run"
+
+/** Calls `handler` when the shortcut brings the window forward: the search field takes the focus. */
+export function onFocusSearch(handler: () => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen(FOCUS_SEARCH_EVENT, () => handler())
+}
+
+/** Calls `handler` with a run picked in the tray's menu: its tab is shown. */
+export function onShowRun(handler: (run: RunId) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen<RunId>(SHOW_RUN_EVENT, (event) => handler(event.payload))
+}
+
+/** Settings → Background: the shortcut, Start with Windows, and whether the first run's steps are done. */
+export function backgroundOptions(): Promise<BackgroundSettings> {
+  if (!isTauri()) return Promise.resolve({ shortcut: null, startWithWindows: false, setupDone: true })
+  return invoke<BackgroundSettings>("background_options")
+}
+
+/** Saves Start with Windows (release builds only) and whether the first run's steps are done; the shortcut is
+ * `changeShortcut`'s. Gives the settings as saved. */
+export function saveBackgroundOptions(options: BackgroundSettings): Promise<BackgroundSettings> {
+  if (!isTauri()) return Promise.resolve(options)
+  return invoke<BackgroundSettings>("save_background_options", { options })
+}
+
+/** Registers another shortcut, or none. Fails with a `ShortcutError`, keeping the old one. */
+export function changeShortcut(shortcut: Shortcut | null): Promise<BackgroundSettings> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<BackgroundSettings>("change_shortcut", { shortcut })
 }

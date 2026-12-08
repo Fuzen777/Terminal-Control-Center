@@ -46,7 +46,10 @@ export function Popover({ label, icon, role, panelClassName, fitsWindow = false,
       if (!container.current?.contains(event.target as Node)) setOpen(false)
     }
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false)
+      if (event.key !== "Escape") return
+      // Handled: the window's own Escape (hiding it) leaves it alone.
+      event.preventDefault()
+      setOpen(false)
     }
     document.addEventListener("mousedown", closeOnOutsideClick)
     document.addEventListener("keydown", closeOnEscape)

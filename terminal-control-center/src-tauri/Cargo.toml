@@ -28,6 +28,9 @@ tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-window-state = "2.5.0"
 window-vibrancy = "0.8.1"
 tauri-plugin-dialog = "2"
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-notification = "2.8.0"
 
 # The window over the title bar's maximize button, for Snap Layouts (title_bar.rs); showing a file in the default
 # folder app and opening it in its editor without the shell's dialogs (shell.rs).

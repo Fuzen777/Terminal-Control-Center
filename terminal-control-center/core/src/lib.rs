@@ -5,6 +5,7 @@
 
 pub mod app_info;
 mod atomic_file;
+pub mod background;
 pub mod config;
 pub mod database;
 mod describe;

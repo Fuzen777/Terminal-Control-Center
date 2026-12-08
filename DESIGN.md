@@ -82,6 +82,8 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 - Under a hairline in each root's card: Ignore Globs (a monospace text area, one glob a line, saved when left, its hint under it), Keep Config in the App (a checkbox; when both places have a config, a `Modal` with Cancel, Keep the App's `secondary` and Keep the Folder's `primary`), then Settings Without an Entry: each key in monospace, a Relink `Menu` of candidates when there are some, and Remove (`ConfirmButton`).
 
 - Sources, under the roots: a hint in 12 px Text Muted, then one `Card` whose rows are split by hairlines: the type's icon in Text Muted, a checkbox labelled with the type's name, and on the right its entry count (or Off) in 12 px Text Muted with tabular figures.
+- Background, under the sources: one `Card` with Shortcut (a read-only text field that, focused, shows Press the Keys and the modifiers held, then the chord written `Ctrl+Shift+T`; Clear, `ghost`, beside it; a refusal as a `danger` `StatusMessage` under it; its hint in 12 px Text Muted) and Start with Windows (a checkbox, disabled in development builds with the reason as its hint).
+- The first steps' card sits above the entry list once a folder exists: a semibold title and a Text Secondary sentence, then the shortcut field with Skip (`ghost`), then Start with Windows (`primary`) beside Skip.
 - Run Mode in the details is a segmented control; a mode the entry can't use is disabled with its reason as hover text (Elevated: Coming Later; Terminal on an AutoHotkey script: Not for This Type). A Detached run's status is `CircleArrowOutUpRight` in Text Muted, labelled Started.
 
 ## App Icon

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "TCC-006",
+  "aliases": [],
+  "title": "Virtual Folders",
+  "description": "## Goal\n\nGrouping scripts that make sense together. (e.g. my build portable scripts)\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "pending",
+  "priority": 5,
+  "labels": [
+    "design"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [],
+  "template": "feature",
+  "created_at": "2026-12-07T17:25:32Z",
+  "updated_at": "2026-12-07T17:25:32Z",
+  "closed_at": null
+}

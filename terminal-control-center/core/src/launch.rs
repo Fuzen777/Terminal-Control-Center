@@ -178,9 +178,19 @@ fn quoted(part: &OsStr) -> String {
     format!("\"{}\"", text.replace('"', "\\\""))
 }
 
+/// A run in an administrator's window of its own, once it ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowRunEnd {
+    pub entry: Option<EntryKey>,
+    pub title: String,
+    pub state: RunState,
+    pub exit_code: Option<u32>,
+    pub duration_ms: u64,
+}
+
 /// Told when a run in an administrator's window of its own ends: no `run-changed` follows for it.
 pub trait WindowRunListener: Send + Sync {
-    fn ended(&self, entry: Option<&EntryKey>);
+    fn ended(&self, end: &WindowRunEnd);
 }
 
 /// A run about to start, wherever it goes.
@@ -354,7 +364,9 @@ impl Launcher<'_> {
         });
         let history = Arc::clone(self.history);
         let window_runs = Arc::clone(self.window_runs);
-        let Start { entry, hook, .. } = start;
+        let Start {
+            entry, hook, title, ..
+        } = start;
         std::thread::spawn(move || {
             let exit_code = process.wait();
             let state = if exit_code == Some(0) {
@@ -365,13 +377,20 @@ impl Launcher<'_> {
             if let Some(hook) = hook {
                 hook.ended(state);
             }
-            if let Some(row) = row {
-                let duration = crate::runner::now_ms().saturating_sub(started_at);
-                if let Err(error) = history.finished(row, state.into(), exit_code, Some(duration)) {
-                    eprintln!("Couldn't record the end of a run: {error}");
-                }
+            let duration_ms = crate::runner::now_ms().saturating_sub(started_at);
+            if let Some(row) = row
+                && let Err(error) =
+                    history.finished(row, state.into(), exit_code, Some(duration_ms))
+            {
+                eprintln!("Couldn't record the end of a run: {error}");
             }
-            window_runs.ended(entry.as_ref());
+            window_runs.ended(&WindowRunEnd {
+                entry,
+                title,
+                state,
+                exit_code,
+                duration_ms,
+            });
         });
         Ok(RunStart::Window)
     }
@@ -526,7 +545,7 @@ mod tests {
     struct NoWindows;
 
     impl WindowRunListener for NoWindows {
-        fn ended(&self, _entry: Option<&EntryKey>) {}
+        fn ended(&self, _end: &WindowRunEnd) {}
     }
 
     struct NoRegistryChanges;

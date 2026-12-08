@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::atomic_file::write_atomically;
+use crate::background::BackgroundSettings;
 use crate::providers::ProviderId;
 use crate::roots::Root;
 use crate::sync::lock;
@@ -22,6 +23,7 @@ pub struct Settings {
     /// The folders searched for entries, in the order they were added.
     pub roots: Vec<Root>,
     pub sources: Sources,
+    pub background: BackgroundSettings,
 }
 
 /// Which script types are on (Settings → Sources). A type the file doesn't name takes its default, so a type added

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react"
+import { useEffect, useMemo, useState, type KeyboardEvent, type Ref } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   ClipboardCopy,
@@ -50,6 +50,7 @@ import { EntryRow } from "../components/EntryRow"
 import { IconButton } from "../components/IconButton"
 import type { MenuItem } from "../components/Menu"
 import { Page } from "../components/Page"
+import { SetupSteps } from "../components/SetupSteps"
 import { StatusMessage } from "../components/StatusMessage"
 import type { CommandToEdit } from "../components/CommandDialog"
 import { SegmentedControl, ToggleButton, ToggleGroup } from "../components/SegmentedControl"
@@ -117,6 +118,8 @@ interface EntriesViewProps {
   /** Undoes a registry file's latest import, asking first when that overwrites later changes. Fails with an
    * `EntryError`. */
   onUndoApply: (entry: Entry) => Promise<void>
+  /** The search field, which the shortcut focuses. */
+  searchField?: Ref<HTMLInputElement>
 }
 
 /**
@@ -139,6 +142,7 @@ export function EntriesView({
   configErrors,
   onEditCommand,
   onUndoApply,
+  searchField,
 }: EntriesViewProps) {
   const queryClient = useQueryClient()
   const offerToast = useOfferToast()
@@ -354,7 +358,7 @@ export function EntriesView({
   ]
 
   /** The list's keys, from the search field or the list itself: the arrows move the selection, Enter runs it, Escape
-   * clears the search, then the selection. */
+   * clears the search, then the selection, then goes on to the window, which hides. */
   const onListKeyDown = (event: KeyboardEvent<HTMLElement>, fromSearch: boolean) => {
     const position = selected ? shown.indexOf(selected) : -1
     switch (event.key) {
@@ -375,7 +379,7 @@ export function EntriesView({
         requestRun(selected)
         break
       case "Escape":
-        if (fromSearch && query !== "") onQueryChange("")
+        if (query !== "") onQueryChange("")
         else if (selectedId !== null) setSelectedId(null)
         else return
         break
@@ -423,6 +427,7 @@ export function EntriesView({
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-muted" />
         <TextInput
+          ref={searchField}
           type="search"
           aria-label={strings.entries.search}
           placeholder={strings.entries.searchPlaceholder}
@@ -472,6 +477,7 @@ export function EntriesView({
       actions={roots.length > 0 ? actions : undefined}
       viewControls={roots.length > 0 ? sortControl : undefined}
     >
+      {roots.length > 0 && <SetupSteps />}
       {configErrors.map((error) => (
         <div key={error.root} className="mb-3">
           <StatusMessage

@@ -4,8 +4,10 @@
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter};
-use tcc_core::index::EntryKey;
-use tcc_core::launch::WindowRunListener;
+
+use crate::background;
+use tcc_core::background::RunEnding;
+use tcc_core::launch::{WindowRunEnd, WindowRunListener};
 use tcc_core::registry::apply::{RegistryChange, RegistryFiles, RegistryListener};
 
 /// Sent with a `RegistryChange` once an import or an undo of a registry file ended.
@@ -28,7 +30,12 @@ impl RegistryListener for RegistryEvents {
 pub struct WindowRunEvents(pub AppHandle);
 
 impl WindowRunListener for WindowRunEvents {
-    fn ended(&self, entry: Option<&EntryKey>) {
-        let _ = self.0.emit(ELEVATED_RUN_ENDED_EVENT, entry);
+    fn ended(&self, end: &WindowRunEnd) {
+        let _ = self.0.emit(ELEVATED_RUN_ENDED_EVENT, &end.entry);
+        background::run_ended(
+            &self.0,
+            &end.title,
+            RunEnding::of(end.state, end.exit_code, end.duration_ms),
+        );
     }
 }

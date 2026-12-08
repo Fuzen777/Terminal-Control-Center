@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "quit-with-runs-in-progress",
+  "title": "Quit With Runs in Progress",
+  "steps": "1. In the dev build, start two runs that keep going (`ping -t 127.0.0.1`).\n2. Right-click the tray icon → Quit. Pick Cancel.\n3. Quit again and pick Stop Runs and Quit.\n4. In Task Manager, look for `ping.exe`.\n5. Start the app again, with no run, and Quit from the tray.",
+  "expected": "Quit opens Windows' dialog \"Runs in Progress\", listing both runs by title, with Stop Runs and Quit and Cancel. Cancel keeps the app and its runs. Stop Runs and Quit exits, and no `ping.exe` is left. With no run in progress, Quit exits without asking. Claude couldn't click the tray, so this is unchecked.",
+  "tasks": [
+    "TCC-008"
+  ],
+  "runs": [],
+  "created_at": "2026-12-08T11:23:54Z",
+  "updated_at": "2026-12-08T11:23:54Z"
+}

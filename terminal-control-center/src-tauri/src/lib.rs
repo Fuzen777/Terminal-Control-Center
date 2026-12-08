@@ -1,5 +1,6 @@
 //! The Tauri app: the window, the plugins, and the commands that expose `tcc_core` to the UI.
 
+mod background;
 mod config;
 mod entries;
 mod library;
@@ -42,10 +43,13 @@ fn app_info(app: AppHandle, backdrop: State<'_, Backdrop>) -> AppInfo {
         version: app.package_info().version.to_string(),
         has_mica_backdrop: backdrop.has_mica,
         windows_build: windows_build(),
+        started_in_tray: app
+            .try_state::<background::StartedInTray>()
+            .is_some_and(|started| started.0),
     }
 }
 
-/// Brings the main window to the front: for a second launch of the app, or the tray icon.
+/// Brings the main window to the front: for a second launch of the app, the tray icon, the shortcut or a notification.
 fn focus_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         // Best effort: a window that can't be restored or focused is still the one already open.
@@ -94,6 +98,20 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        // Start with Windows: an entry among Windows' startup apps, which starts the app in the tray.
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name(background::STARTUP_NAME)
+                .args([background::IN_TRAY_ARG])
+                .build(),
+        )
+        // The shortcut that shows the window, registered once the settings are read (background::start).
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(background::on_shortcut)
+                .build(),
+        )
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             // A publish request can race with the original process exiting.
             if std::env::args()
@@ -141,12 +159,18 @@ pub fn run() {
             );
             library.start_watching();
             library.refresh_all_in_background();
+            background::start(app.handle(), &library.settings.get().background);
             app.manage(library);
             // Without a tray icon the window could never come back once hidden, so closing it then quits (below).
-            app.manage(tray::Tray {
-                shown: tray::show(app.handle()).is_ok(),
-            });
-            show_main_window_if_still_hidden(window);
+            let tray_shown = tray::show(app.handle()).is_ok();
+            app.manage(tray::Tray { shown: tray_shown });
+            // Started by Windows at sign-in, the window waits in the tray until it's asked for.
+            let started_in_tray =
+                tray_shown && std::env::args().any(|arg| arg == background::IN_TRAY_ARG);
+            app.manage(background::StartedInTray(started_in_tray));
+            if !started_in_tray {
+                show_main_window_if_still_hidden(window);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -198,6 +222,9 @@ pub fn run() {
             config::remove_entry_settings,
             config::set_config_location,
             config::config_errors,
+            background::background_options,
+            background::save_background_options,
+            background::change_shortcut,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import type { Root } from "../bindings/Root"
 import type { RootChanges } from "../bindings/RootChanges"
 import { queryKeys, removeRoot, updateRoot } from "../api"
+import { BackgroundSection } from "../components/BackgroundSection"
 import { Button } from "../components/Button"
 import { Card } from "../components/Card"
 import { ConfirmButton } from "../components/ConfirmButton"
@@ -26,7 +27,7 @@ interface SettingsViewProps {
   addError: ErrorDescription | null
 }
 
-/** Settings: the roots and the sources, each saved the moment it changes. */
+/** Settings: the roots, the sources and the background, each saved the moment it changes. */
 export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsViewProps) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<ErrorDescription | null>(null)
@@ -68,6 +69,7 @@ export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsV
           )}
         </Section>
         <SourcesSettings />
+        <BackgroundSection />
       </div>
     </Page>
   )
@@ -108,7 +110,11 @@ function RootCard({ root, onChange, onRemove }: RootCardProps) {
           onBlur={saveName}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur()
-            if (event.key === "Escape") setName(root.name)
+            if (event.key === "Escape" && name !== root.name) {
+              // Puts the name back; Escape goes no further (it would hide the window).
+              event.stopPropagation()
+              setName(root.name)
+            }
           }}
           className="h-7 w-56 text-sm font-medium"
         />

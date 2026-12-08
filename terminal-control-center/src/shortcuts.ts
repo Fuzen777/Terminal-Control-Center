@@ -3,6 +3,9 @@
  * 90), never by `event.key`, so they work on layouts that type other characters on those keys (AGENTS.md → Rules).
  */
 
+import type { Shortcut } from "./bindings/Shortcut"
+import { strings } from "./strings"
+
 /** Inputs that take no typing. */
 const NON_TEXT_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"])
 
@@ -40,4 +43,44 @@ export function limitPageMenu() {
   document.addEventListener("contextmenu", (event) => {
     if (!keepsPageMenu(event.target, window.getSelection()?.toString() ?? "")) event.preventDefault()
   })
+}
+
+/** The virtual keys of Shift, Ctrl, Alt and the two Windows keys: pressed alone, they don't end a shortcut. */
+const MODIFIER_KEY_CODES = new Set([16, 17, 18, 91, 92])
+
+const VK_SPACE = 32
+const VK_F1 = 112
+const VK_F12 = 123
+
+/** The keys a key press makes, read by virtual key; null while only modifiers are down. Whether they can be a
+ * shortcut is the app's to say (`Shortcut::check`). */
+export function pressedShortcut(event: {
+  keyCode: number
+  ctrlKey: boolean
+  altKey: boolean
+  shiftKey: boolean
+  metaKey: boolean
+}): Shortcut | null {
+  if (MODIFIER_KEY_CODES.has(event.keyCode)) return null
+  return { ctrl: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, win: event.metaKey, keyCode: event.keyCode }
+}
+
+/** A shortcut's keys as the UI writes them: "Ctrl+Shift+T", "Win+Space", "F9". */
+export function shortcutKeys(shortcut: Shortcut): string[] {
+  const names = strings.background.keys
+  const keys: string[] = []
+  if (shortcut.ctrl) keys.push(names.ctrl)
+  if (shortcut.alt) keys.push(names.alt)
+  if (shortcut.shift) keys.push(names.shift)
+  if (shortcut.win) keys.push(names.win)
+  const code = shortcut.keyCode
+  if (code === VK_SPACE) keys.push(names.space)
+  else if (code >= VK_F1 && code <= VK_F12) keys.push(`F${code - VK_F1 + 1}`)
+  else keys.push(String.fromCharCode(code))
+  return keys
+}
+
+/** Whether a key press happened in a run's terminal, whose keys belong to its script. */
+export function inTerminal(target: unknown): boolean {
+  return target instanceof Element && target.closest(".xterm") !== null
 }

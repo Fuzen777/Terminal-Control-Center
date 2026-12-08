@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import type { Entry } from "./bindings/Entry"
 import type { RunRequest } from "./bindings/RunRequest"
 import type { RunStart } from "./bindings/RunStart"
 import { Settings } from "lucide-react"
-import { showMainWindow } from "./api"
+import type { AppInfo } from "./bindings/AppInfo"
+import { hideMainWindow, onFocusSearch, onShowRun, queryKeys, showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
 import { CommandDialog, type CommandToEdit } from "./components/CommandDialog"
 import { CommandLineField } from "./components/CommandLineField"
@@ -17,6 +19,7 @@ import { DetailsDockContext } from "./detailsDock"
 import { usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
 import { entryTitle } from "./search"
+import { inTerminal } from "./shortcuts"
 import { strings } from "./strings"
 import { OfferToastContext, useToasts } from "./undo"
 import { useAddFolder, useConfigErrors, useEntries, useRoots } from "./useLibrary"
@@ -71,6 +74,9 @@ export function App() {
   const listTitle = searching ? strings.places.searchResults : placeTitle(place, placeRoot?.name)
 
   const toasts = useToasts()
+  const searchField = useRef<HTMLInputElement>(null)
+  const queryClient = useQueryClient()
+  const startedInTray = queryClient.getQueryData<AppInfo>(queryKeys.appInfo)?.startedInTray ?? false
 
   /** Shows what starting `title` did: its tab, with the terminal panel open. A Detached run opens no tab: a toast says
    * it started. One in an administrator's window: a toast says its output isn't kept. A declined prompt shows nothing. */
@@ -109,9 +115,48 @@ export function App() {
   }
 
   useEffect(() => {
+    // Started by Windows at sign-in, the window waits in the tray until it's asked for.
+    if (startedInTray) return
     // After the first frame is painted, so the hidden window never shows blank.
     const frame = requestAnimationFrame(() => void showMainWindow())
     return () => cancelAnimationFrame(frame)
+  }, [startedInTray])
+
+  // Kept current for the listeners below, which are added once.
+  const latest = useRef({ query, panelLayout, setPanelLayout, setActiveRun: runs.setActiveRun })
+  useEffect(() => {
+    latest.current = { query, panelLayout, setPanelLayout, setActiveRun: runs.setActiveRun }
+  })
+
+  useEffect(() => {
+    // The shortcut brought the window forward: the search takes the focus, its text selected to be typed over.
+    const listeningForSearch = onFocusSearch(() => {
+      setView("entries")
+      requestAnimationFrame(() => {
+        searchField.current?.focus()
+        searchField.current?.select()
+      })
+    })
+    // A run picked in the tray's menu: its tab, with the panel open.
+    const listeningForRuns = onShowRun((run) => {
+      const { panelLayout, setPanelLayout, setActiveRun } = latest.current
+      setActiveRun(run)
+      if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
+    })
+    // Escape that nothing in the window took (a menu, a dialog, the list's selection): a search is cleared first, then
+    // the window hides to the tray. Never from a terminal, whose keys are its script's.
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || inTerminal(event.target)) return
+      if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
+      if (document.querySelector('[aria-modal="true"]')) return
+      if (latest.current.query !== "") setQuery("")
+      else void hideMainWindow()
+    }
+    window.addEventListener("keydown", onEscape)
+    return () => {
+      window.removeEventListener("keydown", onEscape)
+      for (const listening of [listeningForSearch, listeningForRuns]) void listening.then((unlisten) => unlisten())
+    }
   }, [])
 
   return (
@@ -175,6 +220,7 @@ export function App() {
                     configErrors={configErrors}
                     onEditCommand={setCommandToEdit}
                     onUndoApply={registryUndo.undoApply}
+                    searchField={searchField}
                   />
                 )}
               </OfferToastContext>

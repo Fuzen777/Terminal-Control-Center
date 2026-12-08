@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "release-exe-starts-in-the-tray",
+  "title": "Release Exe Starts in the Tray",
+  "steps": "1. Quit the installed copy if it is running (they share one single-instance lock).\n2. Run `Scripts\\Build.cmd`.\n3. Start `<build folder>\\release\\TerminalControlCenter.exe --in-tray`.\n4. Wait 5 seconds, then click the tray icon.\n5. In Settings → Background, tick Start with Windows, then look in Windows Settings → Apps → Startup. Untick it again.",
+  "expected": "Only the tray icon appears, with no window, even after the 3-second fallback. Clicking the icon shows the window. Ticking Start with Windows adds \"Terminal Control Center\" to the startup apps, and unticking removes it. Claude didn't start the release exe, because the installed copy was running.",
+  "tasks": [
+    "TCC-008"
+  ],
+  "runs": [],
+  "created_at": "2026-12-08T11:23:55Z",
+  "updated_at": "2026-12-08T11:23:55Z"
+}

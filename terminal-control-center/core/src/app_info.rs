@@ -13,4 +13,6 @@ pub struct AppInfo {
     /// Windows' build number (26100 for Windows 11 24H2), which xterm.js needs to read a pseudo-console's output
     /// right; 0 when it can't be read.
     pub windows_build: u32,
+    /// Whether Windows started the app at sign-in (`--in-tray`): the window then stays hidden until it is asked for.
+    pub started_in_tray: bool,
 }

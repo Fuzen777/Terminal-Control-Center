@@ -8,6 +8,9 @@ use std::time::{Duration, Instant};
 
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::{background, tray};
+use tcc_core::background::RunEnding;
 use tcc_core::launch::WindowRunListener;
 use tcc_core::runner::{
     OutputSink, RunId, RunInfo, RunListener, RunManager, SpawnSpec, TerminalSize,
@@ -32,6 +35,8 @@ impl RunListener for RunEvents {
     fn changed(&self, run: &RunInfo) {
         // Best effort: a UI that isn't listening reads the runs again with `list_runs` when it starts.
         let _ = self.0.emit(RUN_CHANGED_EVENT, run);
+        tray::runs_changed(&self.0);
+        background::run_ended(&self.0, &run.title, RunEnding::of_run(run));
     }
 }
 
@@ -107,8 +112,10 @@ pub async fn restart_run(runs: State<'_, Runs>, run: RunId) -> Result<RunInfo, S
 }
 
 #[tauri::command]
-pub async fn close_run(runs: State<'_, Runs>, run: RunId) -> Result<(), String> {
+pub async fn close_run(app: AppHandle, runs: State<'_, Runs>, run: RunId) -> Result<(), String> {
     runs.0.close(run);
+    // A run closed while in progress is forgotten without a `run-changed`.
+    tray::runs_changed(&app);
     Ok(())
 }
 
