@@ -95,7 +95,7 @@ Each accent is a `[data-accent]` block in `index.css` setting the four Signature
 
 ## App Icon
 
-A placeholder until Fuzen provides one: a `>_` prompt in the signature blue on a dark rounded square (`src-tauri/icons/source.svg`, rendered to 1024 px, then `npm run tauri icon`).
+A `>_` prompt in Signature Blue (`#51a2ff`) on the shared dark rounded tile (`#111111` fill, `#404040` border) (`src-tauri/icons/source.svg`, rendered to 1024 px, then `npm run tauri icon`).
 
 ## Terminal Panel
 

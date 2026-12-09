@@ -2,6 +2,12 @@
 
 All notable changes to Terminal Control Center. Versions follow [Semantic Versioning](https://semver.org/): every change bumps the patch number, and a release bumps the minor or major number, folding in the patch entries since the previous release.
 
+## 0.1.2 · 2026-12-09
+
+### Changed
+
+- **Finalized App Icon** (APPS-001, APPS-002): Kept the `>_` prompt in Signature Blue (`#51a2ff`) on the shared dark rounded tile (`#111111` fill, `#404040` border).
+
 ## 0.1.1 · 2026-12-08
 
 ### Added
