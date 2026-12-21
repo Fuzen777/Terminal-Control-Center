@@ -21,7 +21,7 @@ title: AGENTS
 8. Each script in `Scripts\` starts with `rem` lines saying what it does: the app itself reads them.
 9. Variable and function names are descriptive and human-readable. Comments say what the surrounding code can't.
 10. Never suppress, ignore or work around an ESLint, Clippy or TypeScript error or warning; fix the cause.
-11. Every change bumps the patch version and gets an entry in [CHANGELOG](./CHANGELOG.md); a commit that bumps the version is tagged `vX.Y.Z`. A release bumps the minor version and folds in the patch entries since the previous one.
+11. Hybrid versioning and release workflow: normal dev commits bump the patch version in `terminal-control-center/package.json` (plus `package-lock.json` root fields) and `[workspace.package]` of `terminal-control-center/Cargo.toml` without editing `CHANGELOG.md` or tagging. Use the shared `/release` skill (configured via `.release.json`) to curate [CHANGELOG](./CHANGELOG.md), tag `vX.Y.Z`, and optionally build/install via `Scripts\Terminal Control Center - Build-Portable.cmd`.
 12. A change the checks can't confirm on their own gets a Koma check (`koma_create_check`: steps, what should happen, what Claude already tried), linked to its task, in the same commit.
 
 ## Layout

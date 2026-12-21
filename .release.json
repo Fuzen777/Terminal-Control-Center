@@ -1,0 +1,11 @@
+{
+  "name": "Terminal Control Center",
+  "versionFiles": [
+    { "path": "terminal-control-center/package.json", "kind": "package-json" },
+    { "path": "terminal-control-center/package-lock.json", "kind": "package-lock" },
+    { "path": "terminal-control-center/Cargo.toml", "kind": "cargo-toml", "workspace": true }
+  ],
+  "cargoLock": "terminal-control-center/Cargo.toml",
+  "build": { "command": "Scripts\\Terminal Control Center - Build-Portable.cmd", "shell": "cmd" },
+  "publish": { "kind": "none" }
+}
