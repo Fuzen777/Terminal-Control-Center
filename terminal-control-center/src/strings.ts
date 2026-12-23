@@ -421,6 +421,12 @@ export const strings = {
       purple: "Purple",
       custom: "Custom Color…",
     },
+    customPicker: {
+      label: "Custom Accent Color",
+      saturationBrightness: "Saturation and Brightness",
+      hue: "Hue",
+      hex: "Hex Color",
+    },
     notSaved: "Couldn't save the setting. Try again.",
   },
   /** The title bar's theme button: a click switches between light and dark, a right-click goes back to Auto (Settings →

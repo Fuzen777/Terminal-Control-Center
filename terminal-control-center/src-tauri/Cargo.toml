@@ -32,13 +32,11 @@ tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-notification = "2.8.0"
 
 # The window over the title bar's maximize button, for Snap Layouts (title_bar.rs); showing a file in the default
-# folder app and opening it in its editor without the shell's dialogs (shell.rs); Windows' color picker, for Settings →
-# Appearance's custom accent (appearance.rs), since WebView2 doesn't open one for a color input.
+# folder app and opening it in its editor without the shell's dialogs (shell.rs).
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_System_Com",
-  "Win32_UI_Controls_Dialogs",
   "Win32_System_LibraryLoader",
   "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",

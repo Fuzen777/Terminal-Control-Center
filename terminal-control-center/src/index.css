@@ -246,3 +246,24 @@ optgroup {
 .xterm .xterm-viewport {
   background-color: transparent;
 }
+
+/* Color-space gradients for Settings → Appearance's custom accent picker (ColorPickerPopover.tsx). */
+.color-picker-sv {
+  background-color: hsl(var(--picker-hue, 220) 100% 50%);
+  background-image:
+    linear-gradient(to top, #000000, transparent),
+    linear-gradient(to right, #ffffff, transparent);
+}
+
+.color-picker-hue {
+  background-image: linear-gradient(
+    to right,
+    #ff0000 0%,
+    #ffff00 17%,
+    #00ff00 33%,
+    #00ffff 50%,
+    #0000ff 67%,
+    #ff00ff 83%,
+    #ff0000 100%
+  );
+}

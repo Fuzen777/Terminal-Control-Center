@@ -499,21 +499,3 @@ export function saveAppearanceOptions(options: AppearanceSettings): Promise<Appe
   if (!isTauri()) return Promise.resolve(options)
   return invoke<AppearanceSettings>("save_appearance_options", { options })
 }
-
-/** Opens Windows' color picker on `initial` (`#rrggbb`) and gives the color chosen, or null when it was cancelled.
- * WebView2 doesn't open a picker for a color input; in a browser, one does. */
-export function pickColor(initial: string): Promise<string | null> {
-  if (!isTauri()) return pickColorInBrowser(initial)
-  return invoke<string | null>("pick_color", { initial })
-}
-
-function pickColorInBrowser(initial: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input")
-    input.type = "color"
-    input.value = initial
-    input.addEventListener("change", () => resolve(input.value))
-    input.addEventListener("cancel", () => resolve(null))
-    input.click()
-  })
-}

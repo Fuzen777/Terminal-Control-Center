@@ -3,10 +3,11 @@ import { Check, Pipette } from "lucide-react"
 import type { Accent } from "../bindings/Accent"
 import type { AppearanceSettings } from "../bindings/AppearanceSettings"
 import type { Theme } from "../bindings/Theme"
-import { pickColor } from "../api"
 import { strings } from "../strings"
+import { applyAccent } from "../theme"
 import { useAppearance } from "../useAppearance"
 import { Card } from "./Card"
+import { ColorPickerPopover } from "./ColorPickerPopover"
 import { Field } from "./Field"
 import { Section } from "./Section"
 import { SegmentedControl } from "./SegmentedControl"
@@ -69,7 +70,11 @@ export function AppearanceSection() {
                 </Tooltip>
               )
             })}
-            <CustomAccentSwatch options={options} onPick={(customAccent) => void save({ accent: "custom", customAccent })} />
+            <CustomAccentSwatch
+              options={options}
+              onSelect={() => void save({ accent: "custom" })}
+              onCommit={(customAccent) => void save({ accent: "custom", customAccent })}
+            />
           </div>
         </Field>
         {error && <StatusMessage tone="danger" message={error.message} detail={error.detail} />}
@@ -79,44 +84,55 @@ export function AppearanceSection() {
 }
 
 /**
- * The last swatch: any color, from Windows' color picker. It shows the color picked last; clicking it opens the picker
- * on that color, and the color is saved once the picker closes on it.
+ * The last swatch: opens the in-app color picker popover. Dragging previews `--accent-custom` live and saves to
+ * `settings.json` on release or valid hex commit.
  */
 function CustomAccentSwatch({
   options,
-  onPick,
+  onSelect,
+  onCommit,
 }: {
   options: AppearanceSettings | undefined
-  onPick: (color: string) => void
+  onSelect: () => void
+  onCommit: (color: string) => void
 }) {
   const selected = options?.accent === "custom"
-  const [picking, setPicking] = useState(false)
-
-  const openPicker = async () => {
-    if (!options) return
-    setPicking(true)
-    try {
-      const color = await pickColor(options.customAccent)
-      if (color) onPick(color)
-    } finally {
-      setPicking(false)
-    }
-  }
+  const [open, setOpen] = useState(false)
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
 
   return (
-    <Tooltip label={text.accents.custom}>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={selected}
-        aria-label={text.accents.custom}
-        data-accent="custom"
-        disabled={!options || picking}
-        onClick={() => void openPicker()}
-        className={`${SWATCH_CLASSES} ${selected ? SELECTED_SWATCH_CLASSES : ""}`}
-      >
-        {selected ? <Check size={14} aria-hidden /> : <Pipette size={14} aria-hidden />}
-      </button>
-    </Tooltip>
+    <>
+      <Tooltip label={text.accents.custom}>
+        <button
+          ref={setAnchor}
+          type="button"
+          role="radio"
+          aria-checked={selected}
+          aria-label={text.accents.custom}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          data-accent="custom"
+          disabled={!options}
+          onClick={() => {
+            if (!options) return
+            const opening = !open
+            setOpen(opening)
+            if (opening && !selected) onSelect()
+          }}
+          className={`${SWATCH_CLASSES} ${selected ? SELECTED_SWATCH_CLASSES : ""}`}
+        >
+          {selected ? <Check size={14} aria-hidden /> : <Pipette size={14} aria-hidden />}
+        </button>
+      </Tooltip>
+      {open && options && anchor && (
+        <ColorPickerPopover
+          anchor={anchor}
+          value={options.customAccent}
+          onPreview={(hex) => applyAccent("custom", hex)}
+          onCommit={onCommit}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
   )
 }

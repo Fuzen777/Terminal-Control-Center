@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "TCC-016",
+  "aliases": [],
+  "title": "In-App Custom Accent Color Picker",
+  "description": "## Goal\n\nReplace Windows' native `ChooseColorW` dialog in **Settings → Appearance → Accent Color** with a fast, in-app custom color picker popover. Split out from @TCC-009 after the *Accent Presets and Custom Color* check noted that Windows' picker is awkward to use and slow to open.\n\n## Behavior\n\n- Clicking the Custom accent swatch opens a popover anchored to it with a 2D saturation/brightness square, a hue slider, and a `#rrggbb` hex input.\n- Dragging updates the app's accent live (immediately reflecting the OKLCH lightness/chroma normalization) and saves to `settings.json` on pointer release or valid hex commit.\n- Remove the unused Win32 `ChooseColorW` / `pick_color` command and dialog code.\n\n## Out of Scope\n\n- Building a shared `fuzen-ui` color picker or porting it to Tsundoku (can be extracted later under @APPS-007).",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 8000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "TCC-009"
+  ],
+  "comments": [
+    {
+      "id": "355c585c-e970-4e43-b088-da6cf575caf8",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-21)\n\n1. **Task Scope**: Split out from @TCC-009 into this dedicated task so the shipped M8 milestone record isn't overloaded with new UI work. Built directly in Terminal Control Center first (can be extracted into `fuzen-ui` / Tsundoku later under @APPS-007).\n2. **Picker Controls**: Anchored popover on the Custom accent swatch in **Settings → Appearance** with a 2D saturation/brightness square, a hue slider, and a `#rrggbb` hex input.\n3. **Live Preview & Save**: Instant live apply — dragging updates `--accent-custom` / `data-accent=\"custom\"` live (immediately showing the OKLCH-normalized accent) and saves to `settings.json` on pointer release or valid hex commit, matching how the rest of Settings saves immediately.\n4. **Win32 Cleanup**: Remove Windows' `ChooseColorW` dialog, the `pick_color` Tauri command, and its frontend API wrapper.\n\n**Current state**:\n- `terminal-control-center/src/components/AppearanceSection.tsx` (lines 85–122) currently calls `pickColor` (`src/api.ts`) → `src-tauri/src/appearance.rs` (`pick_color` and `windows_color_picker`, registered in `src-tauri/src/lib.rs`).\n- `terminal-control-center/core/src/appearance.rs`: `AppearanceSettings::checked()` currently calls `color_ref_of` to validate `#rrggbb`. When removing the unused Win32 `COLORREF` helpers (`color_ref_of` / `color_of_color_ref`), replace validation with a plain `#rrggbb` validator and keep unit tests for `checked()`. Also check whether `Win32_UI_Controls_Dialogs` in `src-tauri/Cargo.toml` becomes unused.\n- `terminal-control-center/src/index.css` (lines 108–125) keeps `[data-accent=\"custom\"]` OKLCH lightness/chroma normalization; `src/theme.ts` (`applyAccent`) applies `--accent-custom` on `<html>`.\n- Existing popover reference: `terminal-control-center/src/components/Popover.tsx`.\n\n**Assumed, not discussed**:\n- Follows `DESIGN.md` popover styling: stays inside the window bounds, dismisses on Escape or outside click, uses `Tooltip` (never native `title`), and keeps all labels in `src/strings.ts`.\n- Stored format remains lowercase `#rrggbb` in `settings.json` (`AppearanceSettings.custom_accent`), and `[data-accent=\"custom\"]` keeps its OKLCH contrast normalization in both Light and Dark themes.\n\n**Effort (`m`)**: Self-contained custom color picker popover component (HSV/RGB conversion, pointer-captured 2D canvas + hue slider, validated hex input, keyboard/accessibility support, unit tests) plus wiring into `AppearanceSection.tsx` and removing `pick_color` / `ChooseColorW`.",
+      "created_at": "2026-12-21T00:22:45Z",
+      "updated_at": "2026-12-21T00:22:45Z"
+    },
+    {
+      "id": "1767d9a1-efb2-44a1-8eae-fdd1e27f95dd",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented the in-app custom accent color picker popover (`ColorPickerPopover.tsx`) with pure HSV/hex helpers (`src/color.ts`), live OKLCH preview, keyboard-accessible SV square and hue slider, validated `#rrggbb` input, and viewport clamping. Removed the Windows `ChooseColorW` dialog, `pick_color` command, `Win32_UI_Controls_Dialogs` feature, and `COLORREF` helpers. Verified with `Scripts\\Check.cmd` (233+4 Rust tests, 53 Vitest tests including 11 `color.test.ts` tests, zero lint/Clippy/TS warnings) and Playwright `.dev` verification (all 4 steps passed: popover bounds, live SV/hue drag updates, `#e05522` persistence across reload + Escape close, invalid hex revert on blur). Unblocks `TCC-009`.",
+      "created_at": "2026-12-23T23:31:43Z",
+      "updated_at": "2026-12-23T23:31:43Z"
+    }
+  ],
+  "effort": "m",
+  "template": "improvement",
+  "changelog_entry": "**Custom Accent Color Picker** - Replaced Windows' color dialog in Settings → Appearance with an instant in-app popover offering a saturation/brightness square, hue slider, hex input, and live preview.",
+  "created_at": "2026-12-21T00:22:35Z",
+  "updated_at": "2026-12-23T23:31:43Z",
+  "closed_at": "2026-12-23T23:31:43Z"
+}

@@ -250,7 +250,6 @@ pub fn run() {
             background::change_shortcut,
             appearance::appearance_options,
             appearance::save_appearance_options,
-            appearance::pick_color,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
