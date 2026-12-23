@@ -2,23 +2,17 @@
 //! tray), and the notification when a run ends while the window is away. Settings → Background sets them.
 
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_global_shortcut::{
     Code, GlobalShortcutExt, Modifiers, Shortcut as Keys, ShortcutEvent, ShortcutState,
 };
 use tauri_plugin_notification::NotificationExt;
 use tcc_core::background::{
-    BackgroundSettings, RunEnding, Shortcut, ShortcutError, ShortcutKey, format_duration,
+    BackgroundSettings, RunEnding, Shortcut, ShortcutError, ShortcutKey, disable_autostart,
+    enable_autostart, format_duration,
 };
 
 use crate::focus_main_window;
 use crate::library::Library;
-
-/// The argument Windows starts the app with at sign-in (Start with Windows), so it starts in the tray.
-pub const IN_TRAY_ARG: &str = "--in-tray";
-
-/// The name Windows lists among its startup apps.
-pub const STARTUP_NAME: &str = "Terminal Control Center";
 
 /// Sent when the shortcut shows the window: the UI focuses its search field and selects its text.
 const FOCUS_SEARCH_EVENT: &str = "focus-search";
@@ -49,8 +43,11 @@ pub fn start(app: &AppHandle, settings: &BackgroundSettings) {
         // Another app may have taken the keys since they were picked; Settings says so when they're picked again.
         let _ = app.global_shortcut().register(keys);
     }
-    if settings.start_with_windows && !cfg!(debug_assertions) {
-        let _ = app.autolaunch().enable();
+    if settings.start_with_windows
+        && !cfg!(debug_assertions)
+        && let Ok(exe) = std::env::current_exe()
+    {
+        let _ = enable_autostart(&exe);
     }
     let handle = app.clone();
     let _ = app
@@ -141,18 +138,17 @@ pub fn background_options(library: State<'_, Library>) -> BackgroundSettings {
 /// Windows' startup apps (release builds only). The shortcut is `change_shortcut`'s, so it is kept as saved.
 #[tauri::command]
 pub fn save_background_options(
-    app: AppHandle,
     library: State<'_, Library>,
     options: BackgroundSettings,
 ) -> Result<BackgroundSettings, String> {
     let previous = library.settings.get().background;
     let start_with_windows = options.start_with_windows && !cfg!(debug_assertions);
     if start_with_windows != previous.start_with_windows {
-        let startup = app.autolaunch();
         let changed = if start_with_windows {
-            startup.enable()
+            let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+            enable_autostart(&exe)
         } else {
-            startup.disable()
+            disable_autostart()
         };
         changed.map_err(|error| error.to_string())?;
     }

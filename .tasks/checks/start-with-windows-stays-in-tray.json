@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "start-with-windows-stays-in-tray",
+  "title": "Start with Windows Stays in Tray",
+  "steps": "1. Remove the pre-existing stray \"Terminal Control Center\" values from `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run` and `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run` from an elevated shell (or install via an elevated `Build-Portable` and launch the new release once elevated so the app cleans them automatically).\n2. Install via `Scripts\\Terminal Control Center - Build-Portable.cmd` and verify `reg query` shows \"Terminal Control Center\" only under `HKCU`, not `HKLM`.\n3. Sign out and sign back in (or reboot).",
+  "expected": "Only the tray icon appears at sign-in with no visible window (even after 5+ seconds). Clicking the tray icon or launching the app manually without --in-tray brings the window forward.",
+  "tasks": [
+    "TCC-017"
+  ],
+  "runs": [
+    {
+      "id": "75a526ec-4f0d-430c-a405-9341d25374b3",
+      "result": "partial",
+      "evidence": "Rust unit tests verified HKCU-only Run + StartupApproved writes/updates/removals and second-instance argument classification; dev-build smoke test verified --in-tray stays hidden past the 3 s fallback, a second --in-tray launch keeps it hidden, and a manual second launch shows the window. Real sign-in and elevated HKLM cleanup require human check.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-23T23:14:43Z"
+    }
+  ],
+  "created_at": "2026-12-23T23:14:42Z",
+  "updated_at": "2026-12-23T23:14:43Z"
+}

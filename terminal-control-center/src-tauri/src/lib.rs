@@ -39,14 +39,16 @@ struct Backdrop {
 }
 
 #[tauri::command]
-fn app_info(app: AppHandle, backdrop: State<'_, Backdrop>) -> AppInfo {
+fn app_info(
+    app: AppHandle,
+    backdrop: State<'_, Backdrop>,
+    started_in_tray: State<'_, background::StartedInTray>,
+) -> AppInfo {
     AppInfo {
         version: app.package_info().version.to_string(),
         has_mica_backdrop: backdrop.has_mica,
         windows_build: windows_build(),
-        started_in_tray: app
-            .try_state::<background::StartedInTray>()
-            .is_some_and(|started| started.0),
+        started_in_tray: started_in_tray.0,
         data_folder: app
             .path()
             .app_local_data_dir()
@@ -95,21 +97,21 @@ fn show_main_window_if_still_hidden(window: WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // First, as the plugin requires: a second launch focuses the running window instead of opening another copy.
+        // First, as the plugin requires: a second launch focuses the running window instead of opening another copy,
+        // unless it was launched with `--in-tray` (e.g. a duplicate startup launch) or `--quit-for-publish`.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            if let Some(request) = args
-                .get(1)
-                .filter(|arg| arg.starts_with("--quit-for-publish="))
-            {
-                if request == &format!("--quit-for-publish={}", std::process::id())
-                    && app
-                        .try_state::<runs::Runs>()
-                        .is_some_and(|runs| runs.0.list().iter().all(|run| run.ended_at.is_some()))
-                {
-                    app.exit(0);
+            match tcc_core::background::second_instance_action(&args) {
+                tcc_core::background::SecondInstanceAction::QuitForPublish { target_pid } => {
+                    if target_pid == Some(std::process::id())
+                        && app.try_state::<runs::Runs>().is_some_and(|runs| {
+                            runs.0.list().iter().all(|run| run.ended_at.is_some())
+                        })
+                    {
+                        app.exit(0);
+                    }
                 }
-            } else {
-                focus_main_window(app);
+                tcc_core::background::SecondInstanceAction::StayInTray => {}
+                tcc_core::background::SecondInstanceAction::FocusWindow => focus_main_window(app),
             }
         }))
         // Visibility is left out: the window stays hidden until the UI has painted.
@@ -120,13 +122,6 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        // Start with Windows: an entry among Windows' startup apps, which starts the app in the tray.
-        .plugin(
-            tauri_plugin_autostart::Builder::new()
-                .app_name(background::STARTUP_NAME)
-                .args([background::IN_TRAY_ARG])
-                .build(),
-        )
         // The shortcut that shows the window, registered once the settings are read (background::start).
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -135,14 +130,21 @@ pub fn run() {
         )
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
+            let args: Vec<String> = std::env::args().collect();
             // A publish request can race with the original process exiting.
-            if std::env::args()
-                .nth(1)
-                .is_some_and(|arg| arg.starts_with("--quit-for-publish="))
-            {
+            if matches!(
+                tcc_core::background::second_instance_action(&args),
+                tcc_core::background::SecondInstanceAction::QuitForPublish { .. }
+            ) {
                 app.handle().exit(0);
                 return Ok(());
             }
+            // Without a tray icon the window could never come back once hidden, so closing it then quits (below).
+            let tray_shown = tray::show(app.handle()).is_ok();
+            app.manage(tray::Tray { shown: tray_shown });
+            // Managed before Backdrop and Library so `app_info` can never race and read `false`.
+            let started_in_tray = tray_shown && tcc_core::background::has_in_tray_arg(&args);
+            app.manage(background::StartedInTray(started_in_tray));
             let window = app
                 .get_webview_window("main")
                 .expect("tauri.conf.json defines the main window");
@@ -186,13 +188,6 @@ pub fn run() {
             // first frame. A window left in Windows' theme is still usable, so a failure doesn't stop the app.
             let _ = appearance::apply_theme(&window, library.settings.get().appearance.theme);
             app.manage(library);
-            // Without a tray icon the window could never come back once hidden, so closing it then quits (below).
-            let tray_shown = tray::show(app.handle()).is_ok();
-            app.manage(tray::Tray { shown: tray_shown });
-            // Started by Windows at sign-in, the window waits in the tray until it's asked for.
-            let started_in_tray =
-                tray_shown && std::env::args().any(|arg| arg == background::IN_TRAY_ARG);
-            app.manage(background::StartedInTray(started_in_tray));
             if !started_in_tray {
                 show_main_window_if_still_hidden(window);
             }

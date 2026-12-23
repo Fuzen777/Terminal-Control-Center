@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "TCC-017",
+  "aliases": [],
+  "title": "Start with Windows Opens Visible Window Instead of Staying in Tray",
+  "description": "",
+  "type": "bug",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 9000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "TCC-008"
+  ],
+  "comments": [
+    {
+      "id": "e4f65016-d2a3-4377-a2d9-04aaa3475455",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-23)\n\n1. **Scope**: Converted from a feature request into a bug fix — **Start with Windows** already intends to launch hidden in the tray via `--in-tray`, and no separate manual-launch \"Start in Tray\" UI setting is needed.\n2. **HKCU-Only Autostart (Fix Duplicate `HKLM` + `HKCU` Entries)**: Replace `tauri-plugin-autostart` on Windows (whose bundled `auto-launch` 0.6.1 defaults to `WindowsEnableMode::Dynamic` with no builder override) with `HKCU`-only startup management — either direct `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run` + `StartupApproved\\Run` writes (matching `Scripts/Uninstall.cmd`) or `auto-launch` configured explicitly with `WindowsEnableMode::CurrentUser` — so an elevated launch (e.g. restarting after an elevated `Build-Portable` run) can never write a second entry to `HKLM`.\n3. **Ignore `--in-tray` on Second Instance**: In `tauri_plugin_single_instance::init` (`terminal-control-center/src-tauri/src/lib.rs`, lines 99–114), do not call `focus_main_window(app)` when the second launch's `args` include `--in-tray` (`background::IN_TRAY_ARG`). Manual second launches without `--in-tray` continue to focus the window.\n4. **Close `StartedInTray` Startup Race**: In `src-tauri/src/lib.rs`, register `background::StartedInTray` before managing `Backdrop` / `Library` and take `State<'_, background::StartedInTray>` directly in `app_info` (instead of `try_state`, which silently returned `false` if IPC ran before line 195 of `setup()`).\n\n**Current state**:\n- Verified on this PC (2026-12-23): both `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run` and `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run` hold `\"Terminal Control Center\" = \"D:\\Apps\\Fuzen\\Terminal Control Center\\TerminalControlCenter.exe\" --in-tray`. Windows launches both copies at sign-in; the second hits `single-instance` (`src-tauri/src/lib.rs:99-114`) and pops the window open.\n- `src-tauri/src/background.rs` (lines 52–54) calls `app.autolaunch().enable()` on every release launch, causing any elevated run to create the `HKLM` duplicate.\n- `src-tauri/src/lib.rs` (lines 47–49, 150–198) manages `StartedInTray` last in `setup()` (after `Backdrop`, `Library`, and `tray::show`).\n- `Scripts/Uninstall.cmd` (lines 15–16) already targets `HKCU` only.\n\n**Assumed, not discussed**:\n- No changes to Settings UI or first-run `SetupSteps`.\n- One-time cleanup on this PC: remove the existing stray `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run` (and `HKLM\\...\\Explorer\\StartupApproved\\Run`, if present) value `\"Terminal Control Center\"` from an elevated shell, or include best-effort `HKLM` cleanup when running elevated.\n- Keep `AGENTS.md` / `FEATURES.md` accurate if `tauri-plugin-autostart` is replaced.\n\n**Effort (`s`)**: Contained Rust-only fix in `src-tauri/src/lib.rs` and `src-tauri/src/background.rs` (plus `src-tauri/Cargo.toml` if swapping `tauri-plugin-autostart`), with unit tests for argument handling and registry/autostart logic.",
+      "created_at": "2026-12-23T22:43:27Z",
+      "updated_at": "2026-12-23T22:43:27Z"
+    },
+    {
+      "id": "79304487-4330-4f18-96e5-4a117122ce9d",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.6, fixing all three root causes:\\n1. Replaced `tauri-plugin-autostart` with direct `HKCU`-only startup registry writes (`tcc-core/src/background.rs`, `Run` + `StartupApproved\\\\Run`), plus best-effort `HKLM` cleanup when elevated so elevated launches can never leave duplicate machine-wide startup entries.\\n2. Updated `tauri_plugin_single_instance::init` to ignore second launches carrying `--in-tray` (`SecondInstanceAction::StayInTray`) while normal manual launches still focus the window.\\n3. Managed `tray::Tray` and `background::StartedInTray` before `Backdrop`/`Library` in `setup()` and changed `app_info` to take `State<'_, background::StartedInTray>` directly, eliminating the startup race.\\n\\nVerification:\\n- `Scripts\\\\Check.cmd` passed (226 + 4 Rust tests including HKCU registry round-trip and argument-classification tests; 42 Vitest tests, tsc, eslint, clippy, fmt).\\n- Dev-build smoke test (`TerminalControlCenter.exe` built with `tauri.dev.conf.json`) verified `--in-tray` stays hidden past 5 s (`IsWindowVisible == False`), a second `--in-tray` launch keeps it hidden, and a manual second launch shows the window.\\n\\nManual check linked: `start-with-windows-stays-in-tray` — note that this PC currently still has the pre-existing stray `HKLM\\\\SOFTWARE\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run` and `StartupApproved\\\\Run` entries for `\"Terminal Control Center\"`, which need one-time removal from an elevated shell (or an elevated launch of the new release).",
+      "created_at": "2026-12-23T23:14:58Z",
+      "updated_at": "2026-12-23T23:14:58Z"
+    }
+  ],
+  "effort": "s",
+  "template": "bug",
+  "review_since": "2026-12-23T23:14:58Z",
+  "changelog_entry": "**Start with Windows** - Fixed startup launches opening a visible window instead of staying hidden in the tray.",
+  "created_at": "2026-12-21T16:54:15Z",
+  "updated_at": "2026-12-23T23:14:58Z",
+  "closed_at": null
+}
