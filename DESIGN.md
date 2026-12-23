@@ -100,7 +100,7 @@ A `>_` prompt in Signature Blue (`#51a2ff`) on the shared dark rounded tile (`#1
 ## Terminal Panel
 
 - Along the bottom of the content layer, under a Border, shown once there is a run. Its top edge drags to resize it (120 px at least, leaving 120 px above); its state is kept in `localStorage`.
-- A 40 px bar: the run tabs on the left, then the shown run's actions (Stop while it runs; Rerun and Close once it ended), Collapse or Expand, and Maximize or Restore (`aria-pressed`). All are `ghost` icon buttons.
+- A 40 px bar: the run tabs on the left, then the shown run's actions (Stop while it runs, a filled `Square` in Error color; Rerun and Close once it ended), Collapse or Expand, and Maximize or Restore (`aria-pressed`). All are `ghost` icon buttons.
 - A tab is the run's state icon (a spinning loader; a green check; a red cross, with its exit code in the hover text; a muted stop sign), its title in 12 px (monospace for a command line typed in development, since it's code), and its duration in tabular figures. The selected tab takes the Control fill and Text Primary, as hovered tabs do.
 - The terminal is Cascadia Mono 13 px over a transparent background, so the content layer shows through. Its palette is One Half Dark or One Half Light (`src/terminalTheme.ts`), the programs' colors rather than the app's, and changes with the theme.
 - Find in Output (`Search`, a `ghost` icon button before the run's actions) turns into the find bar in the panel's bar: No Matches in 12 px Text Muted when nothing matches, a 28 px field 192 px wide, Previous Match and Next Match (`ArrowUp`, `ArrowDown`) and Close Find (`X`), set apart from the run's actions by a hairline.

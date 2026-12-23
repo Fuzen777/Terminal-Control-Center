@@ -158,7 +158,13 @@ export function TerminalPanel({
           )
         )}
         {shown?.state === "running" && (
-          <IconButton label={strings.runs.stop} icon={Square} onClick={() => onStop(shown.id)} />
+          <IconButton
+            label={strings.runs.stop}
+            icon={Square}
+            filled
+            className="text-danger! hover:text-danger!"
+            onClick={() => onStop(shown.id)}
+          />
         )}
         {shown && shown.state !== "running" && (
           <>
