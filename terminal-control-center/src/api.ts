@@ -141,6 +141,9 @@ export function onMaximizeButtonState(handler: (state: MaximizeButtonState) => v
 /** Sent by the app with a run's `RunInfo` when it starts or ends. */
 const RUN_CHANGED_EVENT = "run-changed"
 
+/** Sent by the app with a run's `RunInfo` once a run closed while in progress has stopped ending. */
+const RUN_CLOSED_EVENT = "run-closed"
+
 /** Every run, oldest first: in progress, and finished until closed. */
 export function listRuns(): Promise<RunInfo[]> {
   if (!isTauri()) return Promise.resolve([])
@@ -151,6 +154,12 @@ export function listRuns(): Promise<RunInfo[]> {
 export function onRunChanged(handler: (run: RunInfo) => void): Promise<UnlistenFn> {
   if (!isTauri()) return Promise.resolve(() => {})
   return listen<RunInfo>(RUN_CHANGED_EVENT, (event) => handler(event.payload))
+}
+
+/** Calls `handler` once a run closed while in progress has stopped ending. */
+export function onRunClosed(handler: (run: RunInfo) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen<RunInfo>(RUN_CLOSED_EVENT, (event) => handler(event.payload))
 }
 
 /** Development only: runs `text` with `cmd` in the home folder, as if typed at its prompt. */

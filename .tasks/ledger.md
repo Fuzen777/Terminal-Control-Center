@@ -12,6 +12,7 @@
 
 ### Improved
 
+- **TCC-013** - **Middle-Click to Close Tabs** - Middle-click any finished terminal tab to close it immediately, or middle-click a running tab to confirm stopping and closing it.
 - **TCC-014** - **Stop Button** - Styled the terminal Stop button as a filled red square so it stands out while a run is active.
 - **TCC-007** - Dotted guide lines down each nesting level of the sidebar's folder tree.
 - **TCC-001** - Project Depth All: every folder down to a script's becomes a level of its project.

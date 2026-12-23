@@ -19,6 +19,9 @@ use tcc_core::runner::{
 /// Sent with a run's `RunInfo` when it starts or ends.
 const RUN_CHANGED_EVENT: &str = "run-changed";
 
+/// Sent with a run's `RunInfo` once a run closed while in progress has stopped ending.
+const RUN_CLOSED_EVENT: &str = "run-closed";
+
 /// The longest a terminal waits for output already read: at most one message a frame.
 const FORWARD_INTERVAL: Duration = Duration::from_millis(16);
 
@@ -37,6 +40,11 @@ impl RunListener for RunEvents {
         let _ = self.0.emit(RUN_CHANGED_EVENT, run);
         tray::runs_changed(&self.0);
         background::run_ended(&self.0, &run.title, RunEnding::of_run(run));
+    }
+
+    fn closed(&self, run: &RunInfo) {
+        let _ = self.0.emit(RUN_CLOSED_EVENT, run);
+        tray::runs_changed(&self.0);
     }
 }
 
@@ -114,7 +122,7 @@ pub async fn restart_run(runs: State<'_, Runs>, run: RunId) -> Result<RunInfo, S
 #[tauri::command]
 pub async fn close_run(app: AppHandle, runs: State<'_, Runs>, run: RunId) -> Result<(), String> {
     runs.0.close(run);
-    // A run closed while in progress is forgotten without a `run-changed`.
+    // Refresh the tray immediately; `run-closed` follows once the process tree stops.
     tray::runs_changed(&app);
     Ok(())
 }

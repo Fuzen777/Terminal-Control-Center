@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   closeRun,
@@ -6,6 +6,7 @@ import {
   onElevatedRunEnded,
   onRegistryChanged,
   onRunChanged,
+  onRunClosed,
   queryKeys,
   restartRun,
   runCommandLine,
@@ -21,10 +22,23 @@ import type { RunStart } from "./bindings/RunStart"
 import { disposeTerminal, reattachTerminal } from "./terminals"
 
 /** The runs list with `run` in it, in place of its earlier state, or at the end when it's new. */
-function withRun(runs: RunInfo[], run: RunInfo): RunInfo[] {
+export function withRun(runs: RunInfo[], run: RunInfo): RunInfo[] {
   const index = runs.findIndex(({ id }) => id === run.id)
   if (index === -1) return [...runs, run]
   return runs.map((current, position) => (position === index ? run : current))
+}
+
+/** The active tab after closing `closed`: keeps the current one if another tab closed, else picks the neighbor. */
+export function nextActiveRunAfterClose(
+  runs: readonly RunInfo[],
+  activeRun: RunId | null,
+  closed: RunId,
+): RunId | null {
+  if (activeRun !== closed) return activeRun
+  const index = runs.findIndex(({ id }) => id === closed)
+  const remaining = runs.filter(({ id }) => id !== closed)
+  if (remaining.length === 0) return null
+  return remaining[Math.min(Math.max(index, 0), remaining.length - 1)]?.id ?? null
 }
 
 /** The app's runs as the terminal panel shows them, the tab shown, and what can be done to them. */
@@ -32,6 +46,11 @@ export function useRuns() {
   const queryClient = useQueryClient()
   const [runs, setRuns] = useState<RunInfo[]>([])
   const [activeRun, setActiveRun] = useState<RunId | null>(null)
+  const closedIds = useRef(new Set<RunId>())
+  const runsRef = useRef(runs)
+  useEffect(() => {
+    runsRef.current = runs
+  }, [runs])
 
   useEffect(() => {
     let current = true
@@ -41,25 +60,27 @@ export function useRuns() {
       setRuns(list)
       setActiveRun((active) => active ?? list.at(-1)?.id ?? null)
     })
-    const listening = onRunChanged((run) => {
-      setRuns((list) => withRun(list, run))
-      // The app records an entry's run before it tells of it: its row, Recent, Most Used and its details read it again.
-      if (run.entry !== null) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
-      }
-    })
-    // A registry file's status and Undo Last Apply change once its import or undo ended; a run in an administrator's
-    // window ends with no `run-changed`.
-    const refresh = () => {
+    const refreshEntries = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
       void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
     }
-    const listeningToRegistry = onRegistryChanged(refresh)
-    const listeningToWindows = onElevatedRunEnded(refresh)
+    const listening = onRunChanged((run) => {
+      if (!closedIds.current.has(run.id)) setRuns((list) => withRun(list, run))
+      // The app records an entry's run before it tells of it: its row, Recent, Most Used and its details read it again.
+      if (run.entry !== null) refreshEntries()
+    })
+    const listeningToClosed = onRunClosed((run) => {
+      closedIds.current.add(run.id)
+      setRuns((list) => list.filter(({ id }) => id !== run.id))
+      if (run.entry !== null) refreshEntries()
+    })
+    // A registry file's status and Undo Last Apply change once its import or undo ended; a run in an administrator's
+    // window ends with no `run-changed`.
+    const listeningToRegistry = onRegistryChanged(refreshEntries)
+    const listeningToWindows = onElevatedRunEnded(refreshEntries)
     return () => {
       current = false
-      for (const unlistening of [listening, listeningToRegistry, listeningToWindows]) {
+      for (const unlistening of [listening, listeningToClosed, listeningToRegistry, listeningToWindows]) {
         void unlistening.then((unlisten) => unlisten())
       }
     }
@@ -105,18 +126,14 @@ export function useRuns() {
     reattachTerminal(run)
   }, [])
 
-  const close = useCallback(
-    async (run: RunId) => {
-      await closeRun(run)
-      disposeTerminal(run)
-      const index = runs.findIndex(({ id }) => id === run)
-      const remaining = runs.filter(({ id }) => id !== run)
-      setRuns(remaining)
-      // The tab beside it takes its place: the next one, else the one before.
-      if (activeRun === run) setActiveRun(remaining[Math.min(index, remaining.length - 1)]?.id ?? null)
-    },
-    [runs, activeRun],
-  )
+  const close = useCallback(async (run: RunId) => {
+    closedIds.current.add(run)
+    await closeRun(run)
+    disposeTerminal(run)
+    const snapshot = runsRef.current
+    setRuns((list) => list.filter(({ id }) => id !== run))
+    setActiveRun((active) => nextActiveRunAfterClose(snapshot, active, run))
+  }, [])
 
   return { runs, activeRun, setActiveRun, startEntry, startUndo, startCommandLine, stop, rerun, close }
 }

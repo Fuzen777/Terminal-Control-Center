@@ -25,6 +25,8 @@ struct Shared {
 struct Runs {
     last_id: u32,
     by_id: BTreeMap<RunId, Run>,
+    /// Runs removed from `by_id` while still running, kept until their process tree ends so hooks and history settle.
+    closing: BTreeMap<RunId, Run>,
 }
 
 struct Run {
@@ -174,11 +176,14 @@ impl RunManager {
     }
 
     pub fn stop_all(&self) {
-        let sessions: Vec<_> = lock(&self.shared.runs)
-            .by_id
-            .values()
-            .filter_map(|run| run.session.clone())
-            .collect();
+        let sessions: Vec<_> = {
+            let runs = lock(&self.shared.runs);
+            runs.by_id
+                .values()
+                .chain(runs.closing.values())
+                .filter_map(|run| run.session.clone())
+                .collect()
+        };
         for session in sessions {
             session.stop();
         }
@@ -221,10 +226,21 @@ impl RunManager {
         }
     }
 
-    /// Forgets a run, stopping it first if it still runs.
+    /// Forgets a run, stopping it first if it still runs. A run closed while in progress stays in `closing` until its
+    /// process tree ends, so its hook and history still settle as Stopped and `RunListener::closed` runs.
     pub fn close(&self, id: RunId) {
-        let removed = lock(&self.shared.runs).by_id.remove(&id);
-        if let Some(session) = removed.and_then(|run| run.session) {
+        let session = {
+            let mut runs = lock(&self.shared.runs);
+            let Some(run) = runs.by_id.remove(&id) else {
+                return;
+            };
+            let session = run.session.clone();
+            if session.is_some() {
+                runs.closing.insert(id, run);
+            }
+            session
+        };
+        if let Some(session) = session {
             session.stop();
         }
     }
@@ -261,16 +277,22 @@ impl RunManager {
 }
 
 impl Shared {
-    /// Records how a run ended and tells the listener. A run closed meanwhile is already forgotten.
+    /// Records how a run ended and tells the listener. A run closed while still running notifies `closed` instead of
+    /// `changed`, so the UI never puts its tab back.
     fn ended(shared: &Weak<Self>, id: RunId, ended: Ended) {
         let Some(shared) = shared.upgrade() else {
             return;
         };
-        let (info, hook) = {
+        let (info, hook, was_closed) = {
             let mut runs = lock(&shared.runs);
-            let Some(run) = runs.by_id.get_mut(&id) else {
+            let (mut run_owned, run_ref, was_closed) = if let Some(run) = runs.by_id.get_mut(&id) {
+                (None, Some(run), false)
+            } else if let Some(run) = runs.closing.remove(&id) {
+                (Some(run), None, true)
+            } else {
                 return;
             };
+            let run = run_ref.unwrap_or_else(|| run_owned.as_mut().expect("closing run"));
             run.session = None;
             run.info.state = match ended {
                 Ended { stopped: true, .. } => RunState::Stopped,
@@ -281,12 +303,16 @@ impl Shared {
             };
             run.info.exit_code = ended.exit_code;
             run.info.ended_at = Some(now_ms());
-            (run.info.clone(), run.hook.clone())
+            (run.info.clone(), run.hook.clone(), was_closed)
         };
         if let Some(hook) = hook {
             hook.ended(info.state);
         }
-        shared.listener.changed(&info);
+        if was_closed {
+            shared.listener.closed(&info);
+        } else {
+            shared.listener.changed(&info);
+        }
     }
 }
 
@@ -305,12 +331,18 @@ mod tests {
     #[derive(Default)]
     struct Recorder {
         changes: Mutex<Vec<RunInfo>>,
+        closed: Mutex<Vec<RunInfo>>,
         changed: Condvar,
     }
 
     impl RunListener for Recorder {
         fn changed(&self, run: &RunInfo) {
             lock(&self.changes).push(run.clone());
+            self.changed.notify_all();
+        }
+
+        fn closed(&self, run: &RunInfo) {
+            lock(&self.closed).push(run.clone());
             self.changed.notify_all();
         }
     }
@@ -332,6 +364,27 @@ mod tests {
                 changes = self
                     .changed
                     .wait_timeout(changes, left)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .0;
+            }
+        }
+
+        /// The closed run's final state once its process tree ends, or a failure after `limit`.
+        fn wait_for_close(&self, id: RunId, limit: Duration) -> RunInfo {
+            let deadline = Instant::now() + limit;
+            let mut closed = lock(&self.closed);
+            loop {
+                if let Some(ended) = closed.iter().find(|change| change.id == id) {
+                    return ended.clone();
+                }
+                let left = deadline.saturating_duration_since(Instant::now());
+                assert!(
+                    !left.is_zero(),
+                    "the closed run didn't end within {limit:?}"
+                );
+                closed = self
+                    .changed
+                    .wait_timeout(closed, left)
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .0;
             }
@@ -468,6 +521,90 @@ mod tests {
             assert_eq!(rerun.state, RunState::Running);
             let ended = recorder.wait_for_end(run.id, Duration::from_secs(5));
             assert_eq!(ended.state, RunState::Succeeded);
+        });
+    }
+
+    #[derive(Default)]
+    struct EndedStateHook(Mutex<Option<RunState>>);
+
+    impl RunHook for EndedStateHook {
+        fn starting(&self) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn ended(&self, state: RunState) {
+            *lock(&self.0) = Some(state);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn closing_a_running_run_stops_it_runs_its_hook_and_notifies_closed() {
+        within_time_limit(|manager, recorder| {
+            let hook = Arc::new(EndedStateHook::default());
+            let run = manager
+                .start_with(
+                    "ping".into(),
+                    command_line("ping -n 30 127.0.0.1"),
+                    None,
+                    String::new(),
+                    StartOptions {
+                        hook: Some(hook.clone()),
+                        elevated: false,
+                    },
+                )
+                .expect("starts");
+            let session = manager.session(run.id).expect("runs");
+            let started_at = Instant::now();
+            while session.active_processes() < 2 {
+                assert!(
+                    started_at.elapsed() < Duration::from_secs(3),
+                    "ping started"
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
+
+            let closed_at = Instant::now();
+            manager.close(run.id);
+            assert!(manager.list().is_empty(), "removed from list immediately");
+
+            let closed = recorder.wait_for_close(run.id, Duration::from_secs(3));
+            assert_eq!(closed.state, RunState::Stopped);
+            assert_eq!(*lock(&hook.0), Some(RunState::Stopped));
+            assert_eq!(
+                lock(&recorder.changes)
+                    .iter()
+                    .filter(|change| change.id == run.id)
+                    .map(|change| change.state)
+                    .collect::<Vec<_>>(),
+                vec![RunState::Running],
+                "no post-close changed event should fire"
+            );
+            while session.active_processes() > 0 {
+                assert!(
+                    closed_at.elapsed() < Duration::from_secs(2),
+                    "a process outlived close"
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+    }
+
+    #[test]
+    fn closing_a_finished_run_forgets_it_without_closed_event() {
+        within_time_limit(|manager, recorder| {
+            let run = manager
+                .start(
+                    "echo".into(),
+                    command_line("echo done"),
+                    None,
+                    String::new(),
+                )
+                .expect("starts");
+            recorder.wait_for_end(run.id, Duration::from_secs(5));
+            manager.close(run.id);
+            assert!(manager.list().is_empty());
+            assert!(lock(&recorder.closed).is_empty());
         });
     }
 }

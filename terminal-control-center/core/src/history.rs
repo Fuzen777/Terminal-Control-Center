@@ -401,6 +401,15 @@ impl RunListener for HistoryRecorder {
         }
         self.inner.changed(run);
     }
+
+    fn closed(&self, run: &RunInfo) {
+        if let Some(key) = &run.entry
+            && let Err(error) = self.record(run, key)
+        {
+            eprintln!("Couldn't record the run of {}: {error}", key.path);
+        }
+        self.inner.closed(run);
+    }
 }
 
 #[cfg(test)]
@@ -569,5 +578,19 @@ mod tests {
             .query_row("SELECT count(*) FROM runs", [], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn a_closed_running_run_is_recorded_as_stopped() {
+        let history =
+            Arc::new(History::open(Arc::new(Database::open_in_memory().unwrap())).unwrap());
+        let recorder = HistoryRecorder::new(history.clone(), Arc::new(Silent));
+        let check = key("Check.cmd", None);
+        recorder.changed(&run(1, &check, RunState::Running, MORNING));
+        recorder.closed(&run(1, &check, RunState::Stopped, MORNING));
+        let runs = history.of_entry(&check).unwrap().runs;
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].outcome, RunOutcome::Stopped);
+        assert_eq!(runs[0].duration_ms, Some(1_500));
     }
 }

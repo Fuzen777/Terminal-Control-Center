@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "TCC-013",
+  "aliases": [],
+  "title": "Middle-Click Terminal Tab to Close",
+  "description": "",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "5358f20f-3565-46ab-b6b6-7d530193f40c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-21)\n\n1. **Middle-Click on Finished Tab**: Middle-clicking any finished terminal tab (selected or unselected) closes it immediately via `onAuxClick` (`button === 1`), preventing Windows' middle-click auto-scroll on `onMouseDown` (`button === 1`).\n2. **Middle-Click on Running Tab**: Opens an in-app confirmation `Modal` naming the running tab before stopping and closing it (per shared `DESIGN.md` → Destructive Actions: `Cancel` (`ghost`) and `Stop and Close` (`danger`)).\n\n**Current state**:\n- `RunTab` in `terminal-control-center/src/components/TerminalPanel.tsx` (lines 195–218) currently only handles `onClick` (`onSelect`). Both the toolbar Close button (`X`) and `Ctrl+Shift+W` ignore running tabs.\n- **Important backend pitfall**: `RunManager::close` (`terminal-control-center/core/src/runner/manager.rs`, lines 225–230) removes the run from `by_id` *before* calling `session.stop()`, which causes `Shared::ended` to return early without running `hook.ended(RunState::Stopped)` or notifying `HistoryRecorder`. When closing a running tab, ensure the stopped outcome is recorded in history and any run hook is notified (and entries/details queries refresh) without re-inserting the closed tab into the UI's tab list on a late `run-changed` event.\n\n**Assumed, not discussed**:\n- Confirmation uses the app's `Modal` component (`src/components/Modal.tsx`) with all strings in `src/strings.ts`.\n- If the run finishes on its own while the confirmation modal is open, confirming still closes the tab cleanly without error.\n\n**Effort (`s`)**: Small UI change (`TerminalPanel.tsx`, confirmation `Modal`, `strings.ts`) plus fixing `RunManager::close` on an active run so history/hooks record `Stopped` cleanly, with unit tests.",
+      "created_at": "2026-12-20T23:58:08Z",
+      "updated_at": "2026-12-20T23:58:08Z"
+    },
+    {
+      "id": "534a81f5-304e-462c-a30b-4ab273f70f6d",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.5:\\n- Rust core (`core/src/runner/mod.rs`, `core/src/runner/manager.rs`, `core/src/history.rs`): added `RunListener::closed`, moved runs closed while active into `Runs::closing` until their process tree ends so `hook.ended(RunState::Stopped)` and `HistoryRecorder` settle properly as `Stopped` without emitting a post-close `run-changed`. `stop_all` also stops closing runs.\\n- Tauri backend (`src-tauri/src/runs.rs`): emits `run-closed` (without firing a desktop notification) and refreshes the tray icon.\\n- React UI (`src/api.ts`, `src/useRuns.ts`, `src/components/TerminalPanel.tsx`, `src/strings.ts`): middle-click (`onAuxClick` with `button === 1`, suppressing autoscroll on `onMouseDown`) closes finished tabs immediately and opens a confirmation `Modal` (`Cancel`, `Stop and Close`) for running tabs; `useRuns` tracks `closedIds` so late `run-changed` events never resurrect closed tabs and listens to `run-closed` to refresh entries/details.\\n- Updated `FEATURES.md`, `DESIGN.md`, and `AGENTS.md`, and added unit tests (`manager.rs`, `history.rs`, `useRuns.test.ts`).\\n\\nVerification:\\n- Rust checks passed (`cargo fmt`, `clippy -D warnings`, 223 + 4 unit tests including new closing-run, finished-close, and history tests).\\n- UI checks passed (`tsc -b`, `eslint --max-warnings 0`, 42 Vitest tests including 5 new `useRuns.test.ts` tests).\\n- Playwright dev-build check passed all 3 scenarios: finished tabs close immediately (unselected keeps active, last hides panel); running tab opens modal, Cancel keeps running, Stop and Close stops process tree with no leftover `ping.exe` and stays closed; confirming after a run finishes in the background closes cleanly.",
+      "created_at": "2026-12-23T23:06:44Z",
+      "updated_at": "2026-12-23T23:06:44Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "changelog_entry": "**Middle-Click to Close Tabs** - Middle-click any finished terminal tab to close it immediately, or middle-click a running tab to confirm stopping and closing it.",
+  "created_at": "2026-12-10T05:13:40Z",
+  "updated_at": "2026-12-23T23:06:44Z",
+  "closed_at": "2026-12-23T23:06:44Z"
+}

@@ -20,8 +20,10 @@ import { inTerminal, SHORTCUT_KEYS, windowShortcut } from "../shortcuts"
 import { useNow } from "../useNow"
 import { strings } from "../strings"
 import { endTerminalFind, findInTerminal, fitTerminal, focusTerminal, showTerminal } from "../terminals"
+import { Button } from "./Button"
 import { TextInput } from "./Field"
 import { IconButton } from "./IconButton"
+import { Modal } from "./Modal"
 import { Tooltip } from "./Tooltip"
 import { classes } from "./styles"
 
@@ -60,6 +62,8 @@ export function TerminalPanel({
   const shown = runs.find(({ id }) => id === activeRun)
   const open = !layout.collapsed
   const [finding, setFinding] = useState(false)
+  const [closingRunId, setClosingRunId] = useState<RunId | null>(null)
+  const closingRun = closingRunId === null ? null : (runs.find(({ id }) => id === closingRunId) ?? null)
   const showFind = finding && open && shown !== undefined
 
   useEffect(() => {
@@ -141,7 +145,17 @@ export function TerminalPanel({
       <div className="flex h-10 shrink-0 items-center gap-1 px-2">
         <div role="tablist" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {runs.map((run) => (
-            <RunTab key={run.id} run={run} now={now} selected={run.id === activeRun} onSelect={onSelect} />
+            <RunTab
+              key={run.id}
+              run={run}
+              now={now}
+              selected={run.id === activeRun}
+              onSelect={onSelect}
+              onMiddleClick={(target) => {
+                if (target.state === "running") setClosingRunId(target.id)
+                else onClose(target.id)
+              }}
+            />
           ))}
         </div>
         {showFind ? (
@@ -186,6 +200,31 @@ export function TerminalPanel({
         />
       </div>
       <div ref={host} hidden={!open} className="min-h-0 flex-1 pb-2 pl-3" />
+      {closingRun && (
+        <Modal
+          title={strings.runs.closeRunning.title}
+          onClose={() => setClosingRunId(null)}
+          actions={
+            <>
+              <Button variant="ghost" onClick={() => setClosingRunId(null)}>
+                {strings.runs.closeRunning.cancel}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const id = closingRun.id
+                  setClosingRunId(null)
+                  onClose(id)
+                }}
+              >
+                {strings.runs.closeRunning.confirm}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-fg-secondary">{strings.runs.closeRunning.body(closingRun.title)}</p>
+        </Modal>
+      )}
     </section>
   )
 }
@@ -195,10 +234,11 @@ interface RunTabProps {
   now: number
   selected: boolean
   onSelect: (run: RunId) => void
+  onMiddleClick: (run: RunInfo) => void
 }
 
 /** A run's tab: how it is (an icon, never color alone), its title and how long it ran. */
-function RunTab({ run, now, selected, onSelect }: RunTabProps) {
+function RunTab({ run, now, selected, onSelect, onMiddleClick }: RunTabProps) {
   const state = runStatus(run.state, run.exitCode)
   const StateIcon = state.icon
   const duration = (run.endedAt ?? now) - run.startedAt
@@ -209,6 +249,15 @@ function RunTab({ run, now, selected, onSelect }: RunTabProps) {
         role="tab"
         aria-selected={selected}
         onClick={() => onSelect(run.id)}
+        // Prevent Windows' middle-click autoscroll from taking the press.
+        onMouseDown={(event) => {
+          if (event.button === 1) event.preventDefault()
+        }}
+        onAuxClick={(event) => {
+          if (event.button !== 1) return
+          event.preventDefault()
+          onMiddleClick(run)
+        }}
         className={classes(
           "flex h-8 max-w-64 shrink-0 items-center gap-2 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent",
           selected ? "bg-input text-fg" : "text-fg-secondary hover:bg-input hover:text-fg",

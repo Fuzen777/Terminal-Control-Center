@@ -16,6 +16,12 @@ export const strings = {
     stop: "Stop",
     rerun: "Rerun",
     close: "Close",
+    closeRunning: {
+      title: "Stop and Close Tab?",
+      body: (title: string) => `${title} is still running. Closing its tab stops it.`,
+      cancel: "Cancel",
+      confirm: "Stop and Close",
+    },
     collapse: "Collapse",
     expand: "Expand",
     maximize: "Maximize",

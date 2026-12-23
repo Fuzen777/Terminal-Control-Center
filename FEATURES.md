@@ -42,7 +42,7 @@ In a terminal, only Ctrl+Tab and Ctrl+Shift chords belong to the app: every othe
 
 - **Terminal tabs**: each run has a tab in the panel along the bottom of the content area, showing whether it's running, succeeded, failed or was stopped (an icon, with the exit code on hover) and how long it ran.
 - **A real terminal**: colors, typing, arrow keys and history, Ctrl+C to interrupt (or to copy when text is selected), Ctrl+V to paste, and the program's layout follows the panel's size.
-- **Stop, Rerun, Close**: Stop ends the run and everything it started at once; Rerun starts a finished run again in its tab; Close removes a finished tab.
+- **Stop, Rerun, Close**: Stop ends the run and everything it started at once; Rerun starts a finished run again in its tab; Close removes a finished tab. Middle-clicking a finished tab closes it immediately; middle-clicking a running tab asks before stopping and closing it.
 - **Panel layout**: drag its top edge to resize it, collapse it to its tabs (Ctrl+Shift+J), or maximize it over the content area. It stays that way between starts.
 - **Find in Output**: the search button over a terminal (or Ctrl+Shift+F in it) finds text in its output, selecting each match in turn.
 - **Nothing lost, nothing left behind**: a run keeps going and keeps its output while the window is hidden; quitting the app ends every run.

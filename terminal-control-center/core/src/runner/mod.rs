@@ -125,6 +125,9 @@ pub enum RunError {
 /// Told when a run starts or ends.
 pub trait RunListener: Send + Sync {
     fn changed(&self, run: &RunInfo);
+
+    /// A run closed while still in progress has finished ending (its process tree stopped).
+    fn closed(&self, _run: &RunInfo) {}
 }
 
 /// Where an attached terminal's output goes.
