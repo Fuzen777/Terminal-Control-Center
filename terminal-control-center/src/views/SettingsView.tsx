@@ -10,6 +10,7 @@ import { Button } from "../components/Button"
 import { Card } from "../components/Card"
 import { ConfirmButton } from "../components/ConfirmButton"
 import { RootConfigSettings } from "../components/RootConfigSettings"
+import { RunsSection } from "../components/RunsSection"
 import { Checkbox, TextInput } from "../components/Field"
 import { Page } from "../components/Page"
 import { Section } from "../components/Section"
@@ -79,6 +80,7 @@ export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsV
           )}
         </Section>
         <SourcesSettings />
+        <RunsSection />
         <BackgroundSection />
         <AppearanceSection />
         <AboutSection />

@@ -17,8 +17,8 @@ interface EntryRowProps {
   /** Its id in the list, which the list names as its selected option. */
   id: string
   selected: boolean
-  /** Whether a run of it is in progress: Run then shows that run's tab. */
-  running: boolean
+  /** Whether clicking Run focuses an existing run tab instead of starting/asking. */
+  showRun: boolean
   /** Whether Run was pressed once on an entry that asks first, and now asks to be pressed again. */
   confirming: boolean
   /** The current time, for "3 min ago". */
@@ -37,7 +37,7 @@ export function EntryRow({
   entry,
   id,
   selected,
-  running,
+  showRun,
   confirming,
   now,
   onSelect,
@@ -112,8 +112,8 @@ export function EntryRow({
         </Button>
       ) : (
         <IconButton
-          label={running ? strings.entry.showRun : runLabel(entry)}
-          icon={running ? PanelBottom : Play}
+          label={showRun ? strings.entry.showRun : runLabel(entry)}
+          icon={showRun ? PanelBottom : Play}
           data-confirm-run
           onClick={(event) => {
             event.stopPropagation()

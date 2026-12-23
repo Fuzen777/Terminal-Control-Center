@@ -22,6 +22,16 @@ export const strings = {
       cancel: "Cancel",
       confirm: "Stop and Close",
     },
+    alreadyRunning: {
+      title: "Already Running",
+      body: (title: string) => `${title} is already running in a terminal tab.`,
+      confirmWarning: "This entry asks for confirmation before running.",
+      remember: "Remember as Default",
+      cancel: "Cancel",
+      focusExisting: "Focus Existing Tab",
+      stopAndRestart: "Stop & Restart",
+      runInNewTab: "Run in New Tab",
+    },
     collapse: "Collapse",
     expand: "Expand",
     maximize: "Maximize",
@@ -89,6 +99,20 @@ export const strings = {
     neverRun: "Never run yet.",
     /** A past run's arguments, after its time. */
     withArguments: (text: string) => `with ${text}`,
+  },
+  /** Settings → Runs: what running an already-active entry does. */
+  runsSettings: {
+    title: "Runs",
+    alreadyRunning: "When Already Running",
+    alreadyRunningHint:
+      "What Run does when an entry already has an active terminal tab. Registry files always focus their running tab.",
+    actions: {
+      ask: "Ask",
+      focusExisting: "Focus Existing",
+      stopAndRestart: "Stop & Restart",
+      runInNewTab: "Run in New Tab",
+    },
+    notSaved: "Couldn't save the setting. Try again.",
   },
   /** The content layer before any folder is added. */
   background: {

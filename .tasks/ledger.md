@@ -6,6 +6,7 @@
 
 ### Features
 
+- **TCC-015** - **Tab Reuse & Already-Running Prompt** - Running an entry with a finished tab now reuses that tab with current settings and arguments; running an already-active entry prompts to Focus Existing Tab, Stop & Restart, or Run in New Tab, with a configurable default in Settings → Runs.
 - **TCC-012** - A theme button in the title bar: click switches between light and dark, right-click goes back to Auto.
 - **TCC-010** - Settings → About shows the version and the data folder, with Open Data Folder.
 - **TCC-011** - Settings sits centered in the window, at most 768 px wide.

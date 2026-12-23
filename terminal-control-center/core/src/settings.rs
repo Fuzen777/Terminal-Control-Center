@@ -16,6 +16,26 @@ use crate::providers::ProviderId;
 use crate::roots::Root;
 use crate::sync::lock;
 
+/// What running an entry does when it already has a live terminal tab (Settings → Runs).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum AlreadyRunningAction {
+    #[default]
+    Ask,
+    FocusExisting,
+    StopAndRestart,
+    RunInNewTab,
+}
+
+/// Settings → Runs, kept in `settings.json`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct RunsSettings {
+    pub already_running: AlreadyRunningAction,
+}
+
 /// Everything stored in `settings.json`. Missing fields take their defaults and unknown ones are ignored, so a file
 /// from an older or newer version still opens.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +44,7 @@ pub struct Settings {
     /// The folders searched for entries, in the order they were added.
     pub roots: Vec<Root>,
     pub sources: Sources,
+    pub runs: RunsSettings,
     pub background: BackgroundSettings,
     pub appearance: AppearanceSettings,
 }
@@ -226,5 +247,24 @@ mod tests {
             fs::read_to_string(folder.path().join("settings.invalid.json")).unwrap(),
             "not json"
         );
+    }
+
+    #[test]
+    fn runs_settings_default_to_ask_and_round_trip() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("settings.json"), "{}").unwrap();
+        let store = store_in(&folder);
+        assert_eq!(store.get().runs.already_running, AlreadyRunningAction::Ask);
+        for action in [
+            AlreadyRunningAction::Ask,
+            AlreadyRunningAction::FocusExisting,
+            AlreadyRunningAction::StopAndRestart,
+            AlreadyRunningAction::RunInNewTab,
+        ] {
+            store
+                .update(|settings| settings.runs.already_running = action)
+                .unwrap();
+            assert_eq!(store_in(&folder).get().runs.already_running, action);
+        }
     }
 }

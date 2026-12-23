@@ -95,9 +95,10 @@ export function useRuns() {
         void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
         return started
       }
-      const { run } = started
+      const { run, reused } = started
       setRuns((list) => withRun(list, run))
       setActiveRun(run.id)
+      if (reused) reattachTerminal(run.id)
       return started
     },
     [queryClient],

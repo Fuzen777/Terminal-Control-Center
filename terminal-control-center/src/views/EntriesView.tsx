@@ -27,7 +27,9 @@ import type { EntrySetting } from "../bindings/EntrySetting"
 import type { IndexSnapshot } from "../bindings/IndexSnapshot"
 import type { ProviderId } from "../bindings/ProviderId"
 import type { Root } from "../bindings/Root"
+import type { RunId } from "../bindings/RunId"
 import type { RunInfo } from "../bindings/RunInfo"
+import type { RunningOverride } from "../bindings/RunningOverride"
 import type { RunRequest } from "../bindings/RunRequest"
 import {
   entryCommandLine,
@@ -47,14 +49,15 @@ import { DetailsDock } from "../components/DetailsDock"
 import { EmptyState } from "../components/EmptyState"
 import { EntryDetails } from "../components/EntryDetails"
 import { EntryRow } from "../components/EntryRow"
+import { Checkbox, TextInput } from "../components/Field"
 import { IconButton } from "../components/IconButton"
 import type { MenuItem } from "../components/Menu"
+import { Modal } from "../components/Modal"
 import { Page } from "../components/Page"
 import { SetupSteps } from "../components/SetupSteps"
 import { StatusMessage } from "../components/StatusMessage"
 import type { CommandToEdit } from "../components/CommandDialog"
 import { SegmentedControl, ToggleButton, ToggleGroup } from "../components/SegmentedControl"
-import { TextInput } from "../components/Field"
 import { describeConfigError, describeEntryError, describeUnexpected, type ErrorDescription } from "../errors"
 import { entriesIn, entryId, type Place } from "../places"
 import { canRun, providerLabel, providerOrder, runLabel } from "../providers"
@@ -63,6 +66,7 @@ import { compareFor, entrySorts, readSort, saveSort, type EntrySort } from "../s
 import { strings } from "../strings"
 import { useOfferToast } from "../undo"
 import { useNow } from "../useNow"
+import { useRunsSettings } from "../useRunsSettings"
 
 /** Where the types the user filtered out are remembered, per window. */
 const HIDDEN_TYPES_KEY = "tcc.hiddenTypes"
@@ -103,6 +107,8 @@ interface EntriesViewProps {
   runs: readonly RunInfo[]
   /** Runs an entry, or shows its run in progress. Fails with an `EntryError`. */
   onRun: (request: RunRequest) => Promise<void>
+  /** Focuses an existing terminal tab directly without prompting or restarting. */
+  onShowRun: (run: RunId) => void
   place: Place
   /** The list's title: where it is, or Search Results. */
   title: string
@@ -132,6 +138,7 @@ export function EntriesView({
   index,
   runs,
   onRun,
+  onShowRun,
   place,
   title,
   query,
@@ -159,12 +166,24 @@ export function EntriesView({
   const [showHidden, setShowHidden] = useState(false)
   /** The entry whose Run was pressed once and asks to be pressed again (Confirm Before Running), by `entryId`. */
   const [armedId, setArmedId] = useState<string | null>(null)
+  const [alreadyRunningPrompt, setAlreadyRunningPrompt] = useState<{ entry: Entry; runId: RunId } | null>(null)
+  const [rememberChoice, setRememberChoice] = useState(false)
+  const runsSettings = useRunsSettings()
+  const alreadyRunning = runsSettings.options?.alreadyRunning ?? "ask"
   const searching = query.trim() !== ""
 
-  const running = useMemo(
-    () => new Set(runs.flatMap((run) => (run.state === "running" && run.entry !== null ? [entryId(run.entry)] : []))),
-    [runs],
-  )
+  const runningRunByEntry = useMemo(() => {
+    const map = new Map<string, RunId>()
+    for (const run of runs) {
+      if (run.state === "running" && run.entry !== null) map.set(entryId(run.entry), run.id)
+    }
+    return map
+  }, [runs])
+
+  const running = useMemo(() => new Set(runningRunByEntry.keys()), [runningRunByEntry])
+
+  const showsExistingRun = (entry: Entry) =>
+    runningRunByEntry.has(entryId(entry.key)) && (entry.provider === "registry" || alreadyRunning === "focusExisting")
 
   // Every type any entry has, so a filter doesn't vanish when the place changes.
   const types = useMemo(() => {
@@ -235,24 +254,61 @@ export function EntriesView({
     }
   }
 
-  const run = (entry: Entry, another = false) => {
+  const run = (entry: Entry, whenRunning: RunningOverride | null = null) => {
     setArmedId(null)
     return attempt(entry, () =>
-      onRun({ entry: entry.key, arguments: drafts.get(entryId(entry.key)) ?? null, another, title: entryTitle(entry) }),
+      onRun({
+        entry: entry.key,
+        arguments: drafts.get(entryId(entry.key)) ?? null,
+        whenRunning,
+        title: entryTitle(entry),
+      }),
     )
   }
 
-  /** Run, as the row, the details, Enter and a double-click press it: an entry that asks first turns its Run into
-   * Confirm the first time, unless it's running (Run then only shows its tab). A registry file that writes nothing
-   * doesn't run. */
+  /** Run, as the row, the details, Enter and a double-click press it: honors Settings → Runs when already running
+   * (registry files always focus). Confirm Before Running applies whenever the action starts a run, never when only
+   * focusing an existing tab. */
   const requestRun = (entry: Entry) => {
     if (!canRun(entry)) return
     const id = entryId(entry.key)
-    if (entry.confirm && !running.has(id) && armedId !== id) {
+    const liveRunId = runningRunByEntry.get(id)
+    if (liveRunId !== undefined) {
+      if (entry.provider === "registry" || alreadyRunning === "focusExisting") {
+        setArmedId(null)
+        onShowRun(liveRunId)
+        return
+      }
+      if (alreadyRunning === "ask") {
+        setArmedId(null)
+        setRememberChoice(false)
+        setAlreadyRunningPrompt({ entry, runId: liveRunId })
+        return
+      }
+      if (entry.confirm && armedId !== id) {
+        setArmedId(id)
+        return
+      }
+      void run(entry, alreadyRunning)
+      return
+    }
+    if (entry.confirm && armedId !== id) {
       setArmedId(id)
       return
     }
-    void run(entry)
+    void run(entry, null)
+  }
+
+  const answerAlreadyRunning = (choice: RunningOverride) => {
+    const prompt = alreadyRunningPrompt
+    if (!prompt) return
+    setAlreadyRunningPrompt(null)
+    if (rememberChoice) void runsSettings.save({ alreadyRunning: choice })
+    if (choice === "focusExisting") {
+      if (runs.some(({ id }) => id === prompt.runId)) onShowRun(prompt.runId)
+      return
+    }
+    void run(prompt.entry, choice)
   }
 
   /** Saves one of the entry's settings in its root's config; the list then shows it. */
@@ -312,7 +368,7 @@ export function EntriesView({
         ? [{ label: runLabel(entry), icon: Play, onSelect: () => requestRun(entry) }]
         : [
             { label: strings.entry.run, icon: Play, onSelect: () => requestRun(entry) },
-            { label: strings.entry.runAnother, icon: CopyPlus, onSelect: () => void run(entry, true) },
+            { label: strings.entry.runAnother, icon: CopyPlus, onSelect: () => void run(entry, "runInNewTab") },
           ]),
     entry.favorite
       ? {
@@ -515,7 +571,7 @@ export function EntriesView({
                 id={rowId(id)}
                 entry={entry}
                 selected={id === selectedId}
-                running={running.has(id)}
+                showRun={showsExistingRun(entry)}
                 confirming={armedId === id}
                 now={now}
                 onSelect={() => setSelectedId(id)}
@@ -542,6 +598,40 @@ export function EntriesView({
       {menu && (
         <ContextMenu label={strings.entry.menu} items={menuItems(menu.entry)} at={menu.at} onClose={() => setMenu(null)} />
       )}
+      {alreadyRunningPrompt && (
+        <Modal
+          title={strings.runs.alreadyRunning.title}
+          onClose={() => setAlreadyRunningPrompt(null)}
+          actions={
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => setAlreadyRunningPrompt(null)}>
+                {strings.runs.alreadyRunning.cancel}
+              </Button>
+              <Button variant="secondary" onClick={() => answerAlreadyRunning("runInNewTab")}>
+                {strings.runs.alreadyRunning.runInNewTab}
+              </Button>
+              <Button variant="danger" onClick={() => answerAlreadyRunning("stopAndRestart")}>
+                {strings.runs.alreadyRunning.stopAndRestart}
+              </Button>
+              <Button variant="primary" onClick={() => answerAlreadyRunning("focusExisting")}>
+                {strings.runs.alreadyRunning.focusExisting}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm text-fg-secondary">
+            {strings.runs.alreadyRunning.body(entryTitle(alreadyRunningPrompt.entry))}
+          </p>
+          {alreadyRunningPrompt.entry.confirm && (
+            <p className="text-xs text-warning">{strings.runs.alreadyRunning.confirmWarning}</p>
+          )}
+          <Checkbox
+            label={strings.runs.alreadyRunning.remember}
+            checked={rememberChoice}
+            onChange={setRememberChoice}
+          />
+        </Modal>
+      )}
       <DetailsDock>
         {selected && (
           <EntryDetails
@@ -549,7 +639,7 @@ export function EntriesView({
             title={entryTitle(selected)}
             draft={drafts.get(entryId(selected.key))}
             onDraftChange={(text) => setDrafts(new Map(drafts).set(entryId(selected.key), text))}
-            running={running.has(entryId(selected.key))}
+            showRun={showsExistingRun(selected)}
             confirming={armedId === entryId(selected.key)}
             onRun={() => requestRun(selected)}
             onSetting={(setting) => void changeSetting(selected, setting)}

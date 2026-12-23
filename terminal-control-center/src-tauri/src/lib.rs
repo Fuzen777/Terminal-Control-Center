@@ -216,6 +216,8 @@ pub fn run() {
             runs::stop_run,
             runs::restart_run,
             runs::close_run,
+            runs::runs_options,
+            runs::save_runs_options,
             library::list_roots,
             library::add_root,
             library::update_root,

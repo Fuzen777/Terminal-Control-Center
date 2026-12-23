@@ -4,4 +4,8 @@ import type { RunInfo } from "./RunInfo";
 /**
  * What running an entry did.
  */
-export type RunStart = { "kind": "tab", run: RunInfo, } | { "kind": "detached" } | { "kind": "window" } | { "kind": "cancelled" };
+export type RunStart = { "kind": "tab", run: RunInfo, 
+/**
+ * True when an existing tab was reused/restarted and its xterm.js terminal must reset and reattach.
+ */
+reused: boolean, } | { "kind": "detached" } | { "kind": "window" } | { "kind": "cancelled" };

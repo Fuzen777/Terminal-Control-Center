@@ -9,12 +9,13 @@ use std::time::{Duration, Instant};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::{background, tray};
+use crate::{background, library::Library, tray};
 use tcc_core::background::RunEnding;
 use tcc_core::launch::WindowRunListener;
 use tcc_core::runner::{
     OutputSink, RunId, RunInfo, RunListener, RunManager, SpawnSpec, TerminalSize,
 };
+use tcc_core::settings::RunsSettings;
 
 /// Sent with a run's `RunInfo` when it starts or ends.
 const RUN_CHANGED_EVENT: &str = "run-changed";
@@ -125,6 +126,27 @@ pub async fn close_run(app: AppHandle, runs: State<'_, Runs>, run: RunId) -> Res
     // Refresh the tray immediately; `run-closed` follows once the process tree stops.
     tray::runs_changed(&app);
     Ok(())
+}
+
+/// Settings → Runs.
+#[tauri::command]
+pub fn runs_options(library: State<'_, Library>) -> RunsSettings {
+    library.settings.get().runs
+}
+
+/// Saves Settings → Runs.
+#[tauri::command]
+pub fn save_runs_options(
+    library: State<'_, Library>,
+    options: RunsSettings,
+) -> Result<RunsSettings, String> {
+    library
+        .settings
+        .update(|settings| {
+            settings.runs = options;
+            settings.runs
+        })
+        .map_err(|error| error.to_string())
 }
 
 /// Output waiting to be sent to a terminal.

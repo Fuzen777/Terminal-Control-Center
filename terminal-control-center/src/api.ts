@@ -26,6 +26,7 @@ import type { RegistryChange } from "./bindings/RegistryChange"
 import type { RegistryConflict } from "./bindings/RegistryConflict"
 import type { RunRequest } from "./bindings/RunRequest"
 import type { RunStart } from "./bindings/RunStart"
+import type { RunsSettings } from "./bindings/RunsSettings"
 import type { Shortcut } from "./bindings/Shortcut"
 import type { SourceSetting } from "./bindings/SourceSetting"
 import { strings } from "./strings"
@@ -50,6 +51,7 @@ export const queryKeys = {
   /** One root's orphaned settings: `[...orphanedEntries, rootId]`. */
   orphanedEntries: ["orphaned-entries"],
   sources: ["sources"],
+  runs: ["runs-settings"],
   background: ["background"],
   appearance: ["appearance"],
 } as const
@@ -226,6 +228,18 @@ export async function restartRun(run: RunId): Promise<RunInfo> {
 export async function closeRun(run: RunId): Promise<void> {
   if (!isTauri()) return
   await invoke("close_run", { run })
+}
+
+/** Settings → Runs: what running an entry does when it already has a live terminal tab. */
+export function runsOptions(): Promise<RunsSettings> {
+  if (!isTauri()) return Promise.resolve({ alreadyRunning: "ask" })
+  return invoke<RunsSettings>("runs_options")
+}
+
+/** Saves Settings → Runs. Gives the settings as saved. */
+export function saveRunsOptions(options: RunsSettings): Promise<RunsSettings> {
+  if (!isTauri()) return Promise.resolve(options)
+  return invoke<RunsSettings>("save_runs_options", { options })
 }
 /** Sent by the app, with nothing more, when the entries change or a scan starts or ends. */
 const INDEX_CHANGED_EVENT = "index-changed"

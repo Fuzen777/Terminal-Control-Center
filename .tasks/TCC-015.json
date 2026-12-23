@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "TCC-015",
+  "aliases": [],
+  "title": "Reuse Finished Terminal Tab and Prompt When Already Running",
+  "description": "",
+  "type": "feature",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 7000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "7304408e-5ade-4aff-866f-c9cd02607f4e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-21)\n\n1. **Reusing a Finished Tab**: Always enabled (no toggle needed). When running an entry that already has a finished tab (and no live run), reuse that tab's `RunId` (picking the newest finished tab if multiple exist). Rebuild the `SpawnSpec` from the entry's current `.tcc.toml` settings and current Arguments field (do not replay the stale previous spec), clear the tab's scrollback/xterm buffer (same as **Rerun**), focus the tab, and record a new history row.\n2. **When Already Running — Dialog Choices**: When set to `Ask` (the default), running an entry that already has a live tab opens an in-app `Modal` offering:\n   - **Focus Existing Tab** (shows the running tab)\n   - **Stop & Restart** (stops the active run cleanly, records it as `Stopped`, and restarts with the current spec/arguments in the same tab)\n   - **Run in New Tab** (starts a parallel run in a new tab)\n   - **Remember as Default** checkbox inside the modal so the user can save their chosen behavior directly from the prompt.\n3. **Configurable Default Scope**: App-wide setting in `settings.json` (default: `Ask`), exposed under a new **Runs** section in `SettingsView` with choices `Ask`, `Focus Existing`, `Stop & Restart`, and `Run in New Tab` (also updated when the user checks \"Remember as Default\" in the prompt).\n4. **Row & Details Run Button Label**: Keep the button as **Run** (`Play`) while an entry is running whenever the configured default is `Ask`, `Stop & Restart`, or `Run in New Tab`; switch it to **Show Run** (`PanelBottom`) only when the default is `Focus Existing`, so the button label always matches what clicking it does.\n\n**Current state**:\n- `Launcher::run` (`terminal-control-center/core/src/launch.rs`, lines 240–290) currently returns the existing running tab unless `request.another` is set, and always allocates a new tab when only finished tabs exist.\n- `RunManager::restart` (`terminal-control-center/core/src/runner/manager.rs`, lines 121–154) reuses a finished `RunId` but replays the old `run.spec` and `run.info.arguments`.\n- **Implementation notes**:\n  - Add a `RunManager` helper to restart a finished tab with a fresh `SpawnSpec` / arguments / title / elevated flag / hook, and ensure **Stop & Restart** cleanly waits for the stopped session to settle (recording `Stopped` in `HistoryRecorder` and firing any hook) before launching the replacement in that tab.\n  - Signal tab reuse in `RunStart::Tab` (or detect it in `useRuns.ts`) so `reattachTerminal(run.id)` resets xterm.js before attaching to the reused tab.\n  - Handle the edge case where the running task finishes on its own while the \"Already Running\" modal is open.\n- `EntryRow.tsx` (line 115) and `EntryDetails.tsx` (line 115) currently switch to `Show Run` unconditionally when `running` is true. `SettingsView.tsx` currently has `Roots`, `Sources`, `Background`, `Appearance`, and `About`.\n\n**Assumed, not discussed**:\n- Context menu **Run Another** always opens a fresh tab directly without prompting (for non-registry entries).\n- **Registry files (`.reg`)** keep disallowing concurrent imports (snapshot race protection): while an import is running, running it again only focuses its tab.\n- **Confirm Before Running** applies whenever the chosen action starts a run (reusing a finished tab, stopping & restarting, or running in a new tab) and is skipped when only focusing an existing run.\n- Detached runs (including AutoHotkey) have no terminal tab and remain unchanged.\n\n**Effort (`m`)**: Spans Rust core (`settings.rs` new `RunsSettings`, `RunManager` reuse/stop-and-restart helpers, `Launcher::run` + `ts_rs` bindings, unit tests), Tauri commands, and React UI (new `Runs` Settings section, Already Running `Modal`, conditional `Run`/`Show Run` label, `reattachTerminal` on reuse, strings, and tests).",
+      "created_at": "2026-12-21T00:20:32Z",
+      "updated_at": "2026-12-21T00:20:32Z"
+    },
+    {
+      "id": "d83142ea-dcaf-45b5-8cdc-ab4f2c69def5",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "Implemented in 0.1.7:\\n- Rust core (`core/src/settings.rs`, `core/src/runner/manager.rs`, `core/src/launch.rs`): added `AlreadyRunningAction` and `RunsSettings` (`runs.alreadyRunning` defaulting to `ask`), `RunManager::finished_run_of`, `restart_with`, and `stop_and_restart_with` (waiting on `Shared::ended` until `settling` clears so `Stopped` settles in history/hooks before the new `Running`), `RunningOverride`, `RunRequest::when_running`, and `RunStart::Tab { run, reused }`.\\n- Tauri backend (`src-tauri/src/runs.rs`, `src-tauri/src/lib.rs`): exposed `runs_options` and `save_runs_options`.\\n- React UI (`src/api.ts`, `src/useRunsSettings.ts`, `src/useRuns.ts`, `src/components/RunsSection.tsx`, `src/views/SettingsView.tsx`, `src/components/EntryRow.tsx`, `src/components/EntryDetails.tsx`, `src/views/EntriesView.tsx`, `src/App.tsx`, `src/strings.ts`, regenerated `src/bindings/`): added Settings → Runs, Already Running modal (`Focus Existing Tab`, `Stop & Restart`, `Run in New Tab`, `Remember as Default`), conditional `Run`/`Show Run` label (Show Run only for `focusExisting` or running registry files), `reattachTerminal` on `reused`, and safe handling if a run ends while the prompt is open.\\n- Updated `FEATURES.md`, `DESIGN.md`, and `AGENTS.md`.\\n\\nVerification:\\n- `Scripts\\\\Check.cmd` passed (234 + 4 Rust tests including new settings, `restart_with`, `stop_and_restart_with`, and launcher reuse/stop-and-restart tests; tsc, eslint, 42 Vitest tests).\\n- Playwright dev-build end-to-end check passed all 6 scenarios (Settings → Runs options, finished tab reuse with fresh args, Ask keeps Run label and Focus Existing Tab works, Stop & Restart reuses same tab, Run in New Tab opens parallel tab, Remember as Default updates setting and changes button to Show Run).",
+      "created_at": "2026-12-23T23:20:49Z",
+      "updated_at": "2026-12-23T23:20:49Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "changelog_entry": "**Tab Reuse & Already-Running Prompt** - Running an entry with a finished tab now reuses that tab with current settings and arguments; running an already-active entry prompts to Focus Existing Tab, Stop & Restart, or Run in New Tab, with a configurable default in Settings → Runs.",
+  "created_at": "2026-12-20T23:39:36Z",
+  "updated_at": "2026-12-23T23:20:49Z",
+  "closed_at": "2026-12-23T23:20:49Z"
+}

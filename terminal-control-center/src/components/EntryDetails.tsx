@@ -29,8 +29,8 @@ interface EntryDetailsProps {
   /** The Arguments field's text as typed; none until it's changed, when it shows the last run's arguments. */
   draft: string | undefined
   onDraftChange: (text: string) => void
-  /** Whether a run of it is in progress: Run then shows that run's tab. */
-  running: boolean
+  /** Whether clicking Run focuses an existing run tab instead of starting/asking. */
+  showRun: boolean
   /** Whether Run was pressed once on an entry that asks first, and now asks to be pressed again. */
   confirming: boolean
   onRun: () => void
@@ -56,7 +56,7 @@ export function EntryDetails({
   title,
   draft,
   onDraftChange,
-  running,
+  showRun,
   confirming,
   onRun,
   onSetting,
@@ -112,7 +112,7 @@ export function EntryDetails({
           </Button>
         ) : (
           <Button variant="primary" size="sm" data-confirm-run onClick={onRun}>
-            {running ? strings.entry.showRun : runLabel(entry)}
+            {showRun ? strings.entry.showRun : runLabel(entry)}
           </Button>
         )}
       </div>

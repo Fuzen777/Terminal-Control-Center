@@ -21,9 +21,10 @@ use crate::runner::elevation::{self, SudoMode, WindowError};
 use crate::runner::environment::fresh_environment;
 use crate::runner::interpreters::{self, MissingProgram};
 use crate::runner::{
-    RunHook, RunInfo, RunManager, RunState, SpawnSpec, StartOptions, arguments, detached,
+    RunError, RunHook, RunId, RunInfo, RunManager, RunState, SpawnSpec, StartOptions, arguments,
+    detached,
 };
-use crate::settings::SettingsStore;
+use crate::settings::{AlreadyRunningAction, SettingsStore};
 
 /// Why an entry couldn't run or be opened. The UI words each kind.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, TS)]
@@ -64,6 +65,17 @@ pub struct EntryDetails {
     pub can_undo: bool,
 }
 
+/// What the caller chose when the entry already has a live terminal tab.
+/// `None` uses `settings.runs.already_running` (except registry files, which always focus).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RunningOverride {
+    FocusExisting,
+    StopAndRestart,
+    RunInNewTab,
+}
+
 /// What the UI asks to run.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -72,8 +84,9 @@ pub struct RunRequest {
     pub entry: EntryKey,
     /// The Arguments field's text; none runs with the arguments of the entry's last run.
     pub arguments: Option<String>,
-    /// Starts a second run even when the entry is running (Run Another).
-    pub another: bool,
+    /// Override for when the entry already has a live tab (`None` uses Settings → Runs).
+    #[serde(default)]
+    pub when_running: Option<RunningOverride>,
     /// The tab's title: the entry's name line.
     pub title: String,
 }
@@ -83,8 +96,12 @@ pub struct RunRequest {
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[ts(export)]
 pub enum RunStart {
-    /// It runs in a tab: a new run, or the one already in progress.
-    Tab { run: RunInfo },
+    /// It runs in a tab: a new run, the one already in progress, or a reused/restarted tab.
+    Tab {
+        run: RunInfo,
+        /// True when an existing tab was reused/restarted and its xterm.js terminal must reset and reattach.
+        reused: bool,
+    },
     /// It was started Detached: no tab, nothing more to hear of it.
     Detached,
     /// It runs elevated in an administrator's window of its own, whose output the app doesn't see.
@@ -234,16 +251,45 @@ impl Launcher<'_> {
             .unwrap_or_default()
     }
 
-    /// Starts the entry, or, when it is already running in a tab and `another` isn't asked, returns that run for the
-    /// UI to show. A Detached entry (and an AutoHotkey script, always) starts with no tab, every time. A registry file
-    /// never runs Detached: its import needs its snapshot settled once it ends.
+    /// Starts the entry, reusing its newest finished tab with current settings/arguments (unless `RunInNewTab`).
+    /// When the entry already has a live tab, honors `when_running` or `settings.runs.already_running` (registry
+    /// files always focus their live import). A Detached entry (and an AutoHotkey script, always) starts with no tab.
     pub fn run(&self, request: RunRequest) -> Result<RunStart, EntryError> {
-        if !request.another
-            && let Some(running) = self.runs.running_run_of(&request.entry)
-        {
-            return Ok(RunStart::Tab { run: running });
-        }
         let (root, entry) = self.find(&request.entry)?;
+        let is_registry = entry.provider == ProviderId::Registry;
+        let running = self.runs.running_run_of(&request.entry);
+        let mut stop_and_restart_id: Option<RunId> = None;
+        let mut force_new_tab = request.when_running == Some(RunningOverride::RunInNewTab);
+
+        if let Some(running) = running {
+            if is_registry {
+                return Ok(RunStart::Tab {
+                    run: running,
+                    reused: false,
+                });
+            }
+            let action = match request.when_running {
+                Some(RunningOverride::FocusExisting) => AlreadyRunningAction::FocusExisting,
+                Some(RunningOverride::StopAndRestart) => AlreadyRunningAction::StopAndRestart,
+                Some(RunningOverride::RunInNewTab) => AlreadyRunningAction::RunInNewTab,
+                None => self.settings.get().runs.already_running,
+            };
+            match action {
+                AlreadyRunningAction::FocusExisting | AlreadyRunningAction::Ask => {
+                    return Ok(RunStart::Tab {
+                        run: running,
+                        reused: false,
+                    });
+                }
+                AlreadyRunningAction::StopAndRestart => {
+                    stop_and_restart_id = Some(running.id);
+                }
+                AlreadyRunningAction::RunInNewTab => {
+                    force_new_tab = true;
+                }
+            }
+        }
+
         let arguments = self.arguments(&request.entry, request.arguments);
         let mut spec = spawn_spec(&root, &entry, &arguments)?;
         let provider = providers::of(entry.provider);
@@ -268,7 +314,6 @@ impl Launcher<'_> {
         }
         spec.program =
             interpreters::resolve(&spec.program, path_variable, &spec.folder).map_err(missing)?;
-        let is_registry = entry.provider == ProviderId::Registry;
         if entry.mode == RunMode::Detached && !is_registry {
             detached::start(&spec).map_err(|error| EntryError::NotStarted {
                 detail: error.to_string(),
@@ -279,32 +324,106 @@ impl Launcher<'_> {
             self.registry
                 .apply_hook(request.entry.clone(), entry_file(&root, &entry.key))
         });
-        self.start(Start {
+        let start = Start {
             spec,
             elevated: entry.mode == RunMode::Elevated,
             title: request.title,
             entry: Some(request.entry),
             arguments,
             hook,
-        })
+        };
+        if let Some(id) = stop_and_restart_id {
+            return self.stop_and_restart(id, start);
+        }
+        if force_new_tab {
+            return self.start_always_new(start);
+        }
+        self.start(start)
+    }
+
+    fn prepare_inline(start: Start) -> Start {
+        if start.elevated {
+            let sudo = elevation::sudo_path();
+            Start {
+                spec: elevation::inline_spec(start.spec, sudo),
+                ..start
+            }
+        } else {
+            start
+        }
+    }
+
+    fn start_always_new(&self, start: Start) -> Result<RunStart, EntryError> {
+        if start.elevated && elevation::sudo_mode() != SudoMode::Inline {
+            return self.start_in_window(start);
+        }
+        self.start_new_tab(Self::prepare_inline(start))
+    }
+
+    fn stop_and_restart(&self, id: RunId, start: Start) -> Result<RunStart, EntryError> {
+        if start.elevated && elevation::sudo_mode() != SudoMode::Inline {
+            return self.start_in_window(start);
+        }
+        let start = Self::prepare_inline(start);
+        let options = StartOptions {
+            hook: start.hook.clone(),
+            elevated: start.elevated,
+        };
+        match self.runs.stop_and_restart_with(
+            id,
+            start.title.clone(),
+            start.spec.clone(),
+            start.entry.clone(),
+            start.arguments.clone(),
+            options,
+        ) {
+            Ok(run) => Ok(RunStart::Tab { run, reused: true }),
+            Err(RunError::UnknownRun) => self.start_new_tab(start),
+            Err(error) => Err(EntryError::NotStarted {
+                detail: error.to_string(),
+            }),
+        }
     }
 
     /// Starts `start` in a tab, or, elevated while `sudo` doesn't run inline, in an administrator's window.
     fn start(&self, start: Start) -> Result<RunStart, EntryError> {
-        if start.elevated {
-            if elevation::sudo_mode() != SudoMode::Inline {
-                return self.start_in_window(start);
-            }
-            let sudo = elevation::sudo_path();
-            return self.start_in_tab(Start {
-                spec: elevation::inline_spec(start.spec, sudo),
-                ..start
-            });
+        if start.elevated && elevation::sudo_mode() != SudoMode::Inline {
+            return self.start_in_window(start);
         }
-        self.start_in_tab(start)
+        self.start_in_tab(Self::prepare_inline(start))
     }
 
     fn start_in_tab(&self, start: Start) -> Result<RunStart, EntryError> {
+        if let Some(finished) = start
+            .entry
+            .as_ref()
+            .and_then(|key| self.runs.finished_run_of(key))
+        {
+            let options = StartOptions {
+                hook: start.hook.clone(),
+                elevated: start.elevated,
+            };
+            match self.runs.restart_with(
+                finished.id,
+                start.title.clone(),
+                start.spec.clone(),
+                start.entry.clone(),
+                start.arguments.clone(),
+                options,
+            ) {
+                Ok(run) => return Ok(RunStart::Tab { run, reused: true }),
+                Err(RunError::UnknownRun) => {}
+                Err(error) => {
+                    return Err(EntryError::NotStarted {
+                        detail: error.to_string(),
+                    });
+                }
+            }
+        }
+        self.start_new_tab(start)
+    }
+
+    fn start_new_tab(&self, start: Start) -> Result<RunStart, EntryError> {
         self.runs
             .start_with(
                 start.title,
@@ -316,7 +435,7 @@ impl Launcher<'_> {
                     elevated: start.elevated,
                 },
             )
-            .map(|run| RunStart::Tab { run })
+            .map(|run| RunStart::Tab { run, reused: false })
             .map_err(|error| EntryError::NotStarted {
                 detail: error.to_string(),
             })
@@ -678,7 +797,7 @@ mod tests {
             .run(RunRequest {
                 entry: entry.key.clone(),
                 arguments: None,
-                another: false,
+                when_running: None,
                 title: "Test".into(),
             })
             .unwrap();
@@ -774,11 +893,11 @@ mod tests {
         };
         let key = index.snapshot().entries[0].key.clone();
 
-        let RunStart::Tab { run } = launcher
+        let RunStart::Tab { run, .. } = launcher
             .run(RunRequest {
                 entry: key.clone(),
                 arguments: Some(r#""two words""#.into()),
-                another: false,
+                when_running: None,
                 title: "Where".into(),
             })
             .unwrap()
@@ -802,5 +921,180 @@ mod tests {
             history.last_arguments(&key).unwrap().as_deref(),
             Some(r#""two words""#)
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn reuses_newest_finished_tab_with_fresh_arguments_and_records_history() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(
+            folder.path().join("Echo.cmd"),
+            "@echo off\r\nrem Echoes first arg.\r\necho arg=%1\r\n",
+        )
+        .unwrap();
+        let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
+        let root = crate::roots::add_root(&settings, folder.path()).unwrap();
+        let database = Arc::new(Database::open_in_memory().unwrap());
+        let index = Index::new(database.clone(), Arc::new(Quiet));
+        index
+            .rescan(&root, &Sources::default(), &RootConfig::default())
+            .unwrap();
+        let history = Arc::new(History::open(database.clone()).unwrap());
+        let (ended, ends) = mpsc::channel();
+        let runs = RunManager::new(Arc::new(HistoryRecorder::new(
+            history.clone(),
+            Arc::new(Ends(Mutex::new(ended))),
+        )));
+        let registry = registry_files(database, folder.path());
+        let window_runs: Arc<dyn WindowRunListener> = Arc::new(NoWindows);
+        let launcher = Launcher {
+            settings: &settings,
+            index: &index,
+            history: &history,
+            runs: &runs,
+            registry: &registry,
+            window_runs: &window_runs,
+        };
+        let key = index.snapshot().entries[0].key.clone();
+        let wait_end = || {
+            ends.recv_timeout(TIME_LIMIT).unwrap_or_else(|_| {
+                runs.stop_all();
+                panic!("run didn't end within {TIME_LIMIT:?}");
+            })
+        };
+
+        let RunStart::Tab { run: first, reused } = launcher
+            .run(RunRequest {
+                entry: key.clone(),
+                arguments: Some("first".into()),
+                when_running: None,
+                title: "Echo".into(),
+            })
+            .unwrap()
+        else {
+            panic!("expected tab");
+        };
+        assert!(!reused);
+        assert_eq!(wait_end().state, RunState::Succeeded);
+
+        let RunStart::Tab {
+            run: second,
+            reused,
+        } = launcher
+            .run(RunRequest {
+                entry: key.clone(),
+                arguments: Some("second".into()),
+                when_running: None,
+                title: "Echo".into(),
+            })
+            .unwrap()
+        else {
+            panic!("expected reused tab");
+        };
+        assert!(reused);
+        assert_eq!(second.id, first.id);
+        let output = Collector::default();
+        runs.attach(second.id, Box::new(output.clone())).unwrap();
+        assert_eq!(wait_end().state, RunState::Succeeded);
+        assert!(String::from_utf8_lossy(&lock(&output.0)).contains("arg=second"));
+        assert_eq!(history.of_entry(&key).unwrap().runs.len(), 2);
+
+        let RunStart::Tab { run: third, reused } = launcher
+            .run(RunRequest {
+                entry: key.clone(),
+                arguments: Some("third".into()),
+                when_running: Some(RunningOverride::RunInNewTab),
+                title: "Echo".into(),
+            })
+            .unwrap()
+        else {
+            panic!("expected new tab");
+        };
+        assert!(!reused);
+        assert_ne!(third.id, first.id);
+        assert_eq!(wait_end().state, RunState::Succeeded);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stop_and_restart_records_stopped_then_restarts_in_same_tab() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(
+            folder.path().join("WaitOrEcho.cmd"),
+            "@echo off\r\nrem Waits or echoes.\r\nif \"%1\"==\"wait\" (ping -n 30 127.0.0.1 >nul) else (echo done=%1)\r\n",
+        )
+        .unwrap();
+        let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
+        let root = crate::roots::add_root(&settings, folder.path()).unwrap();
+        let database = Arc::new(Database::open_in_memory().unwrap());
+        let index = Index::new(database.clone(), Arc::new(Quiet));
+        index
+            .rescan(&root, &Sources::default(), &RootConfig::default())
+            .unwrap();
+        let history = Arc::new(History::open(database.clone()).unwrap());
+        let (ended, ends) = mpsc::channel();
+        let runs = RunManager::new(Arc::new(HistoryRecorder::new(
+            history.clone(),
+            Arc::new(Ends(Mutex::new(ended))),
+        )));
+        let registry = registry_files(database, folder.path());
+        let window_runs: Arc<dyn WindowRunListener> = Arc::new(NoWindows);
+        let launcher = Launcher {
+            settings: &settings,
+            index: &index,
+            history: &history,
+            runs: &runs,
+            registry: &registry,
+            window_runs: &window_runs,
+        };
+        let key = index.snapshot().entries[0].key.clone();
+        let wait_end = || {
+            ends.recv_timeout(TIME_LIMIT).unwrap_or_else(|_| {
+                runs.stop_all();
+                panic!("run didn't end within {TIME_LIMIT:?}");
+            })
+        };
+
+        let RunStart::Tab { run: first, reused } = launcher
+            .run(RunRequest {
+                entry: key.clone(),
+                arguments: Some("wait".into()),
+                when_running: None,
+                title: "WaitOrEcho".into(),
+            })
+            .unwrap()
+        else {
+            panic!("expected tab");
+        };
+        assert!(!reused);
+        std::thread::sleep(Duration::from_millis(500));
+
+        let RunStart::Tab {
+            run: restarted,
+            reused,
+        } = launcher
+            .run(RunRequest {
+                entry: key.clone(),
+                arguments: Some("fast".into()),
+                when_running: Some(RunningOverride::StopAndRestart),
+                title: "WaitOrEcho".into(),
+            })
+            .unwrap()
+        else {
+            panic!("expected restarted tab");
+        };
+        assert!(reused);
+        assert_eq!(restarted.id, first.id);
+        let output = Collector::default();
+        runs.attach(restarted.id, Box::new(output.clone())).unwrap();
+
+        assert_eq!(wait_end().state, RunState::Stopped);
+        assert_eq!(wait_end().state, RunState::Succeeded);
+        assert!(String::from_utf8_lossy(&lock(&output.0)).contains("done=fast"));
+
+        let past = history.of_entry(&key).unwrap().runs;
+        assert_eq!(past.len(), 2);
+        assert_eq!(past[0].outcome, crate::history::RunOutcome::Succeeded);
+        assert_eq!(past[1].outcome, crate::history::RunOutcome::Stopped);
     }
 }

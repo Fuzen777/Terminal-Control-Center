@@ -1,7 +1,8 @@
 //! Every run of the app, by id: started, attached to terminals, stopped, rerun and closed.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Condvar, Mutex, PoisonError, Weak};
+use std::time::{Duration, Instant};
 
 use super::session::{Ended, RunOutput, RunSession};
 use super::{
@@ -18,6 +19,7 @@ pub struct RunManager {
 
 struct Shared {
     runs: Mutex<Runs>,
+    ended: Condvar,
     listener: Arc<dyn RunListener>,
 }
 
@@ -36,6 +38,8 @@ struct Run {
     output: Arc<Mutex<RunOutput>>,
     /// While it runs.
     session: Option<Arc<RunSession>>,
+    /// True after `session` is cleared while its hook and listener still settle the ended state.
+    settling: bool,
     hook: Option<Arc<dyn RunHook>>,
 }
 
@@ -44,6 +48,7 @@ impl RunManager {
         Self {
             shared: Arc::new(Shared {
                 runs: Mutex::default(),
+                ended: Condvar::new(),
                 listener,
             }),
         }
@@ -110,6 +115,7 @@ impl RunManager {
                 size,
                 output,
                 session: Some(session),
+                settling: false,
                 hook: options.hook,
             },
         );
@@ -123,7 +129,7 @@ impl RunManager {
     pub fn restart(&self, id: RunId) -> Result<RunInfo, RunError> {
         let mut runs = lock(&self.shared.runs);
         let run = runs.by_id.get(&id).ok_or(RunError::UnknownRun)?;
-        if run.session.is_some() {
+        if run.session.is_some() || run.settling {
             return Err(RunError::StillRunning);
         }
         if let Some(hook) = &run.hook {
@@ -153,6 +159,100 @@ impl RunManager {
         drop(runs);
         self.shared.listener.changed(&info);
         Ok(info)
+    }
+
+    /// Starts a finished run again under `id` with fresh spec, title, entry, arguments, and options.
+    pub fn restart_with(
+        &self,
+        id: RunId,
+        title: String,
+        spec: SpawnSpec,
+        entry: Option<EntryKey>,
+        arguments: String,
+        options: StartOptions,
+    ) -> Result<RunInfo, RunError> {
+        let mut runs = lock(&self.shared.runs);
+        let run = runs.by_id.get(&id).ok_or(RunError::UnknownRun)?;
+        if run.session.is_some() || run.settling {
+            return Err(RunError::StillRunning);
+        }
+        if let Some(hook) = &options.hook {
+            hook.starting().map_err(|reason| RunError::Start {
+                program: spec.program.display().to_string(),
+                reason,
+            })?;
+        }
+        let output = Arc::clone(&run.output);
+        let size = run.size;
+        lock(&output).reset();
+        let session = match self.launch(id, &spec, size, &output) {
+            Ok(session) => session,
+            Err(error) => {
+                if let Some(hook) = &options.hook {
+                    hook.ended(RunState::Failed);
+                }
+                return Err(error);
+            }
+        };
+        let run = runs.by_id.get_mut(&id).ok_or(RunError::UnknownRun)?;
+        run.spec = spec;
+        run.hook = options.hook;
+        run.session = Some(session);
+        run.info.title = title;
+        run.info.entry = entry;
+        run.info.arguments = arguments;
+        run.info.elevated = options.elevated;
+        run.info.state = RunState::Running;
+        run.info.started_at = now_ms();
+        run.info.ended_at = None;
+        run.info.exit_code = None;
+        let info = run.info.clone();
+        drop(runs);
+        self.shared.listener.changed(&info);
+        Ok(info)
+    }
+
+    /// Stops a live run in tab `id`, waits for its hook and history to settle as Stopped, then starts the replacement
+    /// in the same tab.
+    pub fn stop_and_restart_with(
+        &self,
+        id: RunId,
+        title: String,
+        spec: SpawnSpec,
+        entry: Option<EntryKey>,
+        arguments: String,
+        options: StartOptions,
+    ) -> Result<RunInfo, RunError> {
+        let session = {
+            let runs = lock(&self.shared.runs);
+            let run = runs.by_id.get(&id).ok_or(RunError::UnknownRun)?;
+            run.session.clone()
+        };
+        if let Some(session) = session {
+            session.stop();
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut runs = lock(&self.shared.runs);
+        loop {
+            match runs.by_id.get(&id) {
+                None => return Err(RunError::UnknownRun),
+                Some(run) if run.session.is_none() && !run.settling => break,
+                Some(_) => {
+                    let left = deadline.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
+                        return Err(RunError::StillRunning);
+                    }
+                    runs = self
+                        .shared
+                        .ended
+                        .wait_timeout(runs, left)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0;
+                }
+            }
+        }
+        drop(runs);
+        self.restart_with(id, title, spec, entry, arguments, options)
     }
 
     fn launch(
@@ -255,6 +355,18 @@ impl RunManager {
             .map(|run| run.info.clone())
     }
 
+    /// The newest finished (and settled) run of `entry`, if any.
+    pub fn finished_run_of(&self, entry: &EntryKey) -> Option<RunInfo> {
+        lock(&self.shared.runs)
+            .by_id
+            .values()
+            .rev()
+            .find(|run| {
+                run.session.is_none() && !run.settling && run.info.entry.as_ref() == Some(entry)
+            })
+            .map(|run| run.info.clone())
+    }
+
     /// Every run, oldest first.
     pub fn list(&self) -> Vec<RunInfo> {
         lock(&self.shared.runs)
@@ -294,6 +406,9 @@ impl Shared {
             };
             let run = run_ref.unwrap_or_else(|| run_owned.as_mut().expect("closing run"));
             run.session = None;
+            if !was_closed {
+                run.settling = true;
+            }
             run.info.state = match ended {
                 Ended { stopped: true, .. } => RunState::Stopped,
                 Ended {
@@ -312,6 +427,10 @@ impl Shared {
             shared.listener.closed(&info);
         } else {
             shared.listener.changed(&info);
+            if let Some(run) = lock(&shared.runs).by_id.get_mut(&id) {
+                run.settling = false;
+            }
+            shared.ended.notify_all();
         }
     }
 }
@@ -605,6 +724,124 @@ mod tests {
             manager.close(run.id);
             assert!(manager.list().is_empty());
             assert!(lock(&recorder.closed).is_empty());
+        });
+    }
+
+    #[test]
+    fn restart_with_replaces_spec_arguments_and_clears_output() {
+        within_time_limit(|manager, recorder| {
+            let run = manager
+                .start(
+                    "first".into(),
+                    command_line("echo first"),
+                    None,
+                    "first-arg".into(),
+                )
+                .expect("starts");
+            recorder.wait_for_end(run.id, Duration::from_secs(5));
+            lock(&recorder.changes).clear();
+
+            let restarted = manager
+                .restart_with(
+                    run.id,
+                    "second".into(),
+                    command_line("echo second"),
+                    None,
+                    "second-arg".into(),
+                    StartOptions::default(),
+                )
+                .expect("restarts with fresh spec");
+            assert_eq!(restarted.id, run.id);
+            assert_eq!(restarted.title, "second");
+            assert_eq!(restarted.arguments, "second-arg");
+
+            let output = Collector::default();
+            manager
+                .attach(run.id, Box::new(output.clone()))
+                .expect("attaches");
+            let ended = recorder.wait_for_end(run.id, Duration::from_secs(5));
+            assert_eq!(ended.state, RunState::Succeeded);
+            let text = output.text();
+            assert!(text.contains("second"), "output: {text:?}");
+            assert!(!text.contains("first"), "output: {text:?}");
+        });
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn stop_and_restart_with_stops_live_run_and_restarts_same_tab() {
+        within_time_limit(|manager, recorder| {
+            let hook = Arc::new(EndedStateHook::default());
+            let run = manager
+                .start_with(
+                    "ping".into(),
+                    command_line("ping -n 30 127.0.0.1"),
+                    None,
+                    "old".into(),
+                    StartOptions {
+                        hook: Some(hook.clone()),
+                        elevated: false,
+                    },
+                )
+                .expect("starts");
+            let old_session = manager.session(run.id).expect("runs");
+            let started_at = Instant::now();
+            while old_session.active_processes() < 2 {
+                assert!(
+                    started_at.elapsed() < Duration::from_secs(3),
+                    "ping started"
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
+            lock(&recorder.changes).clear();
+
+            let restarted = manager
+                .stop_and_restart_with(
+                    run.id,
+                    "echo".into(),
+                    command_line("echo restarted"),
+                    None,
+                    "new".into(),
+                    StartOptions::default(),
+                )
+                .expect("stops and restarts");
+            assert_eq!(restarted.id, run.id);
+            assert_eq!(restarted.arguments, "new");
+            assert_eq!(*lock(&hook.0), Some(RunState::Stopped));
+
+            let output = Collector::default();
+            manager
+                .attach(run.id, Box::new(output.clone()))
+                .expect("attaches");
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let states = loop {
+                let collected: Vec<_> = lock(&recorder.changes)
+                    .iter()
+                    .filter(|change| change.id == run.id)
+                    .map(|change| change.state)
+                    .collect();
+                if collected.len() >= 3 {
+                    break collected;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "timed out waiting for restarted run to finish; got {collected:?}"
+                );
+                thread::sleep(Duration::from_millis(20));
+            };
+            assert!(output.text().contains("restarted"));
+            assert_eq!(
+                states,
+                vec![RunState::Stopped, RunState::Running, RunState::Succeeded]
+            );
+            let settled_at = Instant::now();
+            while old_session.active_processes() > 0 {
+                assert!(
+                    settled_at.elapsed() < Duration::from_secs(2),
+                    "old ping outlived stop_and_restart_with"
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
         });
     }
 }

@@ -275,6 +275,10 @@ export function App() {
                     index={index}
                     runs={runs.runs}
                     onRun={runEntry}
+                    onShowRun={(id) => {
+                      runs.setActiveRun(id)
+                      if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
+                    }}
                     place={place}
                     title={listTitle}
                     query={query}
