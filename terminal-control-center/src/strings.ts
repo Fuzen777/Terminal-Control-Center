@@ -92,6 +92,8 @@ export const strings = {
     label: "Details",
     path: "Path",
     commandLine: "Command Line",
+    virtualFolders: "Virtual Folders",
+    noVirtualFolders: "None",
     arguments: "Arguments",
     argumentsPlaceholder: "None",
     argumentsHint: "Split as Windows splits a command line. Run and Enter use them.",
@@ -157,6 +159,7 @@ export const strings = {
     favorites: "Favorites",
     running: "Running",
     recent: "Recent",
+    virtualFolders: "Virtual Folders",
     folders: "Folders",
     library: "Library",
     settings: "Settings",
@@ -199,6 +202,10 @@ export const strings = {
       title: "No Recent Runs",
       body: "Entries run lately show here.",
     },
+    emptyVirtualFolder: {
+      title: "No Entries Yet",
+      body: "Add entries from their right-click menu or Details panel, or edit this folder to add pattern rules.",
+    },
     sort: "Sort",
     sorts: {
       recent: "Recent",
@@ -226,6 +233,8 @@ export const strings = {
     copyPath: "Copy Path",
     addToFavorites: "Add to Favorites",
     removeFromFavorites: "Remove from Favorites",
+    virtualFolders: "Virtual Folders…",
+    removeFromVirtualFolder: (folder: string) => `Remove from ${folder}`,
     /** Run, pressed once on an entry that asks first. */
     confirmRun: "Confirm",
     /** A registry file's Run. */
@@ -453,6 +462,41 @@ export const strings = {
     entryCount: (count: number) => (count === 1 ? "1 Entry" : `${count} Entries`),
     off: "Off",
     notSaved: "Couldn't save the setting. Try again.",
+  },
+  /** Virtual folders: app-wide groups of entries across roots. */
+  virtualFolders: {
+    new: "New Virtual Folder…",
+    newTitle: "New Virtual Folder",
+    edit: "Edit…",
+    editTitle: "Edit Virtual Folder",
+    editFolder: "Edit Folder…",
+    rename: "Rename",
+    renameTitle: "Rename Virtual Folder",
+    delete: "Delete",
+    deleteTitle: "Delete Virtual Folder?",
+    deleteBody: (name: string) =>
+      `Delete "${name}"? Only the virtual folder is removed; your scripts and files are not touched.`,
+    name: "Name",
+    namePlaceholder: "Build Portable",
+    rules: "Pattern Rules",
+    rulesPlaceholder: "*Build-Portable*",
+    rulesHint:
+      "Optional. One glob pattern per line, matched case-insensitively against entry names and relative paths.",
+    create: "Create",
+    save: "Save",
+    cancel: "Cancel",
+    done: "Done",
+    manage: "Manage…",
+    assignTitle: "Virtual Folders",
+    assignEmpty: "No virtual folders yet. Create one to group scripts across folders.",
+    matchedByRule: "Matched by Rule",
+    errors: {
+      emptyName: "Enter a name for the virtual folder.",
+      nameTaken: (name: string) => `A virtual folder named "${name}" already exists.`,
+      invalidPattern: (pattern: string) => `The pattern "${pattern}" is not a valid glob.`,
+      unknownFolder: "This virtual folder was already deleted.",
+      notSaved: "Couldn't save the virtual folders. Try again.",
+    },
   },
 }
 

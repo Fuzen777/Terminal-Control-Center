@@ -2,6 +2,7 @@ import type { ConfigWriteError } from "./bindings/ConfigWriteError"
 import type { EntryError } from "./bindings/EntryError"
 import type { RootError } from "./bindings/RootError"
 import type { ShortcutError } from "./bindings/ShortcutError"
+import type { VirtualFolderError } from "./bindings/VirtualFolderError"
 import { strings } from "./strings"
 
 /** A failure as the UI says it (`components/StatusMessage.tsx`): a sentence, and its technical cause. */
@@ -100,6 +101,24 @@ export function describeShortcutError(error: unknown): ErrorDescription {
       return { message: messages.altGr }
     case "taken":
       return { message: messages.taken }
+    case "notSaved":
+      return { message: messages.notSaved, detail: error.detail }
+  }
+}
+
+/** Why a virtual folder couldn't be created, changed, deleted or updated with an entry. */
+export function describeVirtualFolderError(error: unknown): ErrorDescription {
+  if (!isTagged<VirtualFolderError>(error)) return describeUnexpected(error)
+  const messages = strings.virtualFolders.errors
+  switch (error.kind) {
+    case "emptyName":
+      return { message: messages.emptyName }
+    case "nameTaken":
+      return { message: messages.nameTaken(error.name) }
+    case "invalidPattern":
+      return { message: messages.invalidPattern(error.pattern), detail: error.detail }
+    case "unknownFolder":
+      return { message: messages.unknownFolder }
     case "notSaved":
       return { message: messages.notSaved, detail: error.detail }
   }

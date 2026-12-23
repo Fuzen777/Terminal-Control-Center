@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import type { Entry } from "./bindings/Entry"
+import type { ResolvedVirtualFolder } from "./bindings/ResolvedVirtualFolder"
 import type { RunRequest } from "./bindings/RunRequest"
 import type { RunId } from "./bindings/RunId"
 import type { RunStart } from "./bindings/RunStart"
@@ -16,6 +17,11 @@ import { SidebarItem } from "./components/Sidebar"
 import { TerminalPanel } from "./components/TerminalPanel"
 import { ThemeButton } from "./components/ThemeButton"
 import { ToastRegion } from "./components/UndoToast"
+import {
+  DeleteVirtualFolderDialog,
+  RenameVirtualFolderDialog,
+  VirtualFolderDialog,
+} from "./components/VirtualFolderDialog"
 import { WindowControls } from "./components/WindowControls"
 import { DetailsDockContext } from "./detailsDock"
 import { ROOM_KEPT_ABOVE, usePanelLayout } from "./panelLayout"
@@ -24,7 +30,7 @@ import { entryTitle } from "./search"
 import { inTerminal, isTextEntry, neighborRun, typesIntoSearch, windowShortcut } from "./shortcuts"
 import { strings } from "./strings"
 import { OfferToastContext, useToasts } from "./undo"
-import { useAddFolder, useConfigErrors, useEntries, useRoots } from "./useLibrary"
+import { useAddFolder, useConfigErrors, useEntries, useRoots, useVirtualFolders } from "./useLibrary"
 import { useRegistryUndo } from "./useRegistryUndo"
 import { useRuns } from "./useRuns"
 import { EntriesView } from "./views/EntriesView"
@@ -32,8 +38,14 @@ import { SettingsView } from "./views/SettingsView"
 
 type ViewId = "entries" | "settings"
 
+type VirtualFolderModal =
+  | { kind: "create"; selectOnSave: boolean }
+  | { kind: "edit"; folder: ResolvedVirtualFolder }
+  | { kind: "rename"; folder: ResolvedVirtualFolder }
+  | { kind: "delete"; folder: ResolvedVirtualFolder }
+
 /** The list's title for a place: its name, or a category's or project's folders (`Apps › Tsundoku`). */
-function placeTitle(place: Place, rootName: string | undefined): string {
+function placeTitle(place: Place, rootName: string | undefined, virtualFolderName: string | undefined): string {
   switch (place.kind) {
     case "all":
       return strings.places.all
@@ -43,6 +55,8 @@ function placeTitle(place: Place, rootName: string | undefined): string {
       return strings.places.running
     case "recent":
       return strings.places.recent
+    case "virtualFolder":
+      return virtualFolderName ?? strings.places.all
     case "folder":
       return place.folders.length > 0 ? place.folders.join(strings.places.separator) : (rootName ?? strings.places.all)
   }
@@ -61,19 +75,29 @@ export function App() {
   const panelShown = runs.runs.length > 0
   const roots = useRoots().data ?? []
   const index = useEntries().data ?? { entries: [], scanning: [] }
+  const virtualFoldersQuery = useVirtualFolders()
+  const virtualFolders = virtualFoldersQuery.data ?? []
   const { addFolder, adding, error: addError } = useAddFolder()
   const configErrors = useConfigErrors().data ?? []
   const [commandToEdit, setCommandToEdit] = useState<CommandToEdit | null>(null)
+  const [virtualFolderModal, setVirtualFolderModal] = useState<VirtualFolderModal | null>(null)
   // Hidden entries leave the sidebar's counts; the list shows them with Show Hidden.
   const shownEntries = index.entries.filter((entry) => !entry.hidden)
   const [view, setView] = useState<ViewId>("entries")
   const [chosenPlace, setPlace] = useState<Place>(ALL_ENTRIES)
   const [query, setQuery] = useState("")
-  // A root that was removed or disabled takes the list back to every entry.
+  // A root that was removed or disabled, or a virtual folder that was deleted, takes the list back to every entry.
   const placeRoot = chosenPlace.kind === "folder" ? roots.find((root) => root.id === chosenPlace.root) : undefined
-  const place = chosenPlace.kind === "folder" && !placeRoot?.enabled ? ALL_ENTRIES : chosenPlace
+  const placeVirtualFolder =
+    chosenPlace.kind === "virtualFolder" ? virtualFolders.find((folder) => folder.id === chosenPlace.id) : undefined
+  const place =
+    chosenPlace.kind === "folder" && !placeRoot?.enabled
+      ? ALL_ENTRIES
+      : chosenPlace.kind === "virtualFolder" && virtualFoldersQuery.isSuccess && !placeVirtualFolder
+        ? ALL_ENTRIES
+        : chosenPlace
   const searching = query.trim() !== ""
-  const listTitle = searching ? strings.places.searchResults : placeTitle(place, placeRoot?.name)
+  const listTitle = searching ? strings.places.searchResults : placeTitle(place, placeRoot?.name, placeVirtualFolder?.name)
 
   const toasts = useToasts()
   const searchField = useRef<HTMLInputElement>(null)
@@ -228,6 +252,7 @@ export function App() {
         <LibrarySidebar
           roots={roots}
           entries={shownEntries}
+          virtualFolders={virtualFolders}
           runningCount={runs.runs.filter((run) => run.state === "running" && run.entry !== null).length}
           current={view === "entries" && !searching ? place : null}
           onSelect={selectPlace}
@@ -238,6 +263,10 @@ export function App() {
               draft: { name: "", run: "", folder: folders.join("/"), description: "" },
             })
           }
+          onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: true })}
+          onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
+          onRenameVirtualFolder={(folder) => setVirtualFolderModal({ kind: "rename", folder })}
+          onDeleteVirtualFolder={(folder) => setVirtualFolderModal({ kind: "delete", folder })}
           className="flex-1"
         />
         <ul className="shrink-0 px-2 pb-3">
@@ -288,6 +317,9 @@ export function App() {
                     addError={addError}
                     configErrors={configErrors}
                     onEditCommand={setCommandToEdit}
+                    virtualFolders={virtualFolders}
+                    onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
+                    onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: false })}
                     onUndoApply={registryUndo.undoApply}
                     searchField={searchField}
                   />
@@ -312,6 +344,26 @@ export function App() {
           <div ref={setDetailsDock} />
         </main>
         {commandToEdit && <CommandDialog command={commandToEdit} onClose={() => setCommandToEdit(null)} />}
+        {virtualFolderModal?.kind === "create" && (
+          <VirtualFolderDialog
+            folder={null}
+            onSaved={
+              virtualFolderModal.selectOnSave
+                ? (created) => selectPlace({ kind: "virtualFolder", id: created.id })
+                : undefined
+            }
+            onClose={() => setVirtualFolderModal(null)}
+          />
+        )}
+        {virtualFolderModal?.kind === "edit" && (
+          <VirtualFolderDialog folder={virtualFolderModal.folder} onClose={() => setVirtualFolderModal(null)} />
+        )}
+        {virtualFolderModal?.kind === "rename" && (
+          <RenameVirtualFolderDialog folder={virtualFolderModal.folder} onClose={() => setVirtualFolderModal(null)} />
+        )}
+        {virtualFolderModal?.kind === "delete" && (
+          <DeleteVirtualFolderDialog folder={virtualFolderModal.folder} onClose={() => setVirtualFolderModal(null)} />
+        )}
         {registryUndo.pending && (
           <RegistryConflictsDialog
             title={entryTitle(registryUndo.pending.entry)}

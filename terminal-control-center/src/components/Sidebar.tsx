@@ -23,15 +23,20 @@ export function Sidebar({ label, children, className }: SidebarProps) {
 
 interface SidebarGroupProps {
   title: string
+  /** Optional compact control at the right end of the section header (e.g. `+` to create a virtual folder). */
+  action?: ReactNode
   children?: ReactNode
 }
 
 /** A titled group of the sidebar's items. */
-export function SidebarGroup({ title, children }: SidebarGroupProps) {
+export function SidebarGroup({ title, action, children }: SidebarGroupProps) {
   return (
     <section className="flex flex-col gap-0.5">
-      <h2 className="truncate px-3 pt-1 pb-0.5 text-xs font-semibold text-fg-secondary">{title}</h2>
-      <ul className="flex flex-col gap-0.5">{children}</ul>
+      <div className="flex items-center justify-between gap-1 px-3 pt-1 pb-0.5">
+        <h2 className="min-w-0 truncate text-xs font-semibold text-fg-secondary">{title}</h2>
+        {action}
+      </div>
+      {children && <ul className="flex flex-col gap-0.5">{children}</ul>}
     </section>
   )
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import type { Entry } from "./bindings/Entry"
+import type { ResolvedVirtualFolder } from "./bindings/ResolvedVirtualFolder"
 import { UNCONFIGURED } from "./testEntries"
 import type { Root } from "./bindings/Root"
-import { entriesIn, entryId, folderTree, placeIsWithin } from "./places"
+import { entriesIn, entryId, folderTree, placeIsWithin, samePlace } from "./places"
 
 function root(id: string, name: string, enabled = true): Root {
   return { id, path: `C:\\${name}`, name, enabled, projectDepth: 2, configLocation: "inRoot" }
@@ -69,6 +70,27 @@ describe("entriesIn", () => {
     const lastRun = { startedAt: 1, durationMs: 1, outcome: "failed" as const, exitCode: 1, arguments: "" }
     const ran = { ...check, lastRun, runCount: 1 }
     expect(entriesIn({ kind: "recent" }, [ran, ...entries.slice(1)], running)).toEqual([ran])
+  })
+
+  it("narrows to a virtual folder across roots and omits unknown folders", () => {
+    const otherRootEntry = entry("c", ["Tools"], "Deploy")
+    const all = [...entries, otherRootEntry]
+    const folders: ResolvedVirtualFolder[] = [
+      {
+        id: "vf000001",
+        name: "Release Tools",
+        rules: [],
+        manualEntries: [entries[2].key, otherRootEntry.key],
+        ruleEntries: [],
+        entries: [entries[2].key, otherRootEntry.key],
+      },
+    ]
+    const none = new Set<string>()
+    expect(entriesIn({ kind: "virtualFolder", id: "vf000001" }, all, none, folders)).toEqual([entries[2], otherRootEntry])
+    expect(entriesIn({ kind: "virtualFolder", id: "missing" }, all, none, folders)).toEqual([])
+    expect(samePlace({ kind: "virtualFolder", id: "vf000001" }, { kind: "virtualFolder", id: "vf000001" })).toBe(true)
+    expect(samePlace({ kind: "virtualFolder", id: "vf000001" }, { kind: "virtualFolder", id: "vf000002" })).toBe(false)
+    expect(samePlace({ kind: "virtualFolder", id: "vf000001" }, { kind: "favorites" })).toBe(false)
   })
 })
 

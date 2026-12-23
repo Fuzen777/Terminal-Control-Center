@@ -15,6 +15,7 @@ use crate::background::BackgroundSettings;
 use crate::providers::ProviderId;
 use crate::roots::Root;
 use crate::sync::lock;
+use crate::virtual_folders::VirtualFolder;
 
 /// What running an entry does when it already has a live terminal tab (Settings → Runs).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -43,6 +44,8 @@ pub struct RunsSettings {
 pub struct Settings {
     /// The folders searched for entries, in the order they were added.
     pub roots: Vec<Root>,
+    /// User-defined groups of entries across roots, with manual entries and optional glob rules.
+    pub virtual_folders: Vec<VirtualFolder>,
     pub sources: Sources,
     pub runs: RunsSettings,
     pub background: BackgroundSettings,
@@ -266,5 +269,22 @@ mod tests {
                 .unwrap();
             assert_eq!(store_in(&folder).get().runs.already_running, action);
         }
+    }
+
+    #[test]
+    fn virtual_folders_default_empty_and_round_trip() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("settings.json"), "{}").unwrap();
+        let store = store_in(&folder);
+        assert!(store.get().virtual_folders.is_empty());
+        let saved = crate::virtual_folders::create_virtual_folder(
+            &store,
+            crate::virtual_folders::VirtualFolderDraft {
+                name: "Portable".into(),
+                rules: vec!["*Build-Portable*".into()],
+            },
+        )
+        .unwrap();
+        assert_eq!(store_in(&folder).get().virtual_folders, [saved]);
     }
 }

@@ -7,7 +7,10 @@ import {
   Eye,
   EyeOff,
   FilePen,
+  FolderMinus,
   FolderOpen,
+  FolderPlus,
+  Folders,
   FolderSearch,
   History,
   LoaderCircle,
@@ -23,9 +26,11 @@ import {
 } from "lucide-react"
 import type { ConfigError } from "../bindings/ConfigError"
 import type { Entry } from "../bindings/Entry"
+import type { EntryKey } from "../bindings/EntryKey"
 import type { EntrySetting } from "../bindings/EntrySetting"
 import type { IndexSnapshot } from "../bindings/IndexSnapshot"
 import type { ProviderId } from "../bindings/ProviderId"
+import type { ResolvedVirtualFolder } from "../bindings/ResolvedVirtualFolder"
 import type { Root } from "../bindings/Root"
 import type { RunId } from "../bindings/RunId"
 import type { RunInfo } from "../bindings/RunInfo"
@@ -42,6 +47,7 @@ import {
   revealInFolder,
   savePreset,
   setEntrySetting,
+  setVirtualFolderEntry,
 } from "../api"
 import { Button } from "../components/Button"
 import { ContextMenu } from "../components/ContextMenu"
@@ -57,8 +63,15 @@ import { Page } from "../components/Page"
 import { SetupSteps } from "../components/SetupSteps"
 import { StatusMessage } from "../components/StatusMessage"
 import type { CommandToEdit } from "../components/CommandDialog"
+import { AssignVirtualFoldersDialog } from "../components/VirtualFolderDialog"
 import { SegmentedControl, ToggleButton, ToggleGroup } from "../components/SegmentedControl"
-import { describeConfigError, describeEntryError, describeUnexpected, type ErrorDescription } from "../errors"
+import {
+  describeConfigError,
+  describeEntryError,
+  describeUnexpected,
+  describeVirtualFolderError,
+  type ErrorDescription,
+} from "../errors"
 import { entriesIn, entryId, type Place } from "../places"
 import { canRun, providerLabel, providerOrder, runLabel } from "../providers"
 import { entryTitle, searchEntries } from "../search"
@@ -121,6 +134,9 @@ interface EntriesViewProps {
   configErrors: readonly ConfigError[]
   /** Opens Edit Command… on a custom command. */
   onEditCommand: (command: CommandToEdit) => void
+  virtualFolders: readonly ResolvedVirtualFolder[]
+  onEditVirtualFolder: (folder: ResolvedVirtualFolder) => void
+  onNewVirtualFolder: () => void
   /** Undoes a registry file's latest import, asking first when that overwrites later changes. Fails with an
    * `EntryError`. */
   onUndoApply: (entry: Entry) => Promise<void>
@@ -148,6 +164,9 @@ export function EntriesView({
   addError,
   configErrors,
   onEditCommand,
+  virtualFolders,
+  onEditVirtualFolder,
+  onNewVirtualFolder,
   onUndoApply,
   searchField,
 }: EntriesViewProps) {
@@ -168,9 +187,16 @@ export function EntriesView({
   const [armedId, setArmedId] = useState<string | null>(null)
   const [alreadyRunningPrompt, setAlreadyRunningPrompt] = useState<{ entry: Entry; runId: RunId } | null>(null)
   const [rememberChoice, setRememberChoice] = useState(false)
+  const [assigningEntryKey, setAssigningEntryKey] = useState<EntryKey | null>(null)
   const runsSettings = useRunsSettings()
   const alreadyRunning = runsSettings.options?.alreadyRunning ?? "ask"
   const searching = query.trim() !== ""
+  const currentVirtualFolder =
+    place.kind === "virtualFolder" ? virtualFolders.find((folder) => folder.id === place.id) : undefined
+  const assigningEntry =
+    assigningEntryKey !== null
+      ? (index.entries.find((entry) => entryId(entry.key) === entryId(assigningEntryKey)) ?? null)
+      : null
 
   const runningRunByEntry = useMemo(() => {
     const map = new Map<string, RunId>()
@@ -196,8 +222,8 @@ export function EntriesView({
     [showHidden, index.entries],
   )
   const inPlace = useMemo(
-    () => (searching ? visible : entriesIn(place, visible, running)),
-    [searching, visible, place, running],
+    () => (searching ? visible : entriesIn(place, visible, running, virtualFolders)),
+    [searching, visible, place, running, virtualFolders],
   )
   const shown = useMemo(
     () => searchEntries(inPlace, query, compareFor(sort)).filter((entry: Entry) => !hiddenTypes.has(entry.provider)),
@@ -381,6 +407,29 @@ export function EntriesView({
           icon: Star,
           onSelect: () => void changeSetting(entry, { kind: "favorite", value: true }),
         },
+    {
+      label: strings.entry.virtualFolders,
+      icon: FolderPlus,
+      onSelect: () => setAssigningEntryKey(entry.key),
+    },
+    ...(currentVirtualFolder &&
+    currentVirtualFolder.manualEntries.some((key) => entryId(key) === entryId(entry.key))
+      ? [
+          {
+            label: strings.entry.removeFromVirtualFolder(currentVirtualFolder.name),
+            icon: FolderMinus,
+            onSelect: () =>
+              void attempt(
+                entry,
+                async () => {
+                  await setVirtualFolderEntry(currentVirtualFolder.id, entry.key, false)
+                  await queryClient.invalidateQueries({ queryKey: queryKeys.virtualFolders })
+                },
+                describeVirtualFolderError,
+              ),
+          },
+        ]
+      : []),
     entry.hidden
       ? {
           label: strings.entry.showAgain,
@@ -593,10 +642,21 @@ export function EntriesView({
           filtered={inPlace.length > 0}
           scanning={index.scanning.length > 0}
           onClearFilters={clearFilters}
+          virtualFolder={currentVirtualFolder}
+          onEditVirtualFolder={onEditVirtualFolder}
         />
       )}
       {menu && (
         <ContextMenu label={strings.entry.menu} items={menuItems(menu.entry)} at={menu.at} onClose={() => setMenu(null)} />
+      )}
+      {assigningEntry && (
+        <AssignVirtualFoldersDialog
+          entry={assigningEntry}
+          entryTitle={entryTitle(assigningEntry)}
+          folders={virtualFolders}
+          onNewFolder={onNewVirtualFolder}
+          onClose={() => setAssigningEntryKey(null)}
+        />
       )}
       {alreadyRunningPrompt && (
         <Modal
@@ -652,6 +712,8 @@ export function EntriesView({
             onRevealInFolder={() => void reveal(selected)}
             onCopyCommand={() => void copyCommand(selected)}
             onUndoApply={() => void attempt(selected, () => onUndoApply(selected))}
+            virtualFolders={virtualFolders}
+            onManageVirtualFolders={() => setAssigningEntryKey(selected.key)}
             failure={failure?.id === entryId(selected.key) ? failure.error : null}
             now={now}
           />
@@ -668,14 +730,35 @@ interface EmptyListProps {
   filtered: boolean
   scanning: boolean
   onClearFilters: () => void
+  virtualFolder: ResolvedVirtualFolder | undefined
+  onEditVirtualFolder: (folder: ResolvedVirtualFolder) => void
 }
 
 /** Why the list is empty, and what fills it. */
-function EmptyList({ place, searching, filtered, scanning, onClearFilters }: EmptyListProps) {
+function EmptyList({
+  place,
+  searching,
+  filtered,
+  scanning,
+  onClearFilters,
+  virtualFolder,
+  onEditVirtualFolder,
+}: EmptyListProps) {
   if (searching || filtered) {
     return (
       <EmptyState icon={SearchX} title={strings.entries.noMatches.title} body={strings.entries.noMatches.body}>
         <Button onClick={onClearFilters}>{strings.entries.noMatches.clear}</Button>
+      </EmptyState>
+    )
+  }
+  if (place.kind === "virtualFolder") {
+    return (
+      <EmptyState icon={Folders} {...strings.entries.emptyVirtualFolder}>
+        {virtualFolder && (
+          <Button variant="secondary" onClick={() => onEditVirtualFolder(virtualFolder)}>
+            {strings.virtualFolders.editFolder}
+          </Button>
+        )}
       </EmptyState>
     )
   }

@@ -10,6 +10,7 @@ mod runs;
 mod shell;
 mod title_bar;
 mod tray;
+mod virtual_folders;
 
 use std::fs;
 use std::sync::Arc;
@@ -250,6 +251,12 @@ pub fn run() {
             background::change_shortcut,
             appearance::appearance_options,
             appearance::save_appearance_options,
+            virtual_folders::list_virtual_folders,
+            virtual_folders::create_virtual_folder,
+            virtual_folders::update_virtual_folder,
+            virtual_folders::rename_virtual_folder,
+            virtual_folders::delete_virtual_folder,
+            virtual_folders::set_virtual_folder_entry,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

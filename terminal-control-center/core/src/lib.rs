@@ -21,4 +21,5 @@ pub mod settings;
 mod sync;
 mod text;
 pub mod title_bar;
+pub mod virtual_folders;
 pub mod windows_build;

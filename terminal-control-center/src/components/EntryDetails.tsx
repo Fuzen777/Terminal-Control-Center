@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import type { Entry } from "../bindings/Entry"
 import type { EntrySetting } from "../bindings/EntrySetting"
 import type { PastRun } from "../bindings/PastRun"
+import type { ResolvedVirtualFolder } from "../bindings/ResolvedVirtualFolder"
 import { entryCommandLine, entryDetails, queryKeys } from "../api"
 import { formatDuration, formatTimeAgo } from "../duration"
 import type { ErrorDescription } from "../errors"
@@ -44,6 +45,8 @@ interface EntryDetailsProps {
   onCopyCommand: () => void
   /** A registry file's Undo Last Apply. */
   onUndoApply: () => void
+  virtualFolders: readonly ResolvedVirtualFolder[]
+  onManageVirtualFolders: () => void
   /** Why the last action on it failed. */
   failure: ErrorDescription | null
   now: number
@@ -67,10 +70,13 @@ export function EntryDetails({
   onRevealInFolder,
   onCopyCommand,
   onUndoApply,
+  virtualFolders,
+  onManageVirtualFolders,
   failure,
   now,
 }: EntryDetailsProps) {
   const id = entryId(entry.key)
+  const memberFolders = virtualFolders.filter((folder) => folder.entries.some((key) => entryId(key) === id))
   const argumentsField = useId()
   const details = useQuery({ queryKey: [...queryKeys.entryDetails, id], queryFn: () => entryDetails(entry.key) }).data
   const commandLine = useQuery({
@@ -123,6 +129,24 @@ export function EntryDetails({
         <dd className="font-mono break-all select-text">{details?.path ?? entry.key.path}</dd>
         <dt className="text-fg-muted">{strings.details.commandLine}</dt>
         <dd className="font-mono break-all select-text">{commandLine.data ?? ""}</dd>
+        <dt className="text-fg-muted">{strings.details.virtualFolders}</dt>
+        <dd className="flex flex-wrap items-center gap-1.5">
+          {memberFolders.length > 0 ? (
+            memberFolders.map((folder) => (
+              <span
+                key={folder.id}
+                className="rounded border border-line bg-input px-1.5 py-0.5 text-[11px] text-fg-secondary"
+              >
+                {folder.name}
+              </span>
+            ))
+          ) : (
+            <span className="text-fg-muted">{strings.details.noVirtualFolders}</span>
+          )}
+          <Button variant="ghost" size="sm" className="h-6! px-2! text-xs" onClick={onManageVirtualFolders}>
+            {strings.virtualFolders.manage}
+          </Button>
+        </dd>
       </dl>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         {/* `reg import` takes no arguments. */}

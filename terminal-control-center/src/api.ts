@@ -24,11 +24,14 @@ import type { RunInfo } from "./bindings/RunInfo"
 import type { ProviderId } from "./bindings/ProviderId"
 import type { RegistryChange } from "./bindings/RegistryChange"
 import type { RegistryConflict } from "./bindings/RegistryConflict"
+import type { ResolvedVirtualFolder } from "./bindings/ResolvedVirtualFolder"
 import type { RunRequest } from "./bindings/RunRequest"
 import type { RunStart } from "./bindings/RunStart"
 import type { RunsSettings } from "./bindings/RunsSettings"
 import type { Shortcut } from "./bindings/Shortcut"
 import type { SourceSetting } from "./bindings/SourceSetting"
+import type { VirtualFolderDraft } from "./bindings/VirtualFolderDraft"
+import type { VirtualFolderId } from "./bindings/VirtualFolderId"
 import { strings } from "./strings"
 
 /*
@@ -51,6 +54,7 @@ export const queryKeys = {
   /** One root's orphaned settings: `[...orphanedEntries, rootId]`. */
   orphanedEntries: ["orphaned-entries"],
   sources: ["sources"],
+  virtualFolders: ["virtual-folders"],
   runs: ["runs-settings"],
   background: ["background"],
   appearance: ["appearance"],
@@ -498,4 +502,44 @@ export function appearanceOptions(): Promise<AppearanceSettings> {
 export function saveAppearanceOptions(options: AppearanceSettings): Promise<AppearanceSettings> {
   if (!isTauri()) return Promise.resolve(options)
   return invoke<AppearanceSettings>("save_appearance_options", { options })
+}
+
+/** Every virtual folder, resolved against the live index. */
+export function listVirtualFolders(): Promise<ResolvedVirtualFolder[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<ResolvedVirtualFolder[]>("list_virtual_folders")
+}
+
+/** Creates a virtual folder. Fails with a `VirtualFolderError`. */
+export function createVirtualFolder(draft: VirtualFolderDraft): Promise<ResolvedVirtualFolder> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<ResolvedVirtualFolder>("create_virtual_folder", { draft })
+}
+
+/** Updates a virtual folder's name and pattern rules, preserving manual entries. Fails with a `VirtualFolderError`. */
+export function updateVirtualFolder(id: VirtualFolderId, draft: VirtualFolderDraft): Promise<ResolvedVirtualFolder> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<ResolvedVirtualFolder>("update_virtual_folder", { id, draft })
+}
+
+/** Renames a virtual folder. Fails with a `VirtualFolderError`. */
+export function renameVirtualFolder(id: VirtualFolderId, name: string): Promise<ResolvedVirtualFolder> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<ResolvedVirtualFolder>("rename_virtual_folder", { id, name })
+}
+
+/** Deletes a virtual folder without touching any script or file on disk. Fails with a `VirtualFolderError`. */
+export async function deleteVirtualFolder(id: VirtualFolderId): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  await invoke("delete_virtual_folder", { id })
+}
+
+/** Adds or removes an entry's manual membership in a virtual folder. Fails with a `VirtualFolderError`. */
+export function setVirtualFolderEntry(
+  id: VirtualFolderId,
+  entry: EntryKey,
+  member: boolean,
+): Promise<ResolvedVirtualFolder> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<ResolvedVirtualFolder>("set_virtual_folder_entry", { id, entry, member })
 }
