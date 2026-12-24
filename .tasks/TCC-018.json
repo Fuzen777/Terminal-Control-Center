@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "TCC-018",
+  "aliases": [],
+  "title": "Title Bar: Adopt Shared @fuzen/ui Bar, Window Buttons, and Snap Layouts",
+  "description": "## Current\n\nTerminal Control Center has its own title bar code: `components/WindowControls.tsx`, `ThemeButton.tsx`, `src-tauri/src/title_bar.rs` and `core/src/title_bar.rs`. They are near-identical copies of Tsundoku's.\n\n## Proposed\n\nReplace that code with the shared version from @APPS-013. Nothing should look or behave differently.\n\n- Add `@fuzen/ui` if it isn't installed yet (it needs an `.npmrc` with `allow-remote=root`, as in Koma), map its `--fui-*` colors to the app's tokens, and pin the Fuzen-UI Tauri plugin that @APPS-013 ships.\n- Use the shared bar, window buttons and theme button in `App.tsx`. Keep the 56 px height and the app name.\n- Remove the four files above and what only they used (bindings, `api.ts` functions, permissions, `windows` features).\n- Close still hides to the tray.\n- Verify in a test copy: dragging, double-click, Maximize and Restore, Snap Layouts, inactive window look, 150% scaling, both themes.\n- Update `AGENTS.md` and `DESIGN.md` to point to the shared code.\n\n## Notes\n\nOut of scope: changes to the bar's content or height, and the What's New rollout (@APPS-009).\n",
+  "type": "improvement",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 6000.0,
+  "parent": null,
+  "blocked_by": [
+    "APPS-013"
+  ],
+  "comments": [
+    {
+      "id": "a19cf5b4-0857-425a-918d-1b317a122221",
+      "author": "Claude",
+      "author_type": "agent",
+      "body": "## Implemented (0.1.10, commit e2739af)\n\n- The title bar, theme button and Snap Layouts now come from `@fuzen/ui` 0.3.1 and `tauri-plugin-fuzen-title-bar` 0.3.1. The app's own copies and what only they used are gone.\n- Height (56 px), content and hiding to the tray on Close are unchanged. `AGENTS.md` and `DESIGN.md` point to the shared code.\n\n**Checks**: `cargo fmt`, Clippy, TypeScript and ESLint clean; 239 Rust tests and 54 UI tests pass. In a test copy at 150% scaling, 24 of 24 window checks pass: dragging, double-click, Maximize and Restore, the Snap Layouts hit area, inactive look, theme button, both themes, tooltip, Close to the tray.",
+      "created_at": "2026-12-24T14:48:16Z",
+      "updated_at": "2026-12-24T14:48:16Z"
+    }
+  ],
+  "effort": "s",
+  "template": "improvement",
+  "include_in_changelog": false,
+  "created_at": "2026-12-24T05:12:35Z",
+  "updated_at": "2026-12-24T14:48:16Z",
+  "closed_at": "2026-12-24T14:48:16Z"
+}
