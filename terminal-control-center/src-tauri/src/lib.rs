@@ -8,7 +8,6 @@ mod library;
 mod registry;
 mod runs;
 mod shell;
-mod title_bar;
 mod tray;
 mod virtual_folders;
 
@@ -130,6 +129,8 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_notification::init())
+        // Windows' Snap Layouts over the title bar's Maximize, which `@fuzen/ui` draws.
+        .plugin(tauri_plugin_fuzen_title_bar::init())
         .setup(|app| {
             let args: Vec<String> = std::env::args().collect();
             // A publish request can race with the original process exiting.
@@ -207,7 +208,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             open_data_folder,
-            title_bar::place_maximize_button,
             runs::list_runs,
             runs::run_command_line,
             runs::attach_run,

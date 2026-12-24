@@ -4229,6 +4229,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-fuzen-title-bar"
+version = "0.3.1"
+source = "git+https://github.com/Fuzen777/Fuzen-UI?tag=v0.3.1#165a143ca0762e82506626168acf5521c019b568"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "windows",
+]
+
+[[package]]
 name = "tauri-plugin-global-shortcut"
 version = "2.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4428,7 +4439,7 @@ dependencies = [
 
 [[package]]
 name = "tcc-core"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "dirs",
  "encoding_rs",
@@ -4482,12 +4493,13 @@ dependencies = [
 
 [[package]]
 name = "terminal-control-center"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tauri-plugin-fuzen-title-bar",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-notification",
  "tauri-plugin-opener",

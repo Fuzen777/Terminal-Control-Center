@@ -71,12 +71,6 @@ export const strings = {
     label: "Command Line",
     placeholder: "Run with cmd…",
   },
-  window: {
-    minimize: "Minimize",
-    maximize: "Maximize",
-    restore: "Restore Down",
-    close: "Close",
-  },
   nav: {
     /** The sidebar, as screen readers name it. */
     sidebar: "Entries",
@@ -437,14 +431,6 @@ export const strings = {
       hex: "Hex Color",
     },
     notSaved: "Couldn't save the setting. Try again.",
-  },
-  /** The title bar's theme button: a click switches between light and dark, a right-click goes back to Auto (Settings →
-   * Appearance's theme). Its tooltip: what a click does, then a line on the right-click, or that it's on Auto. */
-  themeButton: {
-    toLight: "Switch to Light Theme",
-    toDark: "Switch to Dark Theme",
-    rightClickForAuto: "Right-Click to Follow Windows",
-    followingWindows: "Following Windows",
   },
   /** Settings → About: the version and the data folder. */
   about: {

@@ -42,7 +42,6 @@ Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `
 | Signature Fill | `--color-accent-fill`, `--color-accent-fill-hover`, `--color-on-accent` | `#155dfc`, under white text: primary buttons, the selected segment, count badges |
 | Tooltip | `--color-tooltip`, `--color-on-tooltip`, `--color-on-tooltip-soft`, `--color-tooltip-key` | The tooltip's chip (`#2b2b2b` in light, `#404040` in dark), its text, its later lines, and a shortcut's key caps |
 | Error | `--color-danger`, `--color-danger-fill`, `--color-danger-fill-hover`, `--color-on-danger` | Errors, a failed run, destructive actions |
-| Close | `--color-close`, `--color-close-pressed`, `--color-on-close` | The title bar's Close under the pointer: Windows' own red |
 | Warning | `--color-warning` | Warnings that don't block |
 | Success | `--color-success` | A run that succeeded, always with an icon |
 
@@ -57,7 +56,7 @@ Each accent is a `[data-accent]` block in `index.css` setting the four Signature
 
 ## Layout
 
-- The window has no frame of its own: the UI draws the title bar, 56 px high. The app's name sits at the top left over the sidebar; Minimize, Maximize and Close sit at the top right, with Windows' own glyphs; before them, the theme button (an `IconButton`: `Sun`, `Moon` or `SunMoon` for the theme picked; a click switches light and dark, a right-click sets Auto; its tooltip says both). The title bar's empty space moves the window.
+- The window has no frame of its own: the UI draws the shared title bar (workspace DESIGN.md → Title Bar), 56 px high. The app's name sits at the top left over the sidebar; Minimize, Maximize and Close sit at the top right, with Windows' own glyphs; before them, the theme button (`@fuzen/ui`'s, given the size and color of an `IconButton`: `Sun`, `Moon` or `SunMoon` for the theme picked; a click switches light and dark, a right-click sets Auto; its tooltip says both). The title bar's empty space moves the window.
 - The sidebar is a 240 px column under the app's name: Library (All Entries with its count, Favorites, Running, Recent), Virtual Folders (a `+` button on the section header to create one, each folder with its visible entry count and right-click Edit…, Rename, Delete), then Folders, each enabled root with its categories and projects, 16 px further in a level, with a dotted `--color-line-strong` guide down each level a row sits in, under where that level's labels start (a root's: its icon's middle). A root always shows its first level; a category opens when it or something in it is the current place. Settings sits at the column's foot, outside the scrolling part.
 - The content layer fills the rest, under the title bar: `--color-surface` with a Border along its top and left and a rounded top-left corner, as in Windows' own Settings app. The entry list or Settings goes there, the terminal panel along its bottom, and the details panel (`DetailsDock`) along its bottom edge.
 

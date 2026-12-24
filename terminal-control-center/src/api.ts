@@ -11,11 +11,9 @@ import type { ConfigError } from "./bindings/ConfigError"
 import type { ConfigLocation } from "./bindings/ConfigLocation"
 import type { EntrySetting } from "./bindings/EntrySetting"
 import type { OrphanedEntry } from "./bindings/OrphanedEntry"
-import type { ButtonPlace } from "./bindings/ButtonPlace"
 import type { EntryDetails } from "./bindings/EntryDetails"
 import type { EntryKey } from "./bindings/EntryKey"
 import type { IndexSnapshot } from "./bindings/IndexSnapshot"
-import type { MaximizeButtonState } from "./bindings/MaximizeButtonState"
 import type { Root } from "./bindings/Root"
 import type { RootChanges } from "./bindings/RootChanges"
 import type { RootId } from "./bindings/RootId"
@@ -60,10 +58,6 @@ export const queryKeys = {
   appearance: ["appearance"],
 } as const
 
-/** Sent by the app when the pointer comes onto the maximize button, presses it or leaves: a window of the app's lies
- * over the button (`title_bar.rs`), so the WebView doesn't see the pointer there. */
-const MAXIMIZE_BUTTON_EVENT = "maximize-button"
-
 /** What a browser shows in place of the app's answers. */
 const BROWSER_APP_INFO: AppInfo = {
   version: "browser",
@@ -94,54 +88,6 @@ export async function showMainWindow(): Promise<void> {
 export async function hideMainWindow(): Promise<void> {
   if (!isTauri()) return
   await getCurrentWindow().hide()
-}
-
-/** The title bar's Minimize: the window has no frame of its own (`title_bar.rs`). */
-export async function minimizeWindow(): Promise<void> {
-  if (!isTauri()) return
-  await getCurrentWindow().minimize()
-}
-
-/** The title bar's Maximize, or Restore Down while the window is maximized. */
-export async function toggleMaximizeWindow(): Promise<void> {
-  if (!isTauri()) return
-  await getCurrentWindow().toggleMaximize()
-}
-
-/** The title bar's Close: as Windows' own, it asks to close, and the app hides the window to the tray instead. */
-export async function closeWindow(): Promise<void> {
-  if (!isTauri()) return
-  await getCurrentWindow().close()
-}
-
-/** Calls `handler` with whether the window is maximized, now and whenever its size changes. Never in a browser. */
-export function onWindowMaximizedChanged(handler: (maximized: boolean) => void): Promise<UnlistenFn> {
-  if (!isTauri()) return Promise.resolve(() => {})
-  const window = getCurrentWindow()
-  const tell = () => void window.isMaximized().then(handler)
-  tell()
-  return window.onResized(tell)
-}
-
-/** Calls `handler` with whether the window is in front, now and whenever that changes. Never in a browser. */
-export function onWindowFocusChanged(handler: (focused: boolean) => void): Promise<UnlistenFn> {
-  if (!isTauri()) return Promise.resolve(() => {})
-  const window = getCurrentWindow()
-  void window.isFocused().then(handler)
-  return window.onFocusChanged(({ payload }) => handler(payload))
-}
-
-/** Lays the app's window that answers for the maximize button, so that Windows shows its Snap Layouts there, over the
- * UI's button at `place`. */
-export async function placeMaximizeButton(place: ButtonPlace): Promise<void> {
-  if (!isTauri()) return
-  await invoke("place_maximize_button", { place })
-}
-
-/** Calls `handler` when the pointer comes onto the maximize button, presses it or leaves. */
-export function onMaximizeButtonState(handler: (state: MaximizeButtonState) => void): Promise<UnlistenFn> {
-  if (!isTauri()) return Promise.resolve(() => {})
-  return listen<MaximizeButtonState>(MAXIMIZE_BUTTON_EVENT, (event) => handler(event.payload))
 }
 
 /** Sent by the app with a run's `RunInfo` when it starts or ends. */

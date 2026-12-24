@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from "react"
 import type { Accent } from "./bindings/Accent"
 import type { AppearanceSettings } from "./bindings/AppearanceSettings"
 import type { Theme } from "./bindings/Theme"
@@ -30,26 +29,4 @@ export function applyAccent(accent: Accent, customAccent: string) {
 export function applyAppearance({ theme, accent, customAccent }: AppearanceSettings) {
   applyTheme(theme)
   applyAccent(accent, customAccent)
-}
-
-/** The theme a click on the title bar's theme button picks: the other one of light and dark from the theme shown (under
- * Auto, Windows' own). */
-export function toggledTheme(theme: Theme, windowsDark: boolean): "light" | "dark" {
-  const shownDark = theme === "auto" ? windowsDark : theme === "dark"
-  return shownDark ? "light" : "dark"
-}
-
-const WINDOWS_DARK = "(prefers-color-scheme: dark)"
-
-/** Whether Windows is in dark mode, kept current while it changes. The WebView's color scheme stays Windows' own
- * whatever theme is picked (AGENTS.md → Appearance), so this is what Auto shows. */
-export function useWindowsDark(): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const query = window.matchMedia(WINDOWS_DARK)
-      query.addEventListener("change", changed)
-      return () => query.removeEventListener("change", changed)
-    },
-    () => window.matchMedia(WINDOWS_DARK).matches,
-  )
 }

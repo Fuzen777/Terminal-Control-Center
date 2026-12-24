@@ -6,6 +6,7 @@ import type { RunRequest } from "./bindings/RunRequest"
 import type { RunId } from "./bindings/RunId"
 import type { RunStart } from "./bindings/RunStart"
 import { Settings } from "lucide-react"
+import { ThemeButton, TitleBar } from "@fuzen/ui/tauri/react"
 import type { AppInfo } from "./bindings/AppInfo"
 import { hideMainWindow, onFocusSearch, onShowRun, queryKeys, showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
@@ -15,14 +16,12 @@ import { LibrarySidebar } from "./components/LibrarySidebar"
 import { RegistryConflictsDialog } from "./components/RegistryConflictsDialog"
 import { SidebarItem } from "./components/Sidebar"
 import { TerminalPanel } from "./components/TerminalPanel"
-import { ThemeButton } from "./components/ThemeButton"
 import { ToastRegion } from "./components/UndoToast"
 import {
   DeleteVirtualFolderDialog,
   RenameVirtualFolderDialog,
   VirtualFolderDialog,
 } from "./components/VirtualFolderDialog"
-import { WindowControls } from "./components/WindowControls"
 import { DetailsDockContext } from "./detailsDock"
 import { ROOM_KEPT_ABOVE, usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
@@ -31,6 +30,7 @@ import { inTerminal, isTextEntry, neighborRun, typesIntoSearch, windowShortcut }
 import { strings } from "./strings"
 import { OfferToastContext, useToasts } from "./undo"
 import { useAddFolder, useConfigErrors, useEntries, useRoots, useVirtualFolders } from "./useLibrary"
+import { useAppearance } from "./useAppearance"
 import { useRegistryUndo } from "./useRegistryUndo"
 import { useRuns } from "./useRuns"
 import { EntriesView } from "./views/EntriesView"
@@ -64,13 +64,14 @@ function placeTitle(place: Place, rootName: string | undefined, virtualFolderNam
 
 /**
  * The window: the sidebar on the left under the app's name, and the content layer on the right under the rest of the
- * title bar, which holds the window's buttons. The window has no frame of its own (`title_bar.rs`), so the title bar's
+ * title bar, which holds the window's buttons. The window has no frame of its own, so the title bar's
  * empty space moves the window and a double-click there maximizes it.
  */
 export function App() {
   // Where the details panel goes, along the bottom of the content layer (`DetailsDock`).
   const [detailsDock, setDetailsDock] = useState<HTMLElement | null>(null)
   const runs = useRuns()
+  const { options: appearance, save: saveAppearance } = useAppearance()
   const [panelLayout, setPanelLayout] = usePanelLayout()
   const panelShown = runs.runs.length > 0
   const roots = useRoots().data ?? []
@@ -244,11 +245,14 @@ export function App() {
     <div className="grid h-full grid-cols-[auto_minmax(0,1fr)]">
       {/* A character typed here goes to the search (`typeIntoSearch`). */}
       <div data-type-to-search className="flex h-full min-h-0 w-60 flex-col">
-        <div data-tauri-drag-region="deep" className="flex h-14 shrink-0 items-center">
-          <div className="min-w-0 flex-1">
-            <AppTitle />
-          </div>
-        </div>
+        <TitleBar
+          windowControls={false}
+          left={
+            <div className="min-w-0 flex-1">
+              <AppTitle />
+            </div>
+          }
+        />
         <LibrarySidebar
           roots={roots}
           entries={shownEntries}
@@ -279,10 +283,9 @@ export function App() {
         </ul>
       </div>
       <div className="flex min-h-0 flex-col">
-        <div data-tauri-drag-region="deep" className="flex h-14 shrink-0 items-center justify-end gap-2">
-          <ThemeButton />
-          <WindowControls />
-        </div>
+        <TitleBar
+          right={<ThemeButton theme={appearance?.theme ?? "auto"} onChange={(theme) => void saveAppearance({ theme })} />}
+        />
         <main className="flex min-h-0 flex-1 flex-col rounded-tl-lg border-t border-l border-line bg-surface">
           <DetailsDockContext value={detailsDock}>
             <div
