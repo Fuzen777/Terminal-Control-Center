@@ -14,6 +14,7 @@ import type { OrphanedEntry } from "./bindings/OrphanedEntry"
 import type { EntryDetails } from "./bindings/EntryDetails"
 import type { EntryKey } from "./bindings/EntryKey"
 import type { IndexSnapshot } from "./bindings/IndexSnapshot"
+import type { ResolvedTheme } from "./bindings/ResolvedTheme"
 import type { Root } from "./bindings/Root"
 import type { RootChanges } from "./bindings/RootChanges"
 import type { RootId } from "./bindings/RootId"
@@ -65,6 +66,7 @@ const BROWSER_APP_INFO: AppInfo = {
   windowsBuild: 0,
   startedInTray: false,
   dataFolder: "",
+  systemTheme: null,
 }
 
 export function getAppInfo(): Promise<AppInfo> {
@@ -442,6 +444,15 @@ const BROWSER_APPEARANCE: AppearanceSettings = { theme: "auto", accent: "blue", 
 export function appearanceOptions(): Promise<AppearanceSettings> {
   if (!isTauri()) return Promise.resolve(BROWSER_APPEARANCE)
   return invoke<AppearanceSettings>("appearance_options")
+}
+
+/** Sent by the app with the resolved Windows theme when it changes under Auto or resyncs on show. */
+const SYSTEM_THEME_CHANGED_EVENT = "system-theme-changed"
+
+/** Calls `handler` when Windows' resolved light/dark mode updates. */
+export function onSystemThemeChanged(handler: (theme: ResolvedTheme) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen<ResolvedTheme>(SYSTEM_THEME_CHANGED_EVENT, (event) => handler(event.payload))
 }
 
 /** Saves Settings → Appearance, which also gives the window the theme, and gives the options as saved. */

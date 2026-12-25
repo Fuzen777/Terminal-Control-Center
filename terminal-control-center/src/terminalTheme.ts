@@ -1,4 +1,5 @@
 import type { ITheme } from "@xterm/xterm"
+import { resolveTheme } from "./theme"
 
 /*
   The terminals' colors: Windows Terminal's One Half Dark and One Half Light, over a transparent background so the
@@ -56,11 +57,10 @@ const ONE_HALF_LIGHT: ITheme = {
   brightWhite: "#ffffff",
 }
 
-/** Whether the window shows its dark theme: the one picked (`data-theme`), else Windows'. */
+/** Whether the window shows its dark theme: the one picked (`data-theme`), else Windows' (`data-system-theme` or media query). */
 export function isDarkTheme(): boolean {
-  const picked = document.documentElement.dataset.theme
-  if (picked === "dark" || picked === "light") return picked === "dark"
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
+  const root = document.documentElement.dataset
+  return resolveTheme(root.theme, root.systemTheme, window.matchMedia("(prefers-color-scheme: dark)").matches) === "dark"
 }
 
 /** The terminals' palette for the window's current theme. */

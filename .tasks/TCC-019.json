@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "TCC-019",
+  "aliases": [],
+  "title": "Fix Mica Backdrop Mismatch on Windows Light/Dark Switch",
+  "description": "## Steps to Reproduce\n\n## Expected\n\n## Actual\n\nReswitching in-app fixes it. Tsundoku had the same issue.\n",
+  "type": "bug",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 7000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "cda368ab-b95e-46f1-8a4c-3319e4d9145e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Repro & Symptom**: Occurs when TCC is set to **Auto** (`theme: \"auto\"`) and Windows switches themes (e.g. Dark → Light at sunrise). The Windows 11 Mica backdrop and the UI end up mismatched (e.g. dark Mica behind light UI or light Mica behind dark UI, making text hard to read); manually reswitching the theme in-app fixes it.\n2. **Scope**: Fix **both directions** (Dark → Light and Light → Dark) in Terminal Control Center only (no sibling Tsundoku task for now). Keep Windows 11 Mica active — do not fall back to a solid background.\n3. **Required Sync Behavior**:\n   - Handle `WindowEvent::ThemeChanged(new_theme)` on the `main` window in `src-tauri/src/lib.rs` when `appearance.theme == Theme::Auto`: explicitly re-apply the resolved dark/light state to Windows DWM (`DWMWA_USE_IMMERSIVE_DARK_MODE` / `window_vibrancy::apply_mica(&window, Some(is_dark))`) and trigger a frame/backdrop redraw (since `tao 0.37.3` handles `WM_SETTINGCHANGE` with `redraw_title_bar = false`, unlike an in-app `set_theme` which passes `redraw_title_bar = true`).\n   - Also cover the tray-hidden case: if Windows switched themes while the window was hidden in the tray, ensure the Mica backdrop, WebView2 preferred color scheme, CSS `light-dark()` tokens, and open xterm.js terminals all reflect the current Windows theme when the window is shown again (`focus_main_window` / show path).\n   - Ensure the frontend (`theme.ts` / `terminals.ts` / `@fuzen/ui` theme button) stays in lockstep with the resolved theme on live OS switches (consider emitting/listening to a theme event or Tauri's `onThemeChanged` if WebView2's `prefers-color-scheme` lags behind `DWM`).\n\n**Current state**:\n- `terminal-control-center/src-tauri/src/lib.rs` (lines 149–185, 195–204) calls `window_vibrancy::apply_mica(&window, None)` once at startup and `appearance::apply_theme(&window, theme)` (`window.set_theme(None)` for `Auto`), and has no `WindowEvent::ThemeChanged` handler.\n- `tao 0.37.3` (`platform_impl/windows/event_loop.rs:2076,2234-2242`) updates `DWMWA_USE_IMMERSIVE_DARK_MODE` on `WM_SETTINGCHANGE` with `redraw_title_bar = false`, skipping the `WM_NCACTIVATE` frame refresh that an in-app `window.set_theme(...)` triggers.\n- `terminal-control-center/src/index.css` (lines 103, 195–202) leaves `:root { color-scheme: light dark }` under `Auto`, relying on WebView2's `prefers-color-scheme`; `terminal-control-center/src/terminals.ts` (lines 60–61) listens to `matchMedia(\"(prefers-color-scheme: dark)\")`.\n\n**Assumed, not discussed**:\n- Preserve Windows 11 Mica (solid fallback only when Mica is unsupported, as today).\n- Add a manual Koma check verifying live Windows Dark → Light and Light → Dark switching (both while visible and while hidden in the tray) alongside automated unit tests for the theme-sync logic.\n\n**Effort (`s`)**: Contained Rust (`src-tauri/src/lib.rs`, `src-tauri/src/appearance.rs`) and lightweight frontend (`src/theme.ts` / `src/terminals.ts` if needed) fix with unit tests and a manual Koma check.",
+      "created_at": "2026-12-25T00:29:33Z",
+      "updated_at": "2026-12-25T00:29:33Z"
+    },
+    {
+      "id": "7a30cb03-7fa9-4a0b-80d4-b78248fd63ff",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Added `ResolvedTheme`, `resolve_theme`, `should_follow_os_theme_change`, `parse_apps_use_light_theme`, and `windows_prefers_dark` (reading `AppsUseLightTheme`) in `tcc-core`, and added `system_theme: Option<ResolvedTheme>` to `AppInfo`.\n  - Handled `WindowEvent::ThemeChanged` and `WindowEvent::Focused(true)` on the main window in `src-tauri`, plus `focus_main_window` show resync via `ThemeSync`, explicitly refreshing `DWMWA_USE_IMMERSIVE_DARK_MODE`, Mica tint (`window_vibrancy::apply_mica`), and the non-client frame (`WM_NCACTIVATE` + `SWP_FRAMECHANGED`).\n  - When `tao` drifts while hidden in the tray under `Theme::Auto`, resyncs by bouncing `set_theme(Some(resolved))` then `set_theme(None)` so `tao` and WebView2 stay in `Auto`.\n  - Emits `system-theme-changed` so `data-system-theme` locks CSS `light-dark()` and xterm.js (`resolveTheme`) to Windows DWM even if WebView2's `prefers-color-scheme` lags.\n  - Updated `AGENTS.md` and bumped patch version to `0.1.12`.\n- **Verification**:\n  - `Scripts\\Check.cmd` passed with zero warnings/errors (`cargo fmt`, Clippy `-D warnings`, `cargo test` incl. new core & `ThemeSyncState` unit tests, `tsc -b`, ESLint `--max-warnings 0`, Vitest incl. new `src/theme.test.ts`).\n  - Created manual Koma check `mica-theme-sync-on-windows-light-dark-switch` (partial agent run recorded) for real Windows 11 DWM Mica compositing across Dark ↔ Light switches while visible and hidden in the tray.\n- **Decided autonomously**:\n  - Kept `:root { color-scheme: light dark }` as fallback when `data-system-theme` is unset (plain browser preview).\n  - Updated `ThemeSync` state before Win32 redraw calls to guard against re-entrant focus events.",
+      "created_at": "2026-12-25T01:16:37Z",
+      "updated_at": "2026-12-25T01:16:37Z"
+    }
+  ],
+  "effort": "s",
+  "template": "bug",
+  "review_since": "2026-12-25T01:16:37Z",
+  "changelog_entry": "**Mica Theme Sync** - Fixed the Windows 11 Mica backdrop and UI falling out of sync when Windows switches between light and dark mode while the app is set to Auto, including when hidden in the tray.",
+  "created_at": "2026-12-24T08:47:00Z",
+  "updated_at": "2026-12-25T01:16:37Z",
+  "closed_at": null
+}

@@ -34,8 +34,8 @@ use tcc_core::windows_build::windows_build;
 const SHOW_WINDOW_FALLBACK_DELAY: Duration = Duration::from_secs(3);
 
 /// Whether the main window got Mica, decided once at startup.
-struct Backdrop {
-    has_mica: bool,
+pub(crate) struct Backdrop {
+    pub(crate) has_mica: bool,
 }
 
 #[tauri::command]
@@ -54,6 +54,7 @@ fn app_info(
             .app_local_data_dir()
             .map(|folder| folder.display().to_string())
             .unwrap_or_default(),
+        system_theme: appearance::system_theme(app.get_webview_window("main").as_ref()),
     }
 }
 
@@ -76,10 +77,20 @@ async fn open_data_folder(app: AppHandle) -> Result<(), String> {
 /// Brings the main window to the front: for a second launch of the app, the tray icon, the shortcut or a notification.
 fn focus_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        let was_hidden_or_minimized =
+            !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false);
         // Best effort: a window that can't be restored or focused is still the one already open.
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        if let Some(backdrop) = app.try_state::<Backdrop>() {
+            appearance::sync_window_on_show(
+                app,
+                &window,
+                was_hidden_or_minimized,
+                backdrop.has_mica,
+            );
+        }
     }
 }
 
@@ -188,7 +199,14 @@ pub fn run() {
             background::start(app.handle(), &library.settings.get().background);
             // The saved theme, while the window is still hidden, so its title bar, Mica and the WebView match from the
             // first frame. A window left in Windows' theme is still usable, so a failure doesn't stop the app.
-            let _ = appearance::apply_theme(&window, library.settings.get().appearance.theme);
+            app.manage(appearance::ThemeSync::default());
+            appearance::sync_startup_theme(
+                &window,
+                library.settings.get().appearance.theme,
+                has_mica,
+                !started_in_tray,
+                &app.state::<appearance::ThemeSync>(),
+            );
             app.manage(library);
             if !started_in_tray {
                 show_main_window_if_still_hidden(window);
@@ -196,13 +214,40 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window hides it: the app keeps running in the tray, with its runs. Quit is in the tray's menu.
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.label() == "main"
-                && window.state::<tray::Tray>().shown
-            {
-                api.prevent_close();
-                let _ = window.hide();
+            if window.label() != "main" {
+                return;
+            }
+            match event {
+                // Closing the window hides it: the app keeps running in the tray, with its runs. Quit is in the tray's
+                // menu.
+                WindowEvent::CloseRequested { api, .. } => {
+                    if window.state::<tray::Tray>().shown {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+                WindowEvent::ThemeChanged(new_theme) => {
+                    let app = window.app_handle();
+                    if let (Some(webview), Some(backdrop)) =
+                        (app.get_webview_window("main"), app.try_state::<Backdrop>())
+                    {
+                        appearance::handle_os_theme_changed(
+                            app,
+                            &webview,
+                            *new_theme,
+                            backdrop.has_mica,
+                        );
+                    }
+                }
+                WindowEvent::Focused(true) => {
+                    let app = window.app_handle();
+                    if let (Some(webview), Some(backdrop)) =
+                        (app.get_webview_window("main"), app.try_state::<Backdrop>())
+                    {
+                        appearance::sync_window_on_show(app, &webview, false, backdrop.has_mica);
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
