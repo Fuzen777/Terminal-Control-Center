@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import type { NotificationInput } from "@fuzen/ui/core"
 import { onRegistryChanged, registryUndoConflicts } from "./api"
 import type { Entry } from "./bindings/Entry"
 import type { RegistryConflict } from "./bindings/RegistryConflict"
@@ -6,7 +7,6 @@ import { describeEntryError } from "./errors"
 import { entryId } from "./places"
 import { entryTitle } from "./search"
 import { strings } from "./strings"
-import type { ToastOffer } from "./undo"
 
 /** How long the toast after an apply offers Undo. */
 const APPLIED_TOAST_MS = 10_000
@@ -22,7 +22,7 @@ interface RegistryUndoOptions {
   entries: readonly Entry[]
   /** Starts the undo of the entry's latest import. */
   startUndo: (entry: Entry) => Promise<void>
-  showToast: (offer: ToastOffer) => void
+  showToast: (input: NotificationInput) => void
 }
 
 /**
@@ -61,14 +61,23 @@ export function useRegistryUndo({ entries, startUndo, showToast }: RegistryUndoO
       if (!entry) return
       const title = entryTitle(entry)
       if (change.action === "undone") {
-        show({ message: strings.registry.undone(title) })
+        show({ tone: "success", title: strings.registry.undone(title) })
         return
       }
       show({
-        message: strings.registry.applied(title),
-        action: change.canUndo ? { label: strings.undoToast.undo, run: () => undo(entry) } : undefined,
-        describeError: describeEntryError,
-        shownForMs: APPLIED_TOAST_MS,
+        tone: "success",
+        title: strings.registry.applied(title),
+        action: change.canUndo
+          ? {
+              label: strings.undoToast.undo,
+              onClick: () => undo(entry),
+              describeError: (error) => {
+                const { message, detail } = describeEntryError(error)
+                return { title: message, detail }
+              },
+            }
+          : undefined,
+        ttlMs: APPLIED_TOAST_MS,
       })
     })
     return () => void listening.then((unlisten) => unlisten())
@@ -80,7 +89,7 @@ export function useRegistryUndo({ entries, startUndo, showToast }: RegistryUndoO
     setPending(null)
     startUndo(pending.entry).catch((error: unknown) => {
       const { message, detail } = describeEntryError(error)
-      showToast({ message: detail ? `${message} ${detail}` : message })
+      showToast({ tone: "error", title: message, detail })
     })
   }, [pending, startUndo, showToast])
 

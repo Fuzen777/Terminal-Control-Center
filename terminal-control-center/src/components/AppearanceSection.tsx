@@ -11,7 +11,8 @@ import { strings } from "../strings"
 import { applyAccent, effectiveWindowBackdrop } from "../theme"
 import { useAppearance } from "../useAppearance"
 import { Card } from "./Card"
-import { ColorPickerPopover } from "./ColorPickerPopover"
+import { ColorPickerPopover } from "@fuzen/ui/react"
+import { prefersReducedMotion } from "../motion"
 import { Field } from "./Field"
 import { Section } from "./Section"
 import { SegmentedControl } from "./SegmentedControl"
@@ -172,6 +173,11 @@ function CustomAccentSwatch({
         <ColorPickerPopover
           anchor={anchor}
           value={options.customAccent}
+          previewSwatchProps={{ "data-accent": "custom", className: "bg-accent-fill" }}
+          resetValue="#155dfc"
+          reducedMotion={prefersReducedMotion()}
+          manageTooltips={false}
+          labels={text.customPicker}
           onPreview={(hex) => applyAccent("custom", hex)}
           onCommit={onCommit}
           onClose={() => setOpen(false)}

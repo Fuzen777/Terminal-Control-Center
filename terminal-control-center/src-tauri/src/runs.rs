@@ -40,7 +40,7 @@ impl RunListener for RunEvents {
         // Best effort: a UI that isn't listening reads the runs again with `list_runs` when it starts.
         let _ = self.0.emit(RUN_CHANGED_EVENT, run);
         tray::runs_changed(&self.0);
-        background::run_ended(&self.0, &run.title, RunEnding::of_run(run));
+        background::run_ended(&self.0, Some(run.id), &run.title, RunEnding::of_run(run));
     }
 
     fn closed(&self, run: &RunInfo) {

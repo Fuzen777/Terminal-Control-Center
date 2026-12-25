@@ -16,6 +16,8 @@ use crate::library::Library;
 
 /// Sent with the resolved Windows theme whenever it changes under `Theme::Auto` or resyncs on show.
 pub const SYSTEM_THEME_CHANGED_EVENT: &str = "system-theme-changed";
+/// Sent to the toast overlay window whenever Settings → Appearance changes.
+pub const APPEARANCE_CHANGED_EVENT: &str = "appearance-changed";
 
 /// Which Windows DWM backdrop effects this PC supports, and which one is currently applied to the main window.
 pub(crate) struct Backdrop {
@@ -398,6 +400,10 @@ pub fn save_appearance_options(
         if let Some(sys) = system_theme(Some(&window)) {
             let _ = app.emit(SYSTEM_THEME_CHANGED_EVENT, sys);
         }
+    }
+    if let Some(overlay) = app.get_webview_window(tauri_plugin_fuzen_notifications::OVERLAY_LABEL) {
+        let _ = apply_theme(&overlay, options.theme);
+        let _ = overlay.emit(APPEARANCE_CHANGED_EVENT, &options);
     }
     Ok(options)
 }

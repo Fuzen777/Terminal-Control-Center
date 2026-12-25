@@ -34,6 +34,7 @@ impl WindowRunListener for WindowRunEvents {
         let _ = self.0.emit(ELEVATED_RUN_ENDED_EVENT, &end.entry);
         background::run_ended(
             &self.0,
+            None,
             &end.title,
             RunEnding::of(end.state, end.exit_code, end.duration_ms),
         );

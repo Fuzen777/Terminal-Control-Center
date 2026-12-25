@@ -2,6 +2,10 @@
 //! tray), and the notification when a run ends while the window is away. Settings → Background sets them.
 
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_fuzen_notifications::{
+    AppIdentity, Corner, FuzenNotificationsExt, NotificationInput, NotificationTarget,
+    NotificationTone, OverlayConfig,
+};
 use tauri_plugin_global_shortcut::{
     Code, GlobalShortcutExt, Modifiers, Shortcut as Keys, ShortcutEvent, ShortcutState,
 };
@@ -10,12 +14,56 @@ use tcc_core::background::{
     BackgroundSettings, RunEnding, Shortcut, ShortcutError, ShortcutKey, disable_autostart,
     enable_autostart, format_duration,
 };
+use tcc_core::runner::RunId;
+use tcc_core::settings::{DesktopNotificationMode, NotificationCorner, NotificationSettings};
 
 use crate::focus_main_window;
 use crate::library::Library;
 
 /// Sent when the shortcut shows the window: the UI focuses its search field and selects its text.
 const FOCUS_SEARCH_EVENT: &str = "focus-search";
+
+pub const APP_ID: &str = "terminal-control-center";
+pub const APP_NAME: &str = "Terminal Control Center";
+pub const APP_SHORT_NAME: &str = "TCC";
+pub const OVERLAY_URL: &str = "index.html?window=fuzen-toasts";
+pub const APP_ICON_SVG: &str = include_str!("../icons/source.svg");
+
+pub fn app_identity() -> AppIdentity {
+    AppIdentity {
+        id: APP_ID.to_owned(),
+        name: APP_NAME.to_owned(),
+        short_name: Some(APP_SHORT_NAME.to_owned()),
+        icon_svg: Some(APP_ICON_SVG.to_owned()),
+    }
+}
+
+fn to_plugin_corner(corner: NotificationCorner) -> Corner {
+    match corner {
+        NotificationCorner::Br => Corner::Br,
+        NotificationCorner::Tr => Corner::Tr,
+        NotificationCorner::Bl => Corner::Bl,
+        NotificationCorner::Tl => Corner::Tl,
+    }
+}
+
+pub fn overlay_config(settings: &NotificationSettings) -> OverlayConfig {
+    OverlayConfig {
+        corner: to_plugin_corner(settings.corner),
+        show_countdown: settings.show_countdown,
+        sound: settings.sound,
+        overlay_url: OVERLAY_URL.to_owned(),
+        app: Some(app_identity()),
+    }
+}
+
+/// Keeps the notifications plugin in sync with Settings → Notifications.
+pub fn sync_notification_config(app: &AppHandle, settings: &NotificationSettings) {
+    app.fuzen_set_notification_config(overlay_config(settings));
+    if settings.desktop_mode != DesktopNotificationMode::Custom {
+        app.fuzen_clear_notifications();
+    }
+}
 
 /// The notifications' text, which Windows draws.
 mod text {
@@ -215,22 +263,122 @@ pub fn on_shortcut(app: &AppHandle, _keys: &Keys, event: ShortcutEvent) {
     }
 }
 
-/// A run ended: a Windows notification says how, unless the window is in front or the user stopped it.
-pub fn run_ended(app: &AppHandle, title: &str, ending: Option<RunEnding>) {
+/// A run ended: a notification says how (Custom Stacking or Windows Native), unless the window is in front,
+/// the user stopped it, or that outcome's toggle is off.
+pub fn run_ended(app: &AppHandle, run_id: Option<RunId>, title: &str, ending: Option<RunEnding>) {
     let Some(ending) = ending else {
         return;
     };
     if window_in_front(app) {
         return;
     }
-    let body = match ending {
-        RunEnding::Succeeded { duration_ms } => text::succeeded(&format_duration(duration_ms)),
+    let settings = app
+        .try_state::<Library>()
+        .map(|library| library.settings.get().notifications)
+        .unwrap_or_default();
+    if settings.desktop_mode == DesktopNotificationMode::Off {
+        return;
+    }
+    let (tone, body, enabled) = match ending {
+        RunEnding::Succeeded { duration_ms } => (
+            NotificationTone::Success,
+            text::succeeded(&format_duration(duration_ms)),
+            settings.notify_succeeded,
+        ),
         RunEnding::Failed {
             exit_code,
             duration_ms,
-        } => text::failed(exit_code, &format_duration(duration_ms)),
+        } => (
+            NotificationTone::Error,
+            text::failed(exit_code, &format_duration(duration_ms)),
+            settings.notify_failed,
+        ),
     };
-    let _ = app.notification().builder().title(title).body(body).show();
+    if !enabled {
+        return;
+    }
+    let target_id = run_id.map(|id| format!("run:{}", id.0));
+    dispatch_desktop_notification(app, settings.desktop_mode, tone, title, body, target_id);
+}
+
+fn dispatch_desktop_notification(
+    app: &AppHandle,
+    mode: DesktopNotificationMode,
+    tone: NotificationTone,
+    title: &str,
+    body: String,
+    target_id: Option<String>,
+) {
+    match mode {
+        DesktopNotificationMode::Off => {}
+        DesktopNotificationMode::Native => {
+            let _ = app.notification().builder().title(title).body(&body).show();
+        }
+        DesktopNotificationMode::Custom => {
+            let target = target_id.map(|id| NotificationTarget {
+                id,
+                label: "Runs".to_owned(),
+            });
+            let _ = app.fuzen_notify(NotificationInput {
+                tone,
+                title: title.to_owned(),
+                message: Some(body),
+                detail: None,
+                coalesce_key: None,
+                coalesce_scope: Default::default(),
+                coalesced_title: None,
+                coalesced_message: None,
+                count: 1,
+                ttl_ms: None,
+                sticky: false,
+                app: Some(app_identity()),
+                target,
+            });
+        }
+    }
+}
+
+/// Settings → Notifications.
+#[tauri::command]
+pub fn notification_options(library: State<'_, Library>) -> NotificationSettings {
+    library.settings.get().notifications
+}
+
+/// Saves Settings → Notifications and updates the live overlay plugin right away.
+#[tauri::command]
+pub fn save_notification_options(
+    app: AppHandle,
+    library: State<'_, Library>,
+    options: NotificationSettings,
+) -> Result<NotificationSettings, String> {
+    let saved = library
+        .settings
+        .update(|settings| {
+            settings.notifications = options;
+            settings.notifications
+        })
+        .map_err(|error| error.to_string())?;
+    sync_notification_config(&app, &saved);
+    Ok(saved)
+}
+
+/// Sends a sample notification using the active desktop mode (Settings → Notifications).
+#[tauri::command]
+pub fn send_test_notification(app: AppHandle, library: State<'_, Library>) {
+    let settings = library.settings.get().notifications;
+    let mode = if settings.desktop_mode == DesktopNotificationMode::Off {
+        DesktopNotificationMode::Custom
+    } else {
+        settings.desktop_mode
+    };
+    dispatch_desktop_notification(
+        &app,
+        mode,
+        NotificationTone::Success,
+        "Test Notification",
+        "Notifications are working.".to_owned(),
+        None,
+    );
 }
 
 fn window_in_front(app: &AppHandle) -> bool {

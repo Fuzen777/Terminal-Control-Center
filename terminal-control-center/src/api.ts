@@ -5,6 +5,10 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import type { AppInfo } from "./bindings/AppInfo"
 import type { AppearanceSettings } from "./bindings/AppearanceSettings"
+import type { DesktopNotificationMode } from "./bindings/DesktopNotificationMode"
+import type { NotificationCorner } from "./bindings/NotificationCorner"
+import type { NotificationSettings } from "./bindings/NotificationSettings"
+import type { WhatsNewSettings } from "./bindings/WhatsNewSettings"
 import type { ArgumentPreset } from "./bindings/ArgumentPreset"
 import type { BackgroundSettings } from "./bindings/BackgroundSettings"
 import type { CommandDraft } from "./bindings/CommandDraft"
@@ -58,6 +62,8 @@ export const queryKeys = {
   runs: ["runs-settings"],
   background: ["background"],
   appearance: ["appearance"],
+  whatsNew: ["whats-new"],
+  notifications: ["notifications"],
 } as const
 
 /** What a browser shows in place of the app's answers. */
@@ -446,6 +452,54 @@ export function saveBackgroundOptions(options: BackgroundSettings): Promise<Back
 export function changeShortcut(shortcut: Shortcut | null): Promise<BackgroundSettings> {
   if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
   return invoke<BackgroundSettings>("change_shortcut", { shortcut })
+}
+
+/** Settings → About: What's New dialog state. */
+export function whatsNewOptions(): Promise<WhatsNewSettings> {
+  if (!isTauri()) return Promise.resolve({ seenVersion: null, autoOpen: true })
+  return invoke<WhatsNewSettings>("whats_new_options")
+}
+
+/** Saves Settings → About's What's New state. */
+export function saveWhatsNewOptions(options: WhatsNewSettings): Promise<WhatsNewSettings> {
+  if (!isTauri()) return Promise.resolve(options)
+  return invoke<WhatsNewSettings>("save_whats_new_options", { options })
+}
+
+const DEFAULT_NOTIFICATIONS: NotificationSettings = {
+  desktopMode: "custom" satisfies DesktopNotificationMode,
+  corner: "br" satisfies NotificationCorner,
+  showCountdown: true,
+  sound: false,
+  keepHistory: true,
+  notifySucceeded: true,
+  notifyFailed: true,
+}
+
+/** Settings → Notifications. */
+export function notificationOptions(): Promise<NotificationSettings> {
+  if (!isTauri()) return Promise.resolve(DEFAULT_NOTIFICATIONS)
+  return invoke<NotificationSettings>("notification_options")
+}
+
+/** Saves Settings → Notifications and pushes updates to the live overlay plugin. */
+export function saveNotificationOptions(options: NotificationSettings): Promise<NotificationSettings> {
+  if (!isTauri()) return Promise.resolve(options)
+  return invoke<NotificationSettings>("save_notification_options", { options })
+}
+
+/** Fires a sample desktop notification using the active desktop mode. */
+export async function sendTestNotification(): Promise<void> {
+  if (!isTauri()) return
+  await invoke("send_test_notification")
+}
+
+const APPEARANCE_CHANGED_EVENT = "appearance-changed"
+
+/** Calls `handler` inside the toast overlay window when Settings → Appearance changes. */
+export function onAppearanceChanged(handler: (appearance: AppearanceSettings) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return Promise.resolve(() => {})
+  return listen<AppearanceSettings>(APPEARANCE_CHANGED_EVENT, (event) => handler(event.payload))
 }
 
 /** Settings → Appearance, as a browser shows it: the defaults. */

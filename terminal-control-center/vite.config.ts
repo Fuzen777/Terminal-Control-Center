@@ -2,13 +2,14 @@
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
+import { fuzenChangelogIcons } from "@fuzen/ui/vite"
 import process from "node:process"
 
 const host = process.env.TAURI_DEV_HOST
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), fuzenChangelogIcons({ changelog: "../CHANGELOG.md" })],
 
   // Tailored for Tauri, and only used by `tauri dev` and `tauri build`:
   // 1. Vite doesn't clear the screen, so Rust errors stay visible.
@@ -18,6 +19,9 @@ export default defineConfig(() => ({
     port: 1420,
     strictPort: true,
     host: host || false,
+    fs: {
+      allow: [".."],
+    },
     hmr: host
       ? {
           protocol: "ws",

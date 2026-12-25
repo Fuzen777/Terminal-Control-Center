@@ -37,6 +37,84 @@ pub struct RunsSettings {
     pub already_running: AlreadyRunningAction,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+/// Settings → About: What's New dialog state, kept in `settings.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct WhatsNewSettings {
+    pub seen_version: Option<String>,
+    #[serde(default = "default_true")]
+    pub auto_open: bool,
+}
+
+impl Default for WhatsNewSettings {
+    fn default() -> Self {
+        Self {
+            seen_version: None,
+            auto_open: true,
+        }
+    }
+}
+
+/// How background run alerts are delivered on Windows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DesktopNotificationMode {
+    #[default]
+    Custom,
+    Native,
+    Off,
+}
+
+/// Screen corner for the custom stacking toast overlay.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum NotificationCorner {
+    #[default]
+    Br,
+    Tr,
+    Bl,
+    Tl,
+}
+
+/// Settings → Notifications, kept in `settings.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct NotificationSettings {
+    pub desktop_mode: DesktopNotificationMode,
+    pub corner: NotificationCorner,
+    #[serde(default = "default_true")]
+    pub show_countdown: bool,
+    pub sound: bool,
+    #[serde(default = "default_true")]
+    pub keep_history: bool,
+    #[serde(default = "default_true")]
+    pub notify_succeeded: bool,
+    #[serde(default = "default_true")]
+    pub notify_failed: bool,
+}
+
+impl Default for NotificationSettings {
+    fn default() -> Self {
+        Self {
+            desktop_mode: DesktopNotificationMode::Custom,
+            corner: NotificationCorner::Br,
+            show_countdown: true,
+            sound: false,
+            keep_history: true,
+            notify_succeeded: true,
+            notify_failed: true,
+        }
+    }
+}
+
 /// Everything stored in `settings.json`. Missing fields take their defaults and unknown ones are ignored, so a file
 /// from an older or newer version still opens.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,6 +128,8 @@ pub struct Settings {
     pub runs: RunsSettings,
     pub background: BackgroundSettings,
     pub appearance: AppearanceSettings,
+    pub whats_new: WhatsNewSettings,
+    pub notifications: NotificationSettings,
 }
 
 /// Which script types are on (Settings → Sources). A type the file doesn't name takes its default, so a type added

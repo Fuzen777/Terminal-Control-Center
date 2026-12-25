@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { NotificationBell, NotificationHistoryDrawer, WhatsNewModal, useToast } from "@fuzen/ui/react"
+import { ThemeButton, TitleBar, watchMissedNotifications, watchOpenedNotifications } from "@fuzen/ui/tauri/react"
+import { Settings } from "lucide-react"
+import appIconSvg from "../src-tauri/icons/source.svg?raw"
+import type { AppInfo } from "./bindings/AppInfo"
 import type { Entry } from "./bindings/Entry"
 import type { ResolvedVirtualFolder } from "./bindings/ResolvedVirtualFolder"
-import type { RunRequest } from "./bindings/RunRequest"
 import type { RunId } from "./bindings/RunId"
+import type { RunRequest } from "./bindings/RunRequest"
 import type { RunStart } from "./bindings/RunStart"
-import { Settings } from "lucide-react"
-import { ThemeButton, TitleBar } from "@fuzen/ui/tauri/react"
-import type { AppInfo } from "./bindings/AppInfo"
-import { hideMainWindow, onFocusSearch, onShowRun, queryKeys, showMainWindow } from "./api"
+import { hideMainWindow, onFocusSearch, onShowRun, openExternalUrl, queryKeys, showMainWindow } from "./api"
 import { AppTitle } from "./components/AppTitle"
 import { CommandDialog, type CommandToEdit } from "./components/CommandDialog"
 import { CommandLineField } from "./components/CommandLineField"
@@ -16,23 +18,24 @@ import { LibrarySidebar } from "./components/LibrarySidebar"
 import { RegistryConflictsDialog } from "./components/RegistryConflictsDialog"
 import { SidebarItem } from "./components/Sidebar"
 import { TerminalPanel } from "./components/TerminalPanel"
-import { ToastRegion } from "./components/UndoToast"
 import {
   DeleteVirtualFolderDialog,
   RenameVirtualFolderDialog,
   VirtualFolderDialog,
 } from "./components/VirtualFolderDialog"
 import { DetailsDockContext } from "./detailsDock"
+import { prefersReducedMotion } from "./motion"
 import { ROOM_KEPT_ABOVE, usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
 import { entryTitle } from "./search"
 import { inTerminal, isTextEntry, neighborRun, typesIntoSearch, windowShortcut } from "./shortcuts"
 import { strings } from "./strings"
-import { OfferToastContext, useToasts } from "./undo"
-import { useAddFolder, useConfigErrors, useEntries, useRoots, useVirtualFolders } from "./useLibrary"
 import { useAppearance } from "./useAppearance"
+import { useAddFolder, useConfigErrors, useEntries, useRoots, useVirtualFolders } from "./useLibrary"
+import { useNotifications } from "./useNotifications"
 import { useRegistryUndo } from "./useRegistryUndo"
 import { useRuns } from "./useRuns"
+import { useWhatsNew } from "./useWhatsNew"
 import { EntriesView } from "./views/EntriesView"
 import { SettingsView } from "./views/SettingsView"
 
@@ -43,6 +46,11 @@ type VirtualFolderModal =
   | { kind: "edit"; folder: ResolvedVirtualFolder }
   | { kind: "rename"; folder: ResolvedVirtualFolder }
   | { kind: "delete"; folder: ResolvedVirtualFolder }
+
+type WhatsNewDialogState = {
+  mode: "post-update" | "history"
+  previousVersion: string | null
+}
 
 /** The list's title for a place: its name, or a category's or project's folders (`Apps › Tsundoku`). */
 function placeTitle(place: Place, rootName: string | undefined, virtualFolderName: string | undefined): string {
@@ -72,6 +80,7 @@ export function App() {
   const [detailsDock, setDetailsDock] = useState<HTMLElement | null>(null)
   const runs = useRuns()
   const { options: appearance, save: saveAppearance } = useAppearance()
+  const { options: notifications } = useNotifications()
   const [panelLayout, setPanelLayout] = usePanelLayout()
   const panelShown = runs.runs.length > 0
   const roots = useRoots().data ?? []
@@ -82,6 +91,8 @@ export function App() {
   const configErrors = useConfigErrors().data ?? []
   const [commandToEdit, setCommandToEdit] = useState<CommandToEdit | null>(null)
   const [virtualFolderModal, setVirtualFolderModal] = useState<VirtualFolderModal | null>(null)
+  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
+  const [whatsNewModal, setWhatsNewModal] = useState<WhatsNewDialogState | null>(null)
   // Hidden entries leave the sidebar's counts; the list shows them with Show Hidden.
   const shownEntries = index.entries.filter((entry) => !entry.hidden)
   const [view, setView] = useState<ViewId>("entries")
@@ -100,10 +111,14 @@ export function App() {
   const searching = query.trim() !== ""
   const listTitle = searching ? strings.places.searchResults : placeTitle(place, placeRoot?.name, placeVirtualFolder?.name)
 
-  const toasts = useToasts()
+  const toast = useToast()
   const searchField = useRef<HTMLInputElement>(null)
   const queryClient = useQueryClient()
-  const startedInTray = queryClient.getQueryData<AppInfo>(queryKeys.appInfo)?.startedInTray ?? false
+  const appInfo = queryClient.getQueryData<AppInfo>(queryKeys.appInfo)
+  const startedInTray = appInfo?.startedInTray ?? false
+  const whatsNew = useWhatsNew(appInfo?.version)
+  const checkedWhatsNewRef = useRef(false)
+  const keepHistory = notifications?.keepHistory ?? true
 
   /** Shows what starting `title` did: its tab, with the terminal panel open. A Detached run opens no tab: a toast says
    * it started. One in an administrator's window: a toast says its output isn't kept. A declined prompt shows nothing. */
@@ -113,10 +128,10 @@ export function App() {
         if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
         return
       case "detached":
-        toasts.show({ message: strings.runs.startedEntry(title) })
+        toast.show({ tone: "info", title: strings.runs.startedEntry(title) })
         return
       case "window":
-        toasts.show({ message: strings.runs.inWindow(title) })
+        toast.show({ tone: "info", title: strings.runs.inWindow(title) })
         return
       case "cancelled":
         return
@@ -132,7 +147,7 @@ export function App() {
       const title = strings.registry.undoTitle(entryTitle(entry))
       showStart(await runs.startUndo(entry.key, title), title)
     },
-    showToast: toasts.show,
+    showToast: toast.show,
   })
 
   const selectPlace = (next: Place) => {
@@ -149,6 +164,38 @@ export function App() {
     return () => cancelAnimationFrame(frame)
   }, [startedInTray])
 
+  // Check once on startup whether the app updated since the last acknowledged version.
+  useEffect(() => {
+    const version = appInfo?.version
+    const options = whatsNew.options
+    if (checkedWhatsNewRef.current || !version || version === "browser" || !options) return
+    checkedWhatsNewRef.current = true
+    if (options.seenVersion === null) {
+      void whatsNew.markSeen(version)
+      return
+    }
+    if (options.seenVersion === version) return
+    if (whatsNew.unseenReleases.length === 0) {
+      void whatsNew.markSeen(version)
+      return
+    }
+    const previousVersion = options.seenVersion
+    if (options.autoOpen) {
+      queueMicrotask(() => setWhatsNewModal({ mode: "post-update", previousVersion }))
+    } else {
+      toast.show({
+        tone: "info",
+        title: strings.notifications.whatsNewTitle(version),
+        message: strings.notifications.whatsNewBody(previousVersion),
+        action: {
+          label: strings.notifications.whatsNewAction,
+          onClick: () => setWhatsNewModal({ mode: "post-update", previousVersion }),
+        },
+      })
+      void whatsNew.markSeen(version)
+    }
+  }, [appInfo?.version, toast, whatsNew])
+
   // Kept current for the listeners below, which are added once.
   const latest = useRef({
     query,
@@ -157,6 +204,7 @@ export function App() {
     runs: runs.runs,
     activeRun: runs.activeRun,
     setActiveRun: runs.setActiveRun,
+    recordMissed: toast.recordMissed,
   })
   useEffect(() => {
     latest.current = {
@@ -166,8 +214,16 @@ export function App() {
       runs: runs.runs,
       activeRun: runs.activeRun,
       setActiveRun: runs.setActiveRun,
+      recordMissed: toast.recordMissed,
     }
   })
+
+  /** Shows a run's tab, opening the panel if it was collapsed. */
+  const showRun = useCallback((run: RunId) => {
+    const { panelLayout: layout, setPanelLayout: updateLayout, setActiveRun } = latest.current
+    setActiveRun(run)
+    if (layout.collapsed) updateLayout({ ...layout, collapsed: false })
+  }, [])
 
   useEffect(() => {
     /** Puts the keyboard in the search, its text selected to be typed over, going to the list first from Settings. */
@@ -177,12 +233,6 @@ export function App() {
         searchField.current?.focus()
         searchField.current?.select()
       })
-    }
-    /** Shows a run's tab, opening the panel if it was collapsed. */
-    const showRun = (run: RunId) => {
-      const { panelLayout, setPanelLayout, setActiveRun } = latest.current
-      setActiveRun(run)
-      if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
     }
     /** The window's shortcuts (DESIGN.md → Keyboard): what a menu, a dialog, a field or a terminal didn't take. */
     const runShortcut = (event: KeyboardEvent): boolean => {
@@ -221,6 +271,23 @@ export function App() {
     const listeningForSearch = onFocusSearch(focusSearch)
     // A run picked in the tray's menu: its tab, with the panel open.
     const listeningForRuns = onShowRun(showRun)
+    // Desktop overlay clicks and DND/fullscreen-suppressed alerts.
+    const stopOpened = watchOpenedNotifications((target) => {
+      if (target?.id.startsWith("run:")) {
+        const runId = Number(target.id.slice(4))
+        if (Number.isFinite(runId)) showRun(runId)
+      }
+    })
+    const stopMissed = watchMissedNotifications((notification) => {
+      latest.current.recordMissed({
+        tone: notification.tone ?? "info",
+        title: notification.title,
+        message: notification.message,
+        detail: notification.detail,
+        app: notification.app,
+        target: notification.target,
+      })
+    })
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return
       if (runShortcut(event) || typeIntoSearch(event)) {
@@ -237,9 +304,19 @@ export function App() {
     window.addEventListener("keydown", onKeyDown)
     return () => {
       window.removeEventListener("keydown", onKeyDown)
+      stopOpened()
+      stopMissed()
       for (const listening of [listeningForSearch, listeningForRuns]) void listening.then((unlisten) => unlisten())
     }
-  }, [])
+  }, [showRun])
+
+  const closeWhatsNew = () => {
+    const version = appInfo?.version
+    if (whatsNewModal?.mode === "post-update" && version && version !== "browser") {
+      void whatsNew.markSeen(version)
+    }
+    setWhatsNewModal(null)
+  }
 
   return (
     <div className="grid h-full grid-cols-[auto_minmax(0,1fr)]">
@@ -284,7 +361,19 @@ export function App() {
       </div>
       <div className="flex min-h-0 flex-col">
         <TitleBar
-          right={<ThemeButton theme={appearance?.theme ?? "auto"} onChange={(theme) => void saveAppearance({ theme })} />}
+          right={
+            <>
+              {keepHistory && (
+                <NotificationBell
+                  unreadCount={toast.unreadCount}
+                  open={notifDrawerOpen}
+                  onClick={() => setNotifDrawerOpen((open) => !open)}
+                  label={strings.notifications.title}
+                />
+              )}
+              <ThemeButton theme={appearance?.theme ?? "auto"} onChange={(theme) => void saveAppearance({ theme })} />
+            </>
+          }
         />
         <main className="flex min-h-0 flex-1 flex-col rounded-tl-lg border-t border-l border-line bg-surface">
           <DetailsDockContext value={detailsDock}>
@@ -293,42 +382,40 @@ export function App() {
               style={{ minHeight: ROOM_KEPT_ABOVE }}
               className="relative flex-1 overflow-hidden"
             >
-              <OfferToastContext value={toasts.show}>
-                {view === "settings" ? (
-                  <SettingsView
-                    roots={roots}
-                    onAddFolder={() => void addFolder()}
-                    adding={adding}
-                    addError={addError}
-                  />
-                ) : (
-                  <EntriesView
-                    roots={roots}
-                    index={index}
-                    runs={runs.runs}
-                    onRun={runEntry}
-                    onShowRun={(id) => {
-                      runs.setActiveRun(id)
-                      if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
-                    }}
-                    place={place}
-                    title={listTitle}
-                    query={query}
-                    onQueryChange={setQuery}
-                    onAddFolder={() => void addFolder()}
-                    adding={adding}
-                    addError={addError}
-                    configErrors={configErrors}
-                    onEditCommand={setCommandToEdit}
-                    virtualFolders={virtualFolders}
-                    onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
-                    onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: false })}
-                    onUndoApply={registryUndo.undoApply}
-                    searchField={searchField}
-                  />
-                )}
-              </OfferToastContext>
-              <ToastRegion offer={toasts.offer} onClose={toasts.close} />
+              {view === "settings" ? (
+                <SettingsView
+                  roots={roots}
+                  onAddFolder={() => void addFolder()}
+                  adding={adding}
+                  addError={addError}
+                  onOpenWhatsNew={() => setWhatsNewModal({ mode: "history", previousVersion: null })}
+                />
+              ) : (
+                <EntriesView
+                  roots={roots}
+                  index={index}
+                  runs={runs.runs}
+                  onRun={runEntry}
+                  onShowRun={(id) => {
+                    runs.setActiveRun(id)
+                    if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
+                  }}
+                  place={place}
+                  title={listTitle}
+                  query={query}
+                  onQueryChange={setQuery}
+                  onAddFolder={() => void addFolder()}
+                  adding={adding}
+                  addError={addError}
+                  configErrors={configErrors}
+                  onEditCommand={setCommandToEdit}
+                  virtualFolders={virtualFolders}
+                  onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
+                  onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: false })}
+                  onUndoApply={registryUndo.undoApply}
+                  searchField={searchField}
+                />
+              )}
             </div>
             {import.meta.env.DEV && <CommandLineField onRun={runs.startCommandLine} />}
             {panelShown && (
@@ -373,6 +460,43 @@ export function App() {
             conflicts={registryUndo.pending.conflicts}
             onUndo={registryUndo.confirm}
             onClose={registryUndo.cancel}
+          />
+        )}
+        {keepHistory && (
+          <NotificationHistoryDrawer
+            open={notifDrawerOpen}
+            entries={toast.history}
+            titleBarHeight="56px"
+            reducedMotion={prefersReducedMotion()}
+            title={strings.notifications.title}
+            onClose={() => setNotifDrawerOpen(false)}
+            onSelect={(entry) => {
+              toast.markRead(entry.id)
+              if (entry.target?.id.startsWith("run:")) {
+                const runId = Number(entry.target.id.slice(4))
+                if (Number.isFinite(runId)) showRun(runId)
+              }
+              setNotifDrawerOpen(false)
+            }}
+            onRemove={toast.removeHistory}
+            onMarkAllRead={toast.markAllRead}
+            onClearAll={toast.clearHistory}
+          />
+        )}
+        {whatsNewModal && (
+          <WhatsNewModal
+            open
+            mode={whatsNewModal.mode}
+            appName={strings.appName}
+            appIcon={appIconSvg}
+            currentVersion={appInfo?.version ?? ""}
+            previousVersion={whatsNewModal.previousVersion}
+            releases={whatsNewModal.mode === "post-update" ? whatsNew.unseenReleases : whatsNew.releases}
+            reducedMotion={prefersReducedMotion()}
+            manageTooltips={false}
+            onClose={closeWhatsNew}
+            onOpenHistory={() => setWhatsNewModal({ mode: "history", previousVersion: null })}
+            onOpenExternal={(url) => void openExternalUrl(url)}
           />
         )}
       </div>

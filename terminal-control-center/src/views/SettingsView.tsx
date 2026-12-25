@@ -9,6 +9,7 @@ import { BackgroundSection } from "../components/BackgroundSection"
 import { Button } from "../components/Button"
 import { Card } from "../components/Card"
 import { ConfirmButton } from "../components/ConfirmButton"
+import { NotificationsSection } from "../components/NotificationsSection"
 import { RootConfigSettings } from "../components/RootConfigSettings"
 import { RunsSection } from "../components/RunsSection"
 import { Checkbox, TextInput } from "../components/Field"
@@ -36,10 +37,11 @@ interface SettingsViewProps {
   onAddFolder: () => void
   adding: boolean
   addError: ErrorDescription | null
+  onOpenWhatsNew: () => void
 }
 
-/** Settings: the roots, the sources, the background and the appearance, each saved the moment it changes, then About. */
-export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsViewProps) {
+/** Settings: the roots, the sources, runs, background, notifications and appearance, each saved the moment it changes, then About. */
+export function SettingsView({ roots, onAddFolder, adding, addError, onOpenWhatsNew }: SettingsViewProps) {
   const queryClient = useQueryClient()
   const [error, setError] = useState<ErrorDescription | null>(null)
 
@@ -82,8 +84,9 @@ export function SettingsView({ roots, onAddFolder, adding, addError }: SettingsV
         <SourcesSettings />
         <RunsSection />
         <BackgroundSection />
+        <NotificationsSection />
         <AppearanceSection />
-        <AboutSection />
+        <AboutSection onOpenWhatsNew={onOpenWhatsNew} />
       </div>
     </Page>
   )

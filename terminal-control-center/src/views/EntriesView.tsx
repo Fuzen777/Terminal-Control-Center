@@ -86,7 +86,7 @@ import {
   saveTypeFilters,
   type TypeFilters,
 } from "../typeFilters"
-import { useOfferToast } from "../undo"
+import { useToast } from "@fuzen/ui/react"
 import { useNow } from "../useNow"
 import { useRunsSettings } from "../useRunsSettings"
 
@@ -160,7 +160,7 @@ export function EntriesView({
   searchField,
 }: EntriesViewProps) {
   const queryClient = useQueryClient()
-  const offerToast = useOfferToast()
+  const toast = useToast()
   const now = useNow(TIME_AGO_INTERVAL_MS)
   const [typeFilters, setTypeFilters] = useState<TypeFilters>(readTypeFilters)
   const [sort, setSort] = useState<EntrySort>(readSort)
@@ -367,7 +367,7 @@ export function EntriesView({
       } catch (error) {
         throw new NotCopiedError(describeUnexpected(error).detail)
       }
-      offerToast({ message: copied })
+      toast.show({ tone: "success", title: copied })
     })
 
   const copyCommand = (entry: Entry) =>

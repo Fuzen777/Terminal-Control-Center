@@ -17,6 +17,7 @@ use std::thread;
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindow, WindowEvent};
+use tauri_plugin_fuzen_notifications::FuzenNotificationsExt;
 use tauri_plugin_window_state::StateFlags;
 use tcc_core::app_info::AppInfo;
 use tcc_core::config::ConfigStore;
@@ -26,7 +27,7 @@ use tcc_core::index::Index;
 use tcc_core::registry::apply::RegistryFiles;
 use tcc_core::registry::view::LiveRegistry;
 use tcc_core::runner::RunManager;
-use tcc_core::settings::SettingsStore;
+use tcc_core::settings::{SettingsStore, WhatsNewSettings};
 use tcc_core::windows_build::windows_build;
 
 /// How long the hidden main window waits for the UI to show it before showing itself, so a UI that fails to start
@@ -52,6 +53,27 @@ fn app_info(
             .unwrap_or_default(),
         system_theme: appearance::system_theme(app.get_webview_window("main").as_ref()),
     }
+}
+
+/// Settings → About: What's New dialog state.
+#[tauri::command]
+fn whats_new_options(library: State<'_, library::Library>) -> WhatsNewSettings {
+    library.settings.get().whats_new
+}
+
+/// Saves Settings → About's What's New state.
+#[tauri::command]
+fn save_whats_new_options(
+    library: State<'_, library::Library>,
+    options: WhatsNewSettings,
+) -> Result<WhatsNewSettings, String> {
+    library
+        .settings
+        .update(|settings| {
+            settings.whats_new = options.clone();
+            settings.whats_new.clone()
+        })
+        .map_err(|error| error.to_string())
 }
 
 /// Shows the data folder, its `settings.json` selected (`shell::show_in_folder`), for Settings → About.
@@ -120,6 +142,7 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .with_denylist(&[tauri_plugin_fuzen_notifications::OVERLAY_LABEL])
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
@@ -133,6 +156,13 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         // Windows' Snap Layouts over the title bar's Maximize, which `@fuzen/ui` draws.
         .plugin(tauri_plugin_fuzen_title_bar::init())
+        // Zero-daemon coordinated desktop toast overlay (`@fuzen/ui/tauri/react`).
+        .plugin(
+            tauri_plugin_fuzen_notifications::Builder::new()
+                .overlay_url(background::OVERLAY_URL)
+                .app_identity(background::app_identity())
+                .build(),
+        )
         .setup(|app| {
             let args: Vec<String> = std::env::args().collect();
             // A publish request can race with the original process exiting.
@@ -155,6 +185,15 @@ pub fn run() {
             app.manage(appearance::Backdrop::detect());
             let data_folder = app.path().app_local_data_dir()?;
             fs::create_dir_all(&data_folder)?;
+            let aumid = app.config().identifier.clone();
+            tauri_plugin_fuzen_notifications::aumid::set_process_aumid(&aumid);
+            let _ = tauri_plugin_fuzen_notifications::aumid::register_windows_aumid(
+                &aumid,
+                background::APP_NAME,
+                &data_folder.join("notification-icon.png"),
+                include_bytes!("../icons/128x128.png"),
+                background::APP_NAME,
+            );
             let database = Arc::new(Database::open(&data_folder.join("tcc.db"))?);
             let history = Arc::new(History::open(database.clone())?);
             // Every run of an entry is recorded before the UI hears of it.
@@ -185,7 +224,9 @@ pub fn run() {
             );
             library.start_watching();
             library.refresh_all_in_background();
-            background::start(app.handle(), &library.settings.get().background);
+            let startup_settings = library.settings.get();
+            background::start(app.handle(), &startup_settings.background);
+            background::sync_notification_config(app.handle(), &startup_settings.notifications);
             // The saved theme and backdrop, while the window is still hidden, so its title bar, DWM backdrop and the
             // WebView match from the first frame. A window left in Windows' theme is still usable, so a failure doesn't
             // stop the app.
@@ -241,6 +282,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             open_data_folder,
+            whats_new_options,
+            save_whats_new_options,
             runs::list_runs,
             runs::run_command_line,
             runs::attach_run,
@@ -282,6 +325,9 @@ pub fn run() {
             background::background_options,
             background::save_background_options,
             background::change_shortcut,
+            background::notification_options,
+            background::save_notification_options,
+            background::send_test_notification,
             appearance::appearance_options,
             appearance::save_appearance_options,
             virtual_folders::list_virtual_folders,
@@ -295,10 +341,11 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             // Runs end with the app in any case, as their jobs close; stopping them first is the orderly way.
-            if let RunEvent::Exit = event
-                && let Some(runs) = app.try_state::<runs::Runs>()
-            {
-                runs.0.stop_all();
+            if let RunEvent::Exit = event {
+                app.fuzen_clear_notifications();
+                if let Some(runs) = app.try_state::<runs::Runs>() {
+                    runs.0.stop_all();
+                }
             }
         });
 }

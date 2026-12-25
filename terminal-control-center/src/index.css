@@ -94,7 +94,7 @@
 :root {
   color-scheme: light dark;
 
-  /* Shared @fuzen/ui tokens, for the title bar. */
+  /* Shared @fuzen/ui tokens, for the title bar, modals, color picker, and notifications. */
   --fui-font-sans: var(--font-sans);
   --fui-font-mono: var(--font-mono);
   --fui-page: var(--color-bg);
@@ -104,7 +104,7 @@
   --fui-active: var(--color-input-hover);
   --fui-border: var(--color-line-strong);
   --fui-border-soft: var(--color-line);
-  --fui-accent: var(--color-accent);
+  --fui-accent: var(--color-fg-secondary);
   --fui-fg: var(--color-fg);
   --fui-fg-secondary: var(--color-fg-secondary);
   --fui-fg-muted: var(--color-fg-muted);
@@ -112,9 +112,17 @@
   --fui-sig-fill-hover: var(--color-accent-fill-hover);
   --fui-sig-text: var(--color-accent);
   --fui-on-sig: var(--color-on-accent);
+  --fui-sig-soft: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --fui-sig-border: color-mix(in srgb, var(--color-accent) 34%, transparent);
   --fui-error: var(--color-danger);
+  --fui-error-soft: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  --fui-error-border: color-mix(in srgb, var(--color-danger) 30%, transparent);
   --fui-warning: var(--color-warning);
+  --fui-warning-soft: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  --fui-warning-border: color-mix(in srgb, var(--color-warning) 30%, transparent);
   --fui-success: var(--color-success);
+  --fui-success-soft: color-mix(in srgb, var(--color-success) 14%, transparent);
+  --fui-success-border: color-mix(in srgb, var(--color-success) 30%, transparent);
   --fui-scrim: var(--color-backdrop);
   --fui-tooltip-bg: var(--color-tooltip);
   --fui-tooltip-fg: var(--color-on-tooltip);
@@ -122,16 +130,26 @@
   --fui-title-bar-height: 56px;
 }
 
-/* The shared theme button, as the app's other icon buttons (IconButton). */
-.fui-theme-button {
+/* The shared theme and notification bell buttons, matching IconButton. */
+.fui-theme-button,
+.fui-notif-bell {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
   color: var(--color-fg-secondary);
 }
-.fui-theme-button:focus-visible {
+.fui-theme-button:focus-visible,
+.fui-notif-bell:focus-visible {
   outline-color: var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Transparent desktop toast overlay window (`?window=fuzen-toasts`). */
+:root[data-window="fuzen-toasts"],
+:root[data-window="fuzen-toasts"] body,
+:root[data-window="fuzen-toasts"] #root {
+  background: transparent !important;
+  height: auto;
 }
 
 /* Settings → Appearance's accents (data-accent, set on <html> by theme.ts, and on each of the picker's swatches). Blue
@@ -294,25 +312,4 @@ optgroup {
    black by default, and only its own renderer replaces that with the theme's background, not the WebGL one. */
 .xterm .xterm-viewport {
   background-color: transparent;
-}
-
-/* Color-space gradients for Settings → Appearance's custom accent picker (ColorPickerPopover.tsx). */
-.color-picker-sv {
-  background-color: hsl(var(--picker-hue, 220) 100% 50%);
-  background-image:
-    linear-gradient(to top, #000000, transparent),
-    linear-gradient(to right, #ffffff, transparent);
-}
-
-.color-picker-hue {
-  background-image: linear-gradient(
-    to right,
-    #ff0000 0%,
-    #ffff00 17%,
-    #00ff00 33%,
-    #00ffff 50%,
-    #0000ff 67%,
-    #ff00ff 83%,
-    #ff0000 100%
-  );
 }
