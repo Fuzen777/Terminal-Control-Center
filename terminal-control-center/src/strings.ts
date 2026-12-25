@@ -84,8 +84,12 @@ export const strings = {
     dismiss: "Dismiss",
   },
   details: {
-    /** The panel along the bottom of the content layer that shows the selected entry, as screen readers name it. */
+    /** The full-height right-side details inspector, as screen readers name it. */
     label: "Details",
+    collapse: "Hide Details",
+    expand: "Show Details",
+    resize: "Resize Details",
+    empty: "Select an entry to inspect details.",
     path: "Path",
     commandLine: "Command Line",
     virtualFolders: "Virtual Folders",

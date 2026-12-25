@@ -44,7 +44,7 @@ export function EntrySettingsForm({ entry, onChange }: EntrySettingsFormProps) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-xs font-semibold text-fg-secondary">{strings.entrySettings.title}</h3>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-xs">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs">
         {!isCommand && (
           <>
             <SavedTextField
@@ -79,21 +79,23 @@ export function EntrySettingsForm({ entry, onChange }: EntrySettingsFormProps) {
             )}
           </>
         )}
-        <span className="text-fg-muted">{strings.entrySettings.runMode}</span>
-        <SegmentedControl
-          label={strings.entrySettings.runMode}
-          options={RUN_MODES.map((value) => {
-            const unavailable = unavailableMode(value, entry.provider)
-            return {
-              value,
-              label: strings.entrySettings.modes[value],
-              hint: unavailable,
-              disabled: unavailable !== undefined,
-            }
-          })}
-          value={entry.mode}
-          onChange={(mode) => onChange({ kind: "mode", value: mode })}
-        />
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <span className="text-fg-muted">{strings.entrySettings.runMode}</span>
+          <SegmentedControl
+            label={strings.entrySettings.runMode}
+            options={RUN_MODES.map((value) => {
+              const unavailable = unavailableMode(value, entry.provider)
+              return {
+                value,
+                label: strings.entrySettings.modes[value],
+                hint: unavailable,
+                disabled: unavailable !== undefined,
+              }
+            })}
+            value={entry.mode}
+            onChange={(mode) => onChange({ kind: "mode", value: mode })}
+          />
+        </div>
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
         <Checkbox
@@ -135,7 +137,7 @@ function SavedTextField({ label, value, placeholder, hint, monospace = false, on
       <label htmlFor={id} className="text-fg-muted">
         {label}
       </label>
-      <Tooltip label={hint ?? ""} className="flex min-w-0">
+      <Tooltip label={hint ?? ""} className="flex w-full min-w-0">
         <TextInput
           id={id}
           value={typed}
@@ -151,7 +153,7 @@ function SavedTextField({ label, value, placeholder, hint, monospace = false, on
               setTyped(value)
             }
           }}
-          className={monospace ? "h-7 font-mono text-xs" : "h-7 text-xs"}
+          className={monospace ? "h-7 w-full flex-1 font-mono text-xs" : "h-7 w-full flex-1 text-xs"}
         />
       </Tooltip>
     </>

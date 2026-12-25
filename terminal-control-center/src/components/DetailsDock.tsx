@@ -1,45 +1,95 @@
-import { useContext, useRef, useState, type ReactNode } from "react"
+import { useContext, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { useEasedHeight } from "../motion"
-import { strings } from "../strings"
+import { PanelRight, PanelRightClose } from "lucide-react"
 import { DetailsDockContext, FlatCardContext } from "../detailsDock"
-import { Collapsible } from "./Collapsible"
+import { clampDetailsWidth, resolveDetailsGeometry } from "../detailsLayout"
+import { strings } from "../strings"
+import { IconButton } from "./IconButton"
+import { classes } from "./styles"
 
-/**
- * The selected item's details, in a panel along the bottom of the content layer, across its whole width and flush with
- * its edges, so the list above doesn't move. It rises from the bottom as it opens, the list ending above it as it goes,
- * and sinks back as it closes, still showing what it held; showing a taller or a shorter item, its height eases to it.
- * When the details are taller than half the window, the panel scrolls. Without children (nothing selected), it's
- * closed.
- */
-export function DetailsDock({ children }: { children: ReactNode }) {
-  const slot = useContext(DetailsDockContext)
-  const open = children !== null && children !== undefined && children !== false
-  const [kept, setKept] = useState<ReactNode>(children)
-  if (open && children !== kept) setKept(children)
-  if (!slot) return null
-  return createPortal(
-    <Collapsible open={open}>
-      <DetailsPanel>{open ? children : kept}</DetailsPanel>
-    </Collapsible>,
-    slot,
-  )
+interface DetailsDockProps {
+  children: ReactNode
+  /** Clears the selected entry when Escape is pressed inside the inspector. */
+  onClearSelection?: () => void
 }
 
-/** The panel itself, drawn while it's open or closing: the item's card, its height easing from one item to the next. */
-function DetailsPanel({ children }: { children: ReactNode }) {
-  const panel = useRef<HTMLElement>(null)
-  const row = useRef<HTMLDivElement>(null)
-  useEasedHeight(panel, row)
-  return (
-    <section
-      ref={panel}
+/**
+ * The full-height, collapsible, resizable right-side details inspector. Always stays docked beside the entry list and
+ * terminal panel on wide windows so selecting or switching entries never shifts either vertically; switches to an
+ * overlay drawer below `DETAILS_OVERLAY_BREAKPOINT`.
+ */
+export function DetailsDock({ children, onClearSelection }: DetailsDockProps) {
+  const slot = useContext(DetailsDockContext)
+  if (!slot) return null
+  const hasSelection = children !== null && children !== undefined && children !== false
+  const geometry = resolveDetailsGeometry(slot.containerWidth, slot.layout, hasSelection)
+  if (!geometry.shown) return null
+
+  const startResizing = (event: PointerEvent<HTMLDivElement>) => {
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    const startX = event.clientX
+    const startWidth = geometry.width
+    const { containerWidth, layout, onLayoutChange } = slot
+    const { mode } = geometry
+    const move = (moved: globalThis.PointerEvent) => {
+      const width = clampDetailsWidth(startWidth + (startX - moved.clientX), containerWidth, mode)
+      onLayoutChange({ ...layout, width })
+    }
+    const end = () => {
+      handle.removeEventListener("pointermove", move)
+      handle.removeEventListener("pointerup", end)
+      handle.removeEventListener("pointercancel", end)
+    }
+    handle.addEventListener("pointermove", move)
+    handle.addEventListener("pointerup", end)
+    handle.addEventListener("pointercancel", end)
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !hasSelection || !onClearSelection) return
+    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
+    event.preventDefault()
+    event.stopPropagation()
+    onClearSelection()
+  }
+
+  return createPortal(
+    <aside
       aria-label={strings.details.label}
-      className="max-h-[50vh] overflow-y-auto border-t border-line bg-card px-6 py-1"
+      style={{ width: geometry.width }}
+      onKeyDown={onKeyDown}
+      className={classes(
+        "relative flex h-full min-h-0 flex-col border-l border-line bg-card",
+        geometry.mode === "overlay" && "absolute inset-y-0 right-0 z-20 shadow-lg",
+      )}
     >
-      <div ref={row}>
-        <FlatCardContext value>{children}</FlatCardContext>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={strings.details.resize}
+        onPointerDown={startResizing}
+        className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize"
+      />
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
+        <span className="text-xs font-semibold text-fg-secondary">{strings.details.label}</span>
+        <IconButton
+          label={strings.details.collapse}
+          icon={PanelRightClose}
+          onClick={() => slot.onLayoutChange({ ...slot.layout, collapsed: true })}
+        />
       </div>
-    </section>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable]">
+        {hasSelection ? (
+          <FlatCardContext value>{children}</FlatCardContext>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+            <PanelRight size={24} className="text-fg-muted" />
+            <p className="text-xs text-fg-muted">{strings.details.empty}</p>
+          </div>
+        )}
+      </div>
+    </aside>,
+    slot.element,
   )
 }

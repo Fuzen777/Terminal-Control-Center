@@ -99,7 +99,7 @@ export function EntryDetails({
   ]
 
   return (
-    <Card className="flex flex-col gap-3 py-3">
+    <Card className="flex flex-col gap-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
@@ -148,9 +148,9 @@ export function EntryDetails({
           </Button>
         </dd>
       </dl>
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="flex flex-col gap-2.5">
         {/* `reg import` takes no arguments. */}
-        <div className="min-w-64 flex-1" hidden={entry.provider === "registry"}>
+        <div className="min-w-0" hidden={entry.provider === "registry"}>
           <Field label={strings.details.arguments} hint={strings.details.argumentsHint} htmlFor={argumentsField}>
             <div className="flex items-center gap-1">
               <TextInput
@@ -170,7 +170,7 @@ export function EntryDetails({
             </div>
           </Field>
         </div>
-        <div className="flex flex-wrap gap-2 pb-5">
+        <div className="flex flex-wrap gap-2">
           {isCommand ? (
             <Button variant="secondary" size="sm" onClick={onEditCommand}>
               {strings.entry.editCommand}

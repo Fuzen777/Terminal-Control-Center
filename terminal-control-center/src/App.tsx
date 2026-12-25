@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { NotificationBell, NotificationHistoryDrawer, WhatsNewModal, useToast } from "@fuzen/ui/react"
 import { ThemeButton, TitleBar, watchMissedNotifications, watchOpenedNotifications } from "@fuzen/ui/tauri/react"
@@ -23,7 +23,8 @@ import {
   RenameVirtualFolderDialog,
   VirtualFolderDialog,
 } from "./components/VirtualFolderDialog"
-import { DetailsDockContext } from "./detailsDock"
+import { DetailsDockContext, type DetailsDockSlot } from "./detailsDock"
+import { useDetailsLayout } from "./detailsLayout"
 import { prefersReducedMotion } from "./motion"
 import { ROOM_KEPT_ABOVE, usePanelLayout } from "./panelLayout"
 import { ALL_ENTRIES, type Place } from "./places"
@@ -76,8 +77,11 @@ function placeTitle(place: Place, rootName: string | undefined, virtualFolderNam
  * empty space moves the window and a double-click there maximizes it.
  */
 export function App() {
-  // Where the details panel goes, along the bottom of the content layer (`DetailsDock`).
+  // Where the full-height right-side details inspector mounts (`DetailsDock`).
   const [detailsDock, setDetailsDock] = useState<HTMLElement | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
+  const [mainWidth, setMainWidth] = useState(0)
+  const [detailsLayout, setDetailsLayout] = useDetailsLayout()
   const runs = useRuns()
   const { options: appearance, save: saveAppearance } = useAppearance()
   const { options: notifications } = useNotifications()
@@ -163,6 +167,30 @@ export function App() {
     const frame = requestAnimationFrame(() => void showMainWindow())
     return () => cancelAnimationFrame(frame)
   }, [startedInTray])
+
+  useEffect(() => {
+    const element = mainRef.current
+    if (!element) return
+    setMainWidth(Math.round(element.clientWidth))
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setMainWidth(Math.round(entry.contentRect.width))
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  const detailsDockSlot = useMemo<DetailsDockSlot | null>(
+    () =>
+      detailsDock
+        ? {
+            element: detailsDock,
+            layout: detailsLayout,
+            onLayoutChange: setDetailsLayout,
+            containerWidth: mainWidth,
+          }
+        : null,
+    [detailsDock, detailsLayout, setDetailsLayout, mainWidth],
+  )
 
   // Check once on startup whether the app updated since the last acknowledged version.
   useEffect(() => {
@@ -375,63 +403,67 @@ export function App() {
             </>
           }
         />
-        <main className="flex min-h-0 flex-1 flex-col rounded-tl-lg border-t border-l border-line bg-surface">
-          <DetailsDockContext value={detailsDock}>
-            <div
-              hidden={panelShown && panelLayout.maximized}
-              style={{ minHeight: ROOM_KEPT_ABOVE }}
-              className="relative flex-1 overflow-hidden"
-            >
-              {view === "settings" ? (
-                <SettingsView
-                  roots={roots}
-                  onAddFolder={() => void addFolder()}
-                  adding={adding}
-                  addError={addError}
-                  onOpenWhatsNew={() => setWhatsNewModal({ mode: "history", previousVersion: null })}
-                />
-              ) : (
-                <EntriesView
-                  roots={roots}
-                  index={index}
+        <main ref={mainRef} className="relative flex min-h-0 flex-1 rounded-tl-lg border-t border-l border-line bg-surface">
+          <DetailsDockContext value={detailsDockSlot}>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <div
+                hidden={panelShown && panelLayout.maximized}
+                style={{ minHeight: ROOM_KEPT_ABOVE }}
+                className="relative flex-1 overflow-hidden"
+              >
+                {view === "settings" ? (
+                  <SettingsView
+                    roots={roots}
+                    onAddFolder={() => void addFolder()}
+                    adding={adding}
+                    addError={addError}
+                    onOpenWhatsNew={() => setWhatsNewModal({ mode: "history", previousVersion: null })}
+                  />
+                ) : (
+                  <EntriesView
+                    roots={roots}
+                    index={index}
+                    runs={runs.runs}
+                    onRun={runEntry}
+                    onShowRun={(id) => {
+                      runs.setActiveRun(id)
+                      if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
+                    }}
+                    place={place}
+                    title={listTitle}
+                    query={query}
+                    onQueryChange={setQuery}
+                    onAddFolder={() => void addFolder()}
+                    adding={adding}
+                    addError={addError}
+                    configErrors={configErrors}
+                    onEditCommand={setCommandToEdit}
+                    virtualFolders={virtualFolders}
+                    onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
+                    onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: false })}
+                    onUndoApply={registryUndo.undoApply}
+                    detailsOpen={!detailsLayout.collapsed}
+                    onToggleDetails={() => setDetailsLayout({ ...detailsLayout, collapsed: !detailsLayout.collapsed })}
+                    searchField={searchField}
+                  />
+                )}
+              </div>
+              {import.meta.env.DEV && <CommandLineField onRun={runs.startCommandLine} />}
+              {panelShown && (
+                <TerminalPanel
                   runs={runs.runs}
-                  onRun={runEntry}
-                  onShowRun={(id) => {
-                    runs.setActiveRun(id)
-                    if (panelLayout.collapsed) setPanelLayout({ ...panelLayout, collapsed: false })
-                  }}
-                  place={place}
-                  title={listTitle}
-                  query={query}
-                  onQueryChange={setQuery}
-                  onAddFolder={() => void addFolder()}
-                  adding={adding}
-                  addError={addError}
-                  configErrors={configErrors}
-                  onEditCommand={setCommandToEdit}
-                  virtualFolders={virtualFolders}
-                  onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
-                  onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: false })}
-                  onUndoApply={registryUndo.undoApply}
-                  searchField={searchField}
+                  activeRun={runs.activeRun}
+                  onSelect={runs.setActiveRun}
+                  onStop={runs.stop}
+                  onRerun={(run) => void runs.rerun(run)}
+                  onClose={(run) => void runs.close(run)}
+                  layout={panelLayout}
+                  onLayoutChange={setPanelLayout}
                 />
               )}
             </div>
-            {import.meta.env.DEV && <CommandLineField onRun={runs.startCommandLine} />}
-            {panelShown && (
-              <TerminalPanel
-                runs={runs.runs}
-                activeRun={runs.activeRun}
-                onSelect={runs.setActiveRun}
-                onStop={runs.stop}
-                onRerun={(run) => void runs.rerun(run)}
-                onClose={(run) => void runs.close(run)}
-                layout={panelLayout}
-                onLayoutChange={setPanelLayout}
-              />
-            )}
           </DetailsDockContext>
-          <div ref={setDetailsDock} />
+          <div ref={setDetailsDock} className="flex min-h-0 shrink-0" />
         </main>
         {commandToEdit && <CommandDialog command={commandToEdit} onClose={() => setCommandToEdit(null)} />}
         {virtualFolderModal?.kind === "create" && (

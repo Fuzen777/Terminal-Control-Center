@@ -14,6 +14,8 @@ import {
   FolderSearch,
   History,
   LoaderCircle,
+  PanelRightClose,
+  PanelRightOpen,
   Play,
   RefreshCw,
   Search,
@@ -129,6 +131,8 @@ interface EntriesViewProps {
   /** Undoes a registry file's latest import, asking first when that overwrites later changes. Fails with an
    * `EntryError`. */
   onUndoApply: (entry: Entry) => Promise<void>
+  detailsOpen: boolean
+  onToggleDetails: () => void
   /** The search field, which the shortcut focuses. */
   searchField?: Ref<HTMLInputElement>
 }
@@ -157,6 +161,8 @@ export function EntriesView({
   onEditVirtualFolder,
   onNewVirtualFolder,
   onUndoApply,
+  detailsOpen,
+  onToggleDetails,
   searchField,
 }: EntriesViewProps) {
   const queryClient = useQueryClient()
@@ -562,16 +568,24 @@ export function EntriesView({
   )
 
   const sortControl = (
-    <SegmentedControl
-      label={strings.entries.sort}
-      options={entrySorts.map((value) => ({
-        value,
-        label: strings.entries.sorts[value],
-        hint: strings.entries.sortHints[value],
-      }))}
-      value={sort}
-      onChange={chooseSort}
-    />
+    <div className="flex items-center gap-2">
+      <SegmentedControl
+        label={strings.entries.sort}
+        options={entrySorts.map((value) => ({
+          value,
+          label: strings.entries.sorts[value],
+          hint: strings.entries.sortHints[value],
+        }))}
+        value={sort}
+        onChange={chooseSort}
+      />
+      <IconButton
+        label={detailsOpen ? strings.details.collapse : strings.details.expand}
+        icon={detailsOpen ? PanelRightClose : PanelRightOpen}
+        aria-pressed={detailsOpen}
+        onClick={onToggleDetails}
+      />
+    </div>
   )
 
   return (
@@ -690,33 +704,35 @@ export function EntriesView({
           />
         </Modal>
       )}
-      <DetailsDock>
-        {selected && (
-          <EntryDetails
-            entry={selected}
-            title={entryTitle(selected)}
-            draft={drafts.get(entryId(selected.key))}
-            onDraftChange={(text) => setDrafts(new Map(drafts).set(entryId(selected.key), text))}
-            showRun={showsExistingRun(selected)}
-            confirming={armedId === entryId(selected.key)}
-            onRun={() => requestRun(selected)}
-            onSetting={(setting) => void changeSetting(selected, setting)}
-            onSavePreset={(name, args) =>
-              void attempt(selected, () => savePreset(selected.key, { name, args }), describeConfigError)
-            }
-            onRemovePreset={(name) => void attempt(selected, () => removePreset(selected.key, name), describeConfigError)}
-            onEditCommand={() => editCommand(selected)}
-            onOpenInEditor={() => void openEditor(selected)}
-            onRevealInFolder={() => void reveal(selected)}
-            onCopyCommand={() => void copyCommand(selected)}
-            onUndoApply={() => void attempt(selected, () => onUndoApply(selected))}
-            virtualFolders={virtualFolders}
-            onManageVirtualFolders={() => setAssigningEntryKey(selected.key)}
-            failure={failure?.id === entryId(selected.key) ? failure.error : null}
-            now={now}
-          />
-        )}
-      </DetailsDock>
+      {roots.length > 0 && (
+        <DetailsDock onClearSelection={() => setSelectedId(null)}>
+          {selected && (
+            <EntryDetails
+              entry={selected}
+              title={entryTitle(selected)}
+              draft={drafts.get(entryId(selected.key))}
+              onDraftChange={(text) => setDrafts(new Map(drafts).set(entryId(selected.key), text))}
+              showRun={showsExistingRun(selected)}
+              confirming={armedId === entryId(selected.key)}
+              onRun={() => requestRun(selected)}
+              onSetting={(setting) => void changeSetting(selected, setting)}
+              onSavePreset={(name, args) =>
+                void attempt(selected, () => savePreset(selected.key, { name, args }), describeConfigError)
+              }
+              onRemovePreset={(name) => void attempt(selected, () => removePreset(selected.key, name), describeConfigError)}
+              onEditCommand={() => editCommand(selected)}
+              onOpenInEditor={() => void openEditor(selected)}
+              onRevealInFolder={() => void reveal(selected)}
+              onCopyCommand={() => void copyCommand(selected)}
+              onUndoApply={() => void attempt(selected, () => onUndoApply(selected))}
+              virtualFolders={virtualFolders}
+              onManageVirtualFolders={() => setAssigningEntryKey(selected.key)}
+              failure={failure?.id === entryId(selected.key) ? failure.error : null}
+              now={now}
+            />
+          )}
+        </DetailsDock>
+      )}
     </Page>
   )
 }

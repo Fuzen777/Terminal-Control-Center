@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "TCC-025",
+  "aliases": [],
+  "title": "Move Details Pane to Full-Height Collapsible Right Inspector",
+  "description": "## Goal\n\nClicking any item causes the terminal AND the details panel to move up, sometimes hiding the clicked item. \n\nSo one of them probably has to move to the side, I’d say the details panel : terminal always has the same size, so the panel opening to the side would be the less disruptive of the two.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "TCC-024"
+  ],
+  "comments": [
+    {
+      "id": "4c1dbc83-e3c3-4f4d-8abf-61fd5dde4f50",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Position (Option B — Full-Height Right Inspector)**: Move the Details pane from the bottom of `App.tsx` (under `TerminalPanel`) into a **full-height right column** spanning beside both the Entry List and `TerminalPanel`. Selecting or switching entries causes zero vertical movement in either the list or the terminal (the terminal narrows cleanly while the right pane is open, with its `ResizeObserver` / `fitTerminal` adjusting columns automatically).\n2. **Persistence When Unselected (Always-Docked & Collapsible)**: Keep the right column **always docked** even when nothing is selected so the Entry List and Terminal widths never jump on selection changes. Show a quiet empty state (`Select an entry to inspect details.`) when no row is selected. Provide a **collapse/expand toggle** so the user can reclaim the full width manually when desired.\n3. **Resizing & Layout Safety**: Add a vertical drag handle on the left edge of the right column (clamped min/max width, leaving comfortable room for the Entry List and Terminal), persisting both pane width and collapsed state in `localStorage`. On narrow viewports, degrade gracefully (e.g. cap pane width / collapse by default or overlay below a breakpoint).\n4. **Full-Width Form Fields Fix**: Fix the cramped `TextInput` sizing in `EntrySettingsForm.tsx` (`SavedTextField` wraps `TextInput` inside `Tooltip` with `flex min-w-0` without `w-full` on the input) so inputs properly fill the right inspector column.\n\n**Current state**:\n- `terminal-control-center/src/App.tsx` (lines 291–343) mounts `<div ref={setDetailsDock} />` below `<TerminalPanel />`.\n- `terminal-control-center/src/components/DetailsDock.tsx` uses a bottom-anchored `Collapsible` (`max-h-[50vh] border-t bg-card`).\n- `terminal-control-center/src/detailsDock.ts` provides `DetailsDockContext` and `FlatCardContext`.\n- `terminal-control-center/src/components/EntrySettingsForm.tsx` (lines 127–157) causes squished fields inside `SavedTextField`.\n- Reference UI Lab viewed during grilling: `tcc-024-025-details-lab.html` (Tab 1, Option B).\n\n**Assumed, not discussed**:\n- Implement **TCC-025** before **TCC-024** (`TCC-024` is blocked by `TCC-025`).\n- Keep `Escape` clearing the selection (returning the docked pane to its empty state) without collapsing the right column or closing the window.\n- Keep all labels/tooltips in `src/strings.ts` (Title Case labels, sentence case tooltips, zero raw colors), and update `DESIGN.md` and `FEATURES.md`.\n- Add a Koma manual check confirming zero vertical movement when selecting rows with a terminal open, drag-resizing, collapsing/expanding, and persisting across restarts.\n\n**Effort (`m`)**: Shell layout change in `App.tsx`, rewriting `DetailsDock` as a resizable/collapsible full-height right column with `localStorage` persistence, fixing `EntrySettingsForm` input width, narrow-window handling, strings, docs, and verification.",
+      "created_at": "2026-12-25T07:21:02Z",
+      "updated_at": "2026-12-25T07:21:02Z"
+    },
+    {
+      "id": "40a41d3d-5823-4f2f-a765-6e4f3a85a81c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Moved `DetailsDock` from under `TerminalPanel` into a full-height right-side inspector spanning beside both the entry list and the terminal panel (`App.tsx`, `detailsDock.ts`, `DetailsDock.tsx`), keeping both vertically fixed when selecting or switching entries.\n  - Added pure layout/persistence helpers (`src/detailsLayout.ts` + `src/detailsLayout.test.ts`): always-docked on wide windows (`>= 700 px` content width, showing a quiet empty state when unselected), overlay drawer on narrow windows (`< 700 px`, shown only while an entry is selected), drag-resizable left edge clamped between `280 px` and `640 px` (leaving at least `420 px` for the main column), and width + collapsed state persisted in `localStorage`.\n  - Added Hide Details / Show Details toggles (inspector header button + toolbar button beside Sort in `EntriesView.tsx`), fixed `Escape` inside the inspector to clear selection without collapsing, fixed full-width `TextInput` sizing inside `EntrySettingsForm.tsx`, wrapped the Run Mode row cleanly at narrow widths, and stacked Arguments above the action buttons in `EntryDetails.tsx`.\n  - Added UI strings in `src/strings.ts`, updated `DESIGN.md`, `FEATURES.md`, and `AGENTS.md`, and bumped patch version `0.1.17` → `0.1.18`.\n- **Verification**:\n  - `Scripts\\Check.cmd` passed Rust `cargo fmt --check`, Clippy `-D warnings`, `cargo test --workspace` (`244` `tcc-core` passed / `1` ignored, `5` `tcc_lib` passed), `tsc -b`, and ESLint `--max-warnings 0`.\n  - Fixed one overlay test assertion in `src/detailsLayout.test.ts` (passing `width: 600` to exercise clamping to `552` inside a `600 px` container); re-ran `npm run check` (`tsc -b`, ESLint `--max-warnings 0`, Vitest `10` files / `76` tests passed) and `npm run build` (`vite build` succeeded in `819 ms`).\n  - Created manual Koma check `Right-Side Collapsible Details Inspector` waiting in `Review`.\n- **Decided autonomously**:\n  - Hide the right-side inspector slot when `roots.length === 0` so the `No Folders Yet` empty screen stays centered.\n  - Kept the toolbar toggle button beside `Sort` using `PanelRightClose` / `PanelRightOpen` icons with `Hide Details` / `Show Details` labels.",
+      "created_at": "2026-12-25T08:20:41Z",
+      "updated_at": "2026-12-25T08:20:41Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-25T08:20:41Z",
+  "changelog_entry": "**Right-Side Details Inspector** - Moved entry details into a full-height, resizable, collapsible right pane so clicking scripts no longer shifts the entry list or terminal upward.",
+  "created_at": "2026-12-25T07:08:42Z",
+  "updated_at": "2026-12-25T08:20:41Z",
+  "closed_at": null
+}

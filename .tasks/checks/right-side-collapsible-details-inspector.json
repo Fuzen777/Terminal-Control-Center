@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "right-side-collapsible-details-inspector",
+  "title": "Right-Side Collapsible Details Inspector",
+  "steps": "1. Open Terminal Control Center (dev or installed build) with a folder loaded and start a run so the terminal panel is visible.\n2. Click several entries near the bottom of the list and switch between them; verify neither the entry list nor the terminal panel shifts vertically.\n3. Press Escape to clear selection; confirm the docked inspector stays open and shows \"Select an entry to inspect details.\" without closing the window.\n4. Drag the inspector's left edge to resize it narrower and wider; verify the terminal adjusts columns smoothly and cannot shrink the main column below 420 px.\n5. Collapse the inspector using its header Hide Details button, then reopen it using the toolbar Show Details toggle next to Sort.\n6. Resize the window narrower so the content area falls below 700 px; verify the inspector overlays the right edge only when an entry is selected.\n7. Check Settings fields inside the inspector (Display Name, Description, Working Folder, Interpreter) fill the column width, and verify width and collapsed state persist across a restart.",
+  "expected": "- Selecting, switching, or clearing entries causes zero vertical movement in both the entry list and the terminal panel.\n- On wide windows, the right inspector stays docked beside both list and terminal with the empty state (\"Select an entry to inspect details.\") when unselected.\n- Dragging the left edge resizes smoothly between 280 px and 640 px (leaving at least 420 px for the main column), and width + collapsed state survive a restart.\n- Hiding/showing Details via the inspector header button or toolbar toggle works cleanly; Escape clears selection without collapsing the inspector.\n- Below 700 px content width, the inspector switches to an overlay drawer that only appears when an entry is selected.\n- Entry Settings text fields span the full column width and Run Mode wraps cleanly at narrow pane widths.",
+  "tasks": [
+    "TCC-025"
+  ],
+  "runs": [
+    {
+      "id": "df9b9cb3-1c30-4821-9f2b-573d1dd10628",
+      "result": "partial",
+      "evidence": "Scripts\\Check.cmd passed all Rust checks (cargo fmt, Clippy -D warnings, cargo test: 244 tcc-core passed / 1 ignored, 5 tcc_lib passed); after fixing one overlay clamp assertion in src/detailsLayout.test.ts, npm run check (tsc -b, ESLint --max-warnings 0, Vitest: 10 files / 76 tests incl. 8 in detailsLayout.test.ts) and npm run build passed in 819 ms. Live visual layout, drag resizing, Escape behavior, and restart persistence require human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T08:20:40Z"
+    }
+  ],
+  "created_at": "2026-12-25T08:20:40Z",
+  "updated_at": "2026-12-25T08:20:40Z"
+}
