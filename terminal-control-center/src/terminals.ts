@@ -3,9 +3,11 @@ import { FitAddon } from "@xterm/addon-fit"
 import { SearchAddon } from "@xterm/addon-search"
 import { WebglAddon } from "@xterm/addon-webgl"
 import "@xterm/xterm/css/xterm.css"
-import { attachRun, detachRun, resizeRun, writeRun } from "./api"
+import { attachRun, detachRun, openExternalUrl, resizeRun, writeRun } from "./api"
 import type { RunId } from "./bindings/RunId"
 import { belongsToApp } from "./shortcuts"
+import { strings } from "./strings"
+import { findWebLinksOnLine, parseSafeExternalUrl } from "./terminalLinks"
 import { terminalTheme } from "./terminalTheme"
 
 /*
@@ -18,6 +20,9 @@ const FONT_SIZE = 13
 const SCROLLBACK_LINES = 10_000
 /** How long the terminal's size settles before the pseudo-console is told, while a panel is dragged. */
 const RESIZE_DELAY_MS = 50
+const LINK_TOOLTIP_EDGE_PX = 8
+const LINK_TOOLTIP_GAP_PX = 10
+const LINK_TOOLTIP_BELOW_OFFSET_PX = 16
 
 /** Windows' virtual keys, which Ctrl shortcuts are matched by (AGENTS.md → Rules). */
 const KEY_C = 67
@@ -38,6 +43,83 @@ interface RunTerminal {
   columns: number
   rows: number
   resizeTimer: number | undefined
+  cleanupLinks: (() => void) | undefined
+  mountLinks: () => void
+}
+
+interface LinkTooltipController {
+  mount: (container: HTMLElement, terminal: Terminal) => () => void
+  show: (event: MouseEvent, url: string) => void
+  hide: () => void
+}
+
+function createLinkTooltip(): LinkTooltipController {
+  const box = document.createElement("div")
+  box.setAttribute("aria-hidden", "true")
+  box.className =
+    "xterm-hover pointer-events-none fixed z-50 hidden max-w-md animate-tooltip-in rounded-lg bg-tooltip px-2 py-1 text-xs break-words text-on-tooltip shadow-md [overflow-wrap:anywhere]"
+
+  const heading = document.createElement("div")
+  heading.className = "font-medium"
+  heading.textContent = strings.runs.openLink
+
+  const target = document.createElement("div")
+  target.className = "font-mono text-on-tooltip-soft"
+
+  const hint = document.createElement("div")
+  hint.className = "text-on-tooltip-soft"
+  hint.textContent = strings.runs.clickToOpen
+
+  box.append(heading, target, hint)
+
+  const hide = () => {
+    box.classList.add("hidden")
+  }
+
+  const show = (event: MouseEvent, url: string) => {
+    if (!box.isConnected) return
+    target.textContent = url
+    box.style.visibility = "hidden"
+    box.classList.remove("hidden")
+    const rect = box.getBoundingClientRect()
+    let top = event.clientY - rect.height - LINK_TOOLTIP_GAP_PX
+    if (top < LINK_TOOLTIP_EDGE_PX) {
+      top = Math.min(
+        event.clientY + LINK_TOOLTIP_BELOW_OFFSET_PX,
+        window.innerHeight - rect.height - LINK_TOOLTIP_EDGE_PX,
+      )
+    }
+    top = Math.max(LINK_TOOLTIP_EDGE_PX, top)
+    const left = Math.min(
+      Math.max(event.clientX, LINK_TOOLTIP_EDGE_PX),
+      Math.max(LINK_TOOLTIP_EDGE_PX, window.innerWidth - rect.width - LINK_TOOLTIP_EDGE_PX),
+    )
+    box.style.left = `${left}px`
+    box.style.top = `${top}px`
+    box.style.visibility = "visible"
+  }
+
+  const mount = (container: HTMLElement, terminal: Terminal) => {
+    container.append(box)
+    const scrollSubscription = terminal.onScroll(hide)
+    container.addEventListener("mousedown", hide)
+    return () => {
+      hide()
+      scrollSubscription.dispose()
+      container.removeEventListener("mousedown", hide)
+      box.remove()
+    }
+  }
+
+  return { mount, show, hide }
+}
+
+function activateLink(terminal: Terminal, event: MouseEvent, rawUrl: string, hideTooltip: () => void) {
+  if (event.button !== 0 || terminal.hasSelection()) return
+  const safeUrl = parseSafeExternalUrl(rawUrl)
+  if (safeUrl === null) return
+  hideTooltip()
+  void openExternalUrl(safeUrl).catch(() => {})
 }
 
 /** Windows' build number, for xterm.js to read the pseudo-console's output right (from `app_info`). */
@@ -74,6 +156,7 @@ function monospaceFont(): string {
 function create(run: RunId): RunTerminal {
   const element = document.createElement("div")
   element.className = "h-full w-full"
+  const tooltip = createLinkTooltip()
   const terminal = new Terminal({
     fontFamily: monospaceFont(),
     fontSize: FONT_SIZE,
@@ -81,11 +164,46 @@ function create(run: RunId): RunTerminal {
     allowTransparency: true,
     theme: terminalTheme(),
     windowsPty: { backend: "conpty", buildNumber: windowsBuild },
+    linkHandler: {
+      // Allow non-HTTP OSC 8 schemes to reach our validator so mailto: works while unsafe schemes remain blocked.
+      allowNonHttpProtocols: true,
+      activate: (event, text) => activateLink(terminal, event, text, tooltip.hide),
+      hover: (event, text) => {
+        const safeUrl = parseSafeExternalUrl(text)
+        if (safeUrl !== null) tooltip.show(event, safeUrl)
+        else tooltip.hide()
+      },
+      leave: () => tooltip.hide(),
+    },
   })
   const fit = new FitAddon()
   const search = new SearchAddon()
   terminal.loadAddon(fit)
   terminal.loadAddon(search)
+  const linkProviderDisposable = terminal.registerLinkProvider({
+    provideLinks: (bufferLineNumber, callback) => {
+      const detected = findWebLinksOnLine(terminal.buffer.active, bufferLineNumber, terminal.cols)
+      if (detected.length === 0) {
+        callback(undefined)
+        return
+      }
+      callback(
+        detected.map((link) => ({
+          range: link.range,
+          text: link.text,
+          decorations: { underline: true, pointerCursor: true },
+          activate: (event, text) => activateLink(terminal, event, text, tooltip.hide),
+          hover: (event, text) => {
+            const safeUrl = parseSafeExternalUrl(text)
+            if (safeUrl !== null) tooltip.show(event, safeUrl)
+            else tooltip.hide()
+          },
+          leave: () => tooltip.hide(),
+          dispose: () => tooltip.hide(),
+        })),
+      )
+    },
+  })
   terminal.onData((text) => void writeRun(run, text))
   terminal.attachCustomKeyEventHandler((event) => keepsKey(event, terminal))
   const entry: RunTerminal = {
@@ -99,6 +217,16 @@ function create(run: RunId): RunTerminal {
     columns: 0,
     rows: 0,
     resizeTimer: undefined,
+    cleanupLinks: undefined,
+    mountLinks: () => {
+      const container = terminal.element
+      if (!container) return
+      const unmountTooltip = tooltip.mount(container, terminal)
+      entry.cleanupLinks = () => {
+        linkProviderDisposable.dispose()
+        unmountTooltip()
+      }
+    },
   }
   runTerminals.set(run, entry)
   return entry
@@ -154,6 +282,7 @@ export function showTerminal(run: RunId, host: HTMLElement) {
   entry.element.hidden = false
   if (!entry.opened) {
     entry.terminal.open(entry.element)
+    entry.mountLinks()
     drawOnGpu(entry.terminal)
     entry.opened = true
   }
@@ -199,6 +328,8 @@ export function disposeTerminal(run: RunId) {
   const entry = runTerminals.get(run)
   if (!entry) return
   window.clearTimeout(entry.resizeTimer)
+  entry.cleanupLinks?.()
+  entry.cleanupLinks = undefined
   entry.terminal.dispose()
   entry.element.remove()
   runTerminals.delete(run)

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "clickable-web-and-osc-8-links-in-terminals",
+  "title": "Clickable Web and OSC 8 Links in Terminals",
+  "steps": "1. Open Terminal Control Center (dev or installed build) and run a command that prints a plain URL with trailing punctuation, a URL containing balanced parentheses (e.g. Wikipedia), and a URL long enough to wrap across at least two terminal lines.\n2. Hover each URL and confirm the underline, pointer cursor, and TCC-styled floating tooltip (`Open Link`, exact destination URL without trailing prose punctuation, `Click to open.`).\n3. Left-click one of the plain URLs and confirm it opens in your default browser; also confirm the tooltip hides when clicking or scrolling.\n4. Drag to select text across a URL, right-click it, and middle-click it; confirm none of those actions open the browser.\n5. Print an OSC 8 hyperlink with different label text and target URL (for example in PowerShell: ``Write-Host \"`e]8;;https://example.com`e\\Example Site`e]8;;`e\\\"``), plus a `mailto:` link and a blocked scheme such as `javascript:alert(1)` or `file:///C:/Windows/win.ini`.\n6. Hover and left-click each OSC 8 link: confirm `https://example.com` reveals the target URL and opens, `mailto:` opens the mail handler (or attempts to), and the unsafe schemes show no tooltip and do not open.\n7. Check tooltip positioning near the top and right edges of the window and confirm it stays readable in both Light and Dark themes.",
+  "expected": "- Plain `http://` and `https://` URLs (including URLs wrapped across terminal lines) show an underline, pointer cursor, and themed floating tooltip (`Open Link`, target URL, `Click to open.`) on hover.\n- Balanced parentheses in URLs stay clickable while trailing prose punctuation (`.`, `,`, `;`, quotes, unbalanced `)`) is excluded from the link.\n- OSC 8 hyperlinks (`http:`, `https:`, `mailto:`) show the resolved destination URL in the hover tooltip and open on left-click.\n- Unsafe schemes (`javascript:`, `file:`, `data:`, etc.) show no tooltip and do nothing when clicked.\n- Dragging to select text over a link, right-clicking, or middle-clicking does not open the URL.\n- Scrolling or clicking hides the tooltip cleanly without breaking WebGL terminal rendering or mouse input.",
+  "tasks": [
+    "TCC-023"
+  ],
+  "runs": [
+    {
+      "id": "fc6e4f9a-c611-4b62-b0a2-61be51a8d4aa",
+      "result": "partial",
+      "evidence": "Scripts\\Check.cmd exited 0 (v0.1.16): cargo fmt --check and Clippy passed; tcc-core 240 passed / 0 failed / 1 ignored; tcc_lib 5 passed / 0 failed; tsc -b passed; ESLint (--max-warnings 0) passed; Vitest 10 test files / 79 tests passed (including 9 tests in src/terminalLinks.test.ts). Live WebGL link hover decoration, tooltip placement, browser/mailto opening, and OSC 8 rendering require human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T02:52:44Z"
+    }
+  ],
+  "created_at": "2026-12-25T02:52:44Z",
+  "updated_at": "2026-12-25T02:52:44Z"
+}

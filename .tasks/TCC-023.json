@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "TCC-023",
+  "aliases": [],
+  "title": "Clickable Web and OSC 8 Links in Terminals",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "1f5b45a1-134c-4c9c-80d9-3b42b65696c4",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Link Scope**: Detect **web URLs (`http://`, `https://`)** in terminal output (handling URLs wrapped across terminal lines and trimming trailing punctuation like `.`, `,`, `;`, quotes, and unbalanced `)`/`]` while preserving balanced parentheses) **and OSC 8 terminal hyperlinks** (`Terminal` `linkHandler`, used by `cargo`, `gh`, `pwsh`, etc.). Local file/folder paths are out of scope.\n2. **Activation Gesture**: **Plain left-click** opens the link immediately in the system default handler (via `src/api.ts` → `@tauri-apps/plugin-opener` `openUrl`), guarded so dragging to select text (`terminal.hasSelection()`) or non-primary mouse buttons never trigger navigation.\n3. **Hover Feedback & Tooltip**: Hovering a link shows an **underline + pointer cursor** (`decorations: { underline: true, pointerCursor: true }`) plus a **TCC-styled floating tooltip** (rendered inside `Terminal.element` with the `xterm-hover` class so xterm.js mouse handling stays intact, styled with `--color-tooltip` / `--color-on-tooltip` / `--color-on-tooltip-soft`, never a native `title`). The tooltip shows the action hint (e.g. `Open Link` / `Click to open`) and reveals the resolved target URL (especially important for OSC 8 links whose visible label differs from their destination).\n4. **Scheme Safety**: Enforce a shared safe-scheme allowlist (`http:`, `https:`, `mailto:`) across both detected plain-text URLs and OSC 8 hyperlinks, blocking `javascript:`, `file:`, and arbitrary shell schemes.\n\n**Current state**:\n- `terminal-control-center/src/terminals.ts` creates `@xterm/xterm` v6.0.0 terminals with `FitAddon`, `SearchAddon`, and `WebglAddon`, with no `linkHandler` or `registerLinkProvider`.\n- `@tauri-apps/plugin-opener` v2 is already installed in `package.json`, initialized in `src-tauri/src/lib.rs`, and permitted via `opener:default` in `src-tauri/capabilities/default.json` (no Rust command changes needed; expose a thin `openExternalUrl` helper in `src/api.ts`).\n\n**Assumed, not discussed**:\n- Implement a small pure helper module (e.g. `src/terminalLinks.ts`) for wrapped-line URL scanning, punctuation trimming, and scheme validation so it can be thoroughly unit-tested with Vitest without adding an external addon dependency (or wrap `@xterm/addon-web-links` if preferred, provided wrapped lines, trailing punctuation, hover tooltip, and drag-selection guard all work cleanly under WebGL).\n- Keep UI tooltip strings in `src/strings.ts` (Title Case labels, sentence case hints, zero raw colors).\n- Update `DESIGN.md` (Terminal Panel section) and `FEATURES.md`, and add a manual Koma check verifying live click + OSC 8 + hover tooltip rendering under WebGL.\n\n**Effort (`s`)**: Pure frontend addition (`src/api.ts`, `src/terminalLinks.ts` + tests, `src/terminals.ts` wiring, `src/strings.ts`, and docs); Tauri opener plugin and capability are already configured.",
+      "created_at": "2026-12-25T02:44:55Z",
+      "updated_at": "2026-12-25T02:44:55Z"
+    },
+    {
+      "id": "822de312-70d5-467c-8152-a972c65db4a8",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Exposed `openExternalUrl(url)` in `terminal-control-center/src/api.ts` using `@tauri-apps/plugin-opener` `openUrl` (with `window.open` fallback outside Tauri).\n  - Added pure, DOM-free `terminal-control-center/src/terminalLinks.ts` providing `parseSafeExternalUrl` / `isSafeExternalUrl` (`http:`, `https:`, `mailto:` allowlist, control-character and dot-only hostname rejection), `trimTrailingUrlPunctuation` (strips trailing prose punctuation while keeping balanced `()`/`[]`/`{}`), and `findWebLinksOnLine` (joins soft-wrapped lines up to 20 rows each way and maps wide-character/surrogate-pair columns accurately to 1-based inclusive xterm.js ranges).\n  - Added `terminal-control-center/src/terminalLinks.test.ts` covering scheme safety, punctuation trimming, wrapped 2- and 3-line URLs, non-wrapped boundaries, wide/emoji column mapping, and malformed/unsafe URLs.\n  - Added `strings.runs.openLink` (`Open Link`) and `strings.runs.clickToOpen` (`Click to open.`) in `terminal-control-center/src/strings.ts`.\n  - Wired `linkHandler` (with `allowNonHttpProtocols: true` gated by `parseSafeExternalUrl`), a custom `ILinkProvider` (`underline: true, pointerCursor: true`), left-click + `hasSelection()` guards, and a themed floating `xterm-hover` tooltip mounted inside `terminal.element` (cleaned up on scroll, mousedown, and dispose) in `terminal-control-center/src/terminals.ts`.\n  - Updated `DESIGN.md`, `FEATURES.md`, and `AGENTS.md`, and bumped patch version `0.1.15 → 0.1.16` in `package.json`, `package-lock.json`, and `Cargo.toml`.\n- **Verification**:\n  - `Scripts\\Check.cmd` exited `0`: `cargo fmt --check` and Clippy passed; `tcc-core` 240 passed / 0 failed / 1 ignored; `tcc_lib` 5 passed / 0 failed; `tsc -b` passed; ESLint (`--max-warnings 0`) passed; Vitest 10 test files / 79 tests passed (9 in `terminalLinks.test.ts`).\n  - Manual check `clickable-web-and-osc-8-links-in-terminals` created (`partial` agent run) for human verification of live WebGL hover decoration, tooltip positioning, browser/`mailto:` launch, and OSC 8 rendering.\n- **Decided autonomously**:\n  - Passed `terminal` into `tooltip.mount(container, terminal)` to avoid a circular `let` variable and keep `prefer-const` clean without suppression.\n  - Used a `charCodeAt` helper instead of a control-character regex literal to satisfy ESLint cleanly.\n  - Rejected dot-only hostnames (for example `https://.`) in `parseSafeExternalUrl` because WHATWG `URL` otherwise accepts them.",
+      "created_at": "2026-12-25T02:53:07Z",
+      "updated_at": "2026-12-25T02:53:07Z"
+    }
+  ],
+  "effort": "s",
+  "template": "feature",
+  "review_since": "2026-12-25T02:53:07Z",
+  "changelog_entry": "**Clickable Terminal Links** - Made web URLs (including wrapped lines) and OSC 8 terminal hyperlinks clickable with a hover tooltip showing the destination URL, guarded against drag selection and unsafe schemes.",
+  "created_at": "2026-12-25T02:39:53Z",
+  "updated_at": "2026-12-25T02:53:07Z",
+  "closed_at": null
+}

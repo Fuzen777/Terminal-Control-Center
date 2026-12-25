@@ -45,6 +45,8 @@ export const strings = {
     previousMatch: "Previous Match",
     nextMatch: "Next Match",
     closeFind: "Close Find",
+    openLink: "Open Link",
+    clickToOpen: "Click to open.",
     running: "Running",
     succeeded: "Succeeded",
     failed: (exitCode: number | null) => (exitCode === null ? "Failed" : `Failed with Exit Code ${exitCode}`),

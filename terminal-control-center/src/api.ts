@@ -2,6 +2,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { getCurrentWindow } from "@tauri-apps/api/window"
 import { open as openDialog } from "@tauri-apps/plugin-dialog"
+import { openUrl } from "@tauri-apps/plugin-opener"
 import type { AppInfo } from "./bindings/AppInfo"
 import type { AppearanceSettings } from "./bindings/AppearanceSettings"
 import type { ArgumentPreset } from "./bindings/ArgumentPreset"
@@ -79,6 +80,15 @@ export function getAppInfo(): Promise<AppInfo> {
 export async function openDataFolder(): Promise<void> {
   if (!isTauri()) return
   await invoke("open_data_folder")
+}
+
+/** Opens an external web or mailto link in the system's default handler. */
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!isTauri()) {
+    window.open(url, "_blank", "noopener,noreferrer")
+    return
+  }
+  await openUrl(url)
 }
 
 /** The window starts hidden (tauri.conf.json); the UI shows it once its first frame is painted. */
