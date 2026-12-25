@@ -35,6 +35,11 @@
   --color-accent-fill: light-dark(#155dfc, #155dfc);
   --color-accent-fill-hover: light-dark(#1447e6, #2b7fff);
   --color-on-accent: light-dark(#ffffff, #ffffff);
+  /* Subtle accent tint for active filter triggers, include chips, and ToggleButton (Show Hidden):
+     derives from --color-accent so every preset and custom OKLCH accent works in both themes. */
+  --color-accent-tint: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --color-accent-tint-hover: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --color-accent-tint-border: color-mix(in srgb, var(--color-accent) 45%, transparent);
   /* Destructive, for text and icons: an error under a field, a destructive menu item, an error message's icon */
   --color-danger: light-dark(#b3261e, #f87171);
   /* Filled destructive, under text-on-danger: the danger button */

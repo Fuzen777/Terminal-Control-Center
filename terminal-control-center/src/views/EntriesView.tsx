@@ -64,7 +64,8 @@ import { SetupSteps } from "../components/SetupSteps"
 import { StatusMessage } from "../components/StatusMessage"
 import type { CommandToEdit } from "../components/CommandDialog"
 import { AssignVirtualFoldersDialog } from "../components/VirtualFolderDialog"
-import { SegmentedControl, ToggleButton, ToggleGroup } from "../components/SegmentedControl"
+import { SegmentedControl, ToggleButton } from "../components/SegmentedControl"
+import { ActiveTypeChips, TypeFilterDropdown, type TypeOption } from "../components/TypeFilterDropdown"
 import {
   describeConfigError,
   describeEntryError,
@@ -73,36 +74,24 @@ import {
   type ErrorDescription,
 } from "../errors"
 import { entriesIn, entryId, type Place } from "../places"
-import { canRun, providerLabel, providerOrder, runLabel } from "../providers"
+import { canRun, providerOrder, runLabel } from "../providers"
 import { entryTitle, searchEntries } from "../search"
 import { compareFor, entrySorts, readSort, saveSort, type EntrySort } from "../sort"
 import { strings } from "../strings"
+import {
+  EMPTY_TYPE_FILTERS,
+  isTypeFiltered,
+  matchesTypeFilter,
+  readTypeFilters,
+  saveTypeFilters,
+  type TypeFilters,
+} from "../typeFilters"
 import { useOfferToast } from "../undo"
 import { useNow } from "../useNow"
 import { useRunsSettings } from "../useRunsSettings"
 
-/** Where the types the user filtered out are remembered, per window. */
-const HIDDEN_TYPES_KEY = "tcc.hiddenTypes"
-
 /** How often the rows' "3 min ago" is brought up to date. */
 const TIME_AGO_INTERVAL_MS = 30_000
-
-function readHiddenTypes(): Set<ProviderId> {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(HIDDEN_TYPES_KEY) ?? "[]")
-    return new Set(Array.isArray(stored) ? (stored as ProviderId[]) : [])
-  } catch {
-    return new Set()
-  }
-}
-
-function saveHiddenTypes(hidden: ReadonlySet<ProviderId>) {
-  try {
-    localStorage.setItem(HIDDEN_TYPES_KEY, JSON.stringify([...hidden]))
-  } catch {
-    // Not remembered: the filters still work until the window reloads.
-  }
-}
 
 
 /** The DOM id of an entry's row, which the list names as its selected option. */
@@ -173,7 +162,7 @@ export function EntriesView({
   const queryClient = useQueryClient()
   const offerToast = useOfferToast()
   const now = useNow(TIME_AGO_INTERVAL_MS)
-  const [hiddenTypes, setHiddenTypes] = useState(readHiddenTypes)
+  const [typeFilters, setTypeFilters] = useState<TypeFilters>(readTypeFilters)
   const [sort, setSort] = useState<EntrySort>(readSort)
   const [rescanning, setRescanning] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -211,12 +200,6 @@ export function EntriesView({
   const showsExistingRun = (entry: Entry) =>
     runningRunByEntry.has(entryId(entry.key)) && (entry.provider === "registry" || alreadyRunning === "focusExisting")
 
-  // Every type any entry has, so a filter doesn't vanish when the place changes.
-  const types = useMemo(() => {
-    const present = new Set(index.entries.map((entry) => entry.provider))
-    return providerOrder.filter((type) => present.has(type))
-  }, [index.entries])
-
   const visible = useMemo(
     () => (showHidden ? index.entries : index.entries.filter((entry) => !entry.hidden)),
     [showHidden, index.entries],
@@ -225,10 +208,30 @@ export function EntriesView({
     () => (searching ? visible : entriesIn(place, visible, running, virtualFolders)),
     [searching, visible, place, running, virtualFolders],
   )
-  const shown = useMemo(
-    () => searchEntries(inPlace, query, compareFor(sort)).filter((entry: Entry) => !hiddenTypes.has(entry.provider)),
-    [inPlace, query, sort, hiddenTypes],
+  const matchingSearch = useMemo(
+    () => searchEntries(inPlace, query, compareFor(sort)),
+    [inPlace, query, sort],
   )
+  const shown = useMemo(
+    () => matchingSearch.filter((entry: Entry) => matchesTypeFilter(entry.provider, typeFilters)),
+    [matchingSearch, typeFilters],
+  )
+  // Every type any entry has (plus any active include/exclude so it stays clearable), with counts matching search/place.
+  const typeOptions = useMemo<TypeOption[]>(() => {
+    const present = new Set<ProviderId>([
+      ...index.entries.map((entry) => entry.provider),
+      ...typeFilters.include,
+      ...typeFilters.exclude,
+    ])
+    const counts = new Map<ProviderId, number>()
+    for (const entry of matchingSearch) {
+      counts.set(entry.provider, (counts.get(entry.provider) ?? 0) + 1)
+    }
+    return providerOrder
+      .filter((type) => present.has(type))
+      .map((type) => ({ type, count: counts.get(type) ?? 0 }))
+  }, [index.entries, matchingSearch, typeFilters])
+  const showTypeFilter = typeOptions.length > 1 || isTypeFiltered(typeFilters)
   const selected = shown.find((entry) => entryId(entry.key) === selectedId) ?? null
 
   // A new search selects its top hit, so Enter runs it.
@@ -495,18 +498,14 @@ export function EntriesView({
     event.stopPropagation()
   }
 
-  const setTypeShown = (type: ProviderId, visible: boolean) => {
-    const next = new Set(hiddenTypes)
-    if (visible) next.delete(type)
-    else next.add(type)
-    setHiddenTypes(next)
-    saveHiddenTypes(next)
+  const updateTypeFilters = (next: TypeFilters) => {
+    setTypeFilters(next)
+    saveTypeFilters(next)
   }
 
   const clearFilters = () => {
     onQueryChange("")
-    setHiddenTypes(new Set())
-    saveHiddenTypes(new Set())
+    updateTypeFilters(EMPTY_TYPE_FILTERS)
   }
 
   const chooseSort = (next: EntrySort) => {
@@ -544,17 +543,16 @@ export function EntriesView({
           className="h-7 w-60 pl-8 text-xs"
         />
       </div>
-      {types.length > 1 && (
-        <ToggleGroup
-          label={strings.entries.types}
-          options={types.map((type) => ({
-            value: type,
-            label: providerLabel(type),
-            hint: strings.entries.showType(providerLabel(type)),
-          }))}
-          pressed={new Set(types.filter((type) => !hiddenTypes.has(type)))}
-          onChange={setTypeShown}
-        />
+      {showTypeFilter && (
+        <>
+          <TypeFilterDropdown
+            options={typeOptions}
+            totalCount={matchingSearch.length}
+            filters={typeFilters}
+            onChange={updateTypeFilters}
+          />
+          <ActiveTypeChips filters={typeFilters} onChange={updateTypeFilters} />
+        </>
       )}
       <ToggleButton label={strings.entries.showHidden} pressed={showHidden} onChange={setShowHidden} />
       {roots.length > 0 && (

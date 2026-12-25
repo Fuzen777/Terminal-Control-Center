@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "compact-types-filter-popover-and-active-chips",
+  "title": "Compact Types Filter Popover and Active Chips",
+  "steps": "1. Open the entry list with multiple script types present and check the toolbar at both wide and narrow window widths (confirm the compact `Types` button sits beside Search and Show Hidden without crowding).\n2. Open `Types`: confirm `All` is checked at the top and each script type shows its icon and tabular entry count; left-click a type to include it (filled accent check, inline accent-tinted chip, trigger shows count badge + subtle accent tint), right-click another type to Solo it, and press `Escape` (popover closes without hiding the window).\n3. Right-click an active chip to flip it to exclude (dashed border, muted strikethrough, `Minus` icon in popover), middle-click or click `×` on a chip to remove it, and right-click the `Types` trigger to clear all filters.\n4. Toggle Show Hidden and switch Light/Dark themes and preset + Custom accent colors to confirm subtle accent-tint legibility, and verify filter choices persist across a restart.",
+  "expected": "Popover stays inside the window, every mouse/keyboard gesture (left/right/middle click, Solo, flip, Escape, Clear Filters) behaves as described, active Types trigger, include chips, and Show Hidden share the subtle accent-tint look across all accents and themes, excluded chips show dashed strikethrough styling, and filters survive restart.",
+  "tasks": [
+    "TCC-022"
+  ],
+  "runs": [
+    {
+      "id": "cfefc71e-c4ca-40f1-a91b-a70a061e4f5a",
+      "result": "partial",
+      "evidence": "Scripts\\Check.cmd exited 0 (cargo fmt --all --check, Clippy -D warnings, cargo test --workspace: 240 tcc-core passed / 1 ignored, 5 tcc_lib passed; tsc -b, ESLint --max-warnings 0, Vitest: 9 files / 70 tests passed incl. 10 tests in typeFilters.test.ts). Verified `npm run build` emits `bg-accent-tint`, `bg-accent-tint-hover`, `hover:bg-accent-tint-hover`, and `border-accent-tint-border` via `color-mix`. Visual layout, accent-tint contrast across Light/Dark/Custom accents, and live pointer gestures require human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T02:40:05Z"
+    }
+  ],
+  "created_at": "2026-12-25T02:40:05Z",
+  "updated_at": "2026-12-25T02:40:05Z"
+}

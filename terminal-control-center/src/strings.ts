@@ -168,7 +168,18 @@ export const strings = {
     searchPlaceholder: "Search Entries…",
     /** The type filters, as screen readers name them. */
     types: "Types",
-    showType: (type: string) => `Show ${type}`,
+    typeFilters: {
+      all: "All",
+      clear: "Clear",
+      allTypes: "All types",
+      selectedCount: (count: number) => `${count} selected`,
+      excludedCount: (count: number) => `${count} excluded`,
+      selectedAndExcluded: (selected: number, excluded: number) => `${selected} selected · ${excluded} excluded`,
+      triggerHint: "Filter by script type.",
+      triggerClearHint: "Right-click to clear type filters.",
+      chipHint: "Right-click to switch include or exclude. Middle-click to remove.",
+      removeFilter: (type: string) => `Remove ${type} Filter`,
+    },
     rescan: "Scan Folders Again",
     scanning: {
       title: "Scanning Folders",

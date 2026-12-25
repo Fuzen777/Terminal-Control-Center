@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "id": "TCC-022",
+  "aliases": [],
+  "title": "Replace Type Filter Bar with Compact Types Popover",
+  "description": "",
+  "type": "improvement",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "23d0d65e-3b43-4b8a-b392-b0985241cc1c",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Layout (Option 3 — Kotodama-style Compact Popover)**: Replace `ToggleGroup` in `EntriesView` with a single **Types** multi-select filter popover button (`Types` + count badge counting active includes + excludes when filtered) that opens an anchored checklist popover showing each script type (present across `index.entries`) and its tabular entry count. Render active filter chips inline beside the trigger only when filtered, wrapping cleanly on narrow windows.\n2. **Active Visual Treatment (Subtle Accent Tint)**: Introduce subtle accent-tint tokens in `src/index.css` (e.g. `color-mix(in srgb, var(--color-accent) 14%, transparent)` fill, `color-mix(in srgb, var(--color-accent) 45%, transparent)` border, `--color-accent` text/icon — or matching `light-dark(...)` / CSS variables so all preset accents and custom accents work automatically). Use this treatment for:\n   - Active **Types** popover trigger (when filtered)\n   - Active **include** filter chips\n   - Active **Show Hidden** (`ToggleButton`)\n   Excluded filter chips use a dashed border, transparent fill, muted text, and strikethrough label (matching Kotodama's `ActiveFilterChip`). Single-select `SegmentedControl` controls (Sort, Theme, Backdrop, Run Mode, etc.) keep their current styling.\n3. **Controls (Same as Kotodama + `All` Entry)**:\n   - **Trigger button (`Types`)**: Left-click toggles the popover; **right-click** clears all type filters immediately without changing open/closed state (no-op when unfiltered).\n   - **Popover checklist**:\n     - **`All` row at the top**: resets the type filter (shows checked when neither include nor exclude is set).\n     - **Left-click a type row**: tri-state toggle matching Kotodama's `MultiFilterDropdown` (`excluded → off`, `included → off`, `unselected → include`).\n     - **Right-click (`RMB`) a type row**: **Solo** — replaces the include set with just that one type (leaving excludes untouched, matching Kotodama's `soloItem`).\n     - **Checkbox states**: included = filled accent check; excluded = dashed box with `Minus` icon and strikethrough label; unselected = empty box.\n     - **Footer**: shows selection summary (e.g. `N selected`, `N excluded`, or `N selected · M excluded`) and a **Clear** button.\n     - **Keyboard**: `Escape` closes the popover without hiding the window.\n   - **Active filter chips** (when filtered):\n     - Left-click `×` (or **middle-click** anywhere on the chip) removes that filter.\n     - **Right-click** flips that type between **include** and **exclude** (matching Kotodama's `ActiveFilterChip`).\n4. **Filter Evaluation**: A type is shown when it is not in `exclude`, and (if `include` is non-empty) it is in `include`. Clear Filters on the empty state clears search, `include`, and `exclude`.\n\n**Current state**:\n- `terminal-control-center/src/components/SegmentedControl.tsx` (`ToggleGroup`, lines 114–133) puts all type toggles in one zero-gap `inline-flex` tray with solid `bg-accent-fill` on every pressed item; `EntriesView.tsx` (lines 547–560) is its only consumer and defaults every present type to ON via `hiddenTypes` (`localStorage` key `tcc.hiddenTypes`).\n- Reference implementations in Kotodama:\n  - `Apps/Kotodama/kotodama/frontend/src/components/MultiFilterDropdown.tsx` (`toggleItem`, `soloItem`, trigger right-click clear, tri-state checkbox, footer count + `Clear`).\n  - `Apps/Kotodama/kotodama/frontend/src/components/ActiveFilterChip.tsx` (`onRemove` on `×`/middle-click, `onToggleDirection` on right-click, dashed + strikethrough exclude style).\n- Interactive comparison mockup viewed during grilling: `tcc-022-filter-mockups.html`.\n\n**Assumed, not discussed**:\n- Persist `{ include: ProviderId[], exclude: ProviderId[] }` in `localStorage` (new key, e.g. `tcc.typeFilters`), migrating any legacy `tcc.hiddenTypes` array into `exclude` once on read so existing hidden preferences aren't lost.\n- Keep popover anchored inside the viewport (reuse existing positioning logic or flip/clamp cleanly) and dismiss on outside click or `Escape`.\n- Keep all labels/tooltips in `src/strings.ts` (Title Case labels, sentence case tooltips, zero raw colors), and update `DESIGN.md` and `FEATURES.md`.\n- Remove unused `ToggleGroup` from `SegmentedControl.tsx` if nothing else references it, and add unit tests for the pure tri-state/solo/flip/migration filter helpers.\n\n**Effort (`m`)**: New `TypeFilterDropdown` + active filter chip component, accent-tint CSS tokens (supporting all presets + custom OKLCH accent), `EntriesView` integration + `localStorage` migration, `strings.ts`, docs, and unit tests.",
+      "created_at": "2026-12-25T02:25:53Z",
+      "updated_at": "2026-12-25T02:25:53Z"
+    },
+    {
+      "id": "4c7525a0-4644-44af-894d-82dcf249f8f2",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Added `--color-accent-tint`, `--color-accent-tint-hover`, and `--color-accent-tint-border` (`color-mix` from `--color-accent`) in `src/index.css` so preset and custom OKLCH accents work cleanly in both Light and Dark themes.\n  - Added pure filter state module `src/typeFilters.ts` (and `src/typeFilters.test.ts`, 10 tests) supporting `include` / `exclude`, tri-state toggle, right-click Solo, flip direction, remove, normalization, persistence under `tcc.typeFilters`, and one-time migration from legacy `tcc.hiddenTypes`.\n  - Created `src/components/TypeFilterDropdown.tsx` exporting `TypeFilterDropdown` (compact trigger + count badge, right-click clear, portaled viewport-clamped popover with `All`, tri-state checkboxes, icons, tabular counts, right-click Solo, `Escape` dismissal, footer summary + Clear) and `ActiveTypeChips` (include chips subtly accent-tinted, exclude chips dashed with strikethrough, right-click flip, `×` or middle-click remove).\n  - Updated `ToggleButton` in `src/components/SegmentedControl.tsx` to match the subtle accent-tint active treatment and `h-7` trigger height, and removed unused `ToggleGroup`.\n  - Integrated into `src/views/EntriesView.tsx` and `src/strings.ts` (removed unused `showType`), updated `DESIGN.md`, `FEATURES.md`, and `AGENTS.md`, and bumped patch version to `0.1.15`.\n- **Verification**:\n  - `Scripts\\Check.cmd` exited 0 (`cargo fmt --all --check`, Clippy `-D warnings`, `cargo test --workspace`: 240 `tcc-core` passed / 1 ignored, 5 `tcc_lib` passed; `tsc -b`, ESLint `--max-warnings 0`, Vitest: 9 files / 70 tests passed).\n  - Verified `npm run build` emits `bg-accent-tint`, `bg-accent-tint-hover`, `hover:bg-accent-tint-hover`, and `border-accent-tint-border`.\n  - Created manual Koma check `compact-types-filter-popover-and-active-chips` (partial agent run recorded).\n- **Decided autonomously**:\n  - `soloTypeFilter` clears `type` from `exclude` if it was excluded (while keeping all other excludes untouched) to avoid a self-contradictory state.\n  - Included any active `include`/`exclude` type in `typeOptions` even if it has zero entries in the current place/search so active filters stay visible and clearable.",
+      "created_at": "2026-12-25T02:40:14Z",
+      "updated_at": "2026-12-25T02:40:14Z"
+    }
+  ],
+  "effort": "m",
+  "template": "improvement",
+  "review_since": "2026-12-25T02:40:14Z",
+  "changelog_entry": "**Types Filter Popover** - Replaced the wide type toggle bar with a compact Types multi-select popover (with All, entry counts, right-click Solo, and inline include/exclude filter chips) and refined active filter and Show Hidden highlights with a subtle accent tint.",
+  "files": [
+    {
+      "path": ".tasks/files/TCC-022/Screenshot 2026-12-25 024211.png"
+    }
+  ],
+  "created_at": "2026-12-25T01:42:12Z",
+  "updated_at": "2026-12-25T02:40:14Z",
+  "closed_at": null
+}
