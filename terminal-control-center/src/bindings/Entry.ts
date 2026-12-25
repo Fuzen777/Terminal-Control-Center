@@ -31,7 +31,12 @@ summary: string, description: string, mode: RunMode,
 /**
  * Whether Run asks to be pressed again: its config's `confirm`, or `configure::confirm_by_default`.
  */
-confirm: boolean, favorite: boolean, hidden: boolean, presets: Array<ArgumentPreset>, 
+confirm: boolean, 
+/**
+ * Whether this entry runs indefinitely (closes without tab confirmation): its config's `ongoing`, history
+ * learning, or `configure::ongoing_by_default`.
+ */
+ongoing: boolean, favorite: boolean, hidden: boolean, presets: Array<ArgumentPreset>, 
 /**
  * Its settings as its root's config writes them, for the details panel's fields.
  */

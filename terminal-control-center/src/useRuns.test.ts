@@ -19,6 +19,7 @@ function makeRun(id: number, state: RunInfo["state"] = "succeeded"): RunInfo {
     endedAt: state === "running" ? null : 1000,
     exitCode: state === "succeeded" ? 0 : null,
     elevated: false,
+    ongoing: false,
   }
 }
 

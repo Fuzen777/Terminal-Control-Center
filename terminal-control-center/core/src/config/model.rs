@@ -40,6 +40,7 @@ pub struct EntrySettings {
     /// The program a PowerShell script runs with, in place of `pwsh`.
     pub interpreter: Option<String>,
     pub confirm: Option<bool>,
+    pub ongoing: Option<bool>,
     pub presets: Vec<ArgumentPreset>,
 }
 
@@ -56,6 +57,7 @@ pub struct CommandSettings {
     pub hidden: bool,
     pub mode: Option<RunMode>,
     pub confirm: Option<bool>,
+    pub ongoing: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]

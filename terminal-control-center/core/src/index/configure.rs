@@ -24,13 +24,160 @@ static ASKS_FIRST: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("(?i)deploy|publish|release|delete|remove|uninstall").expect("a valid pattern")
 });
 
+/// Commands that keep running indefinitely (dev servers, watchers, live reloaders).
+static ONGOING_COMMAND: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:^|[\s;&|()])(?:nodemon|http-server|live-server|browser-sync|uvicorn|gunicorn|ts-node-dev|(?:tauri|next|nuxt|astro|remix|svelte-kit|wrangler|gatsby|expo|hugo|jekyll)\s+(?:dev|serve|server)|(?:cargo|dotnet|tsx|tsc|jest|vitest|pytest|webpack|esbuild|rollup|parcel|tailwindcss)\b[^\r\n]*(?:\bwatch\b|\bserve\b|--watch\b)|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev|serve|watch|start|preview)\b|flask\s+run\b|python3?\s+-m\s+http\.server\b|ping\s+[^\r\n]*-t\b|--watch\b)",
+    )
+    .expect("a valid pattern")
+});
+
+static VITE_FINITE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\bvite\s+(?:build|optimize)\b").expect("a valid pattern"));
+
+static STORYBOOK_FINITE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\bstorybook\s+build\b").expect("a valid pattern"));
+
+static VITE_ANY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:^|[\s;&|()])vite(?:[\s;&|()]|$)").expect("a valid pattern")
+});
+
+static STORYBOOK_ANY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:^|[\s;&|()])storybook(?:[\s;&|()]|$)").expect("a valid pattern")
+});
+
+/// Splits `text` into lowercase ASCII word tokens on separators and camelCase boundaries.
+fn name_tokens(text: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let chars: Vec<char> = text.chars().collect();
+    for (index, &ch) in chars.iter().enumerate() {
+        if !ch.is_ascii_alphanumeric() {
+            if !current.is_empty() {
+                tokens.push(std::mem::take(&mut current));
+            }
+            continue;
+        }
+        let prev = index.checked_sub(1).map(|i| chars[i]);
+        let next = chars.get(index + 1).copied();
+        let camel_boundary = ch.is_ascii_uppercase()
+            && (prev.is_some_and(|p| p.is_ascii_lowercase() || p.is_ascii_digit())
+                || (prev.is_some_and(|p| p.is_ascii_uppercase())
+                    && next.is_some_and(|n| n.is_ascii_lowercase())));
+        if camel_boundary && !current.is_empty() {
+            tokens.push(std::mem::take(&mut current));
+        }
+        current.push(ch.to_ascii_lowercase());
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    tokens
+}
+
+fn ongoing_name(text: &str) -> bool {
+    let tokens = name_tokens(text);
+    if tokens.is_empty() {
+        return false;
+    }
+    if tokens.iter().any(|token| {
+        matches!(
+            token.as_str(),
+            "serve" | "server" | "watch" | "storybook" | "listen" | "daemon" | "monitor" | "tail"
+        )
+    }) {
+        return true;
+    }
+    let has_soft = tokens
+        .iter()
+        .any(|token| matches!(token.as_str(), "dev" | "start" | "preview" | "live"));
+    let has_finite = tokens.iter().any(|token| {
+        matches!(
+            token.as_str(),
+            "build"
+                | "check"
+                | "lint"
+                | "fmt"
+                | "format"
+                | "clean"
+                | "deploy"
+                | "publish"
+                | "release"
+                | "uninstall"
+                | "remove"
+                | "delete"
+                | "prune"
+                | "migrate"
+                | "bundle"
+                | "pack"
+                | "compile"
+                | "install"
+        )
+    });
+    has_soft && !has_finite
+}
+
+fn file_stem_of(path: &str) -> &str {
+    let file_name = path.rsplit('/').next().unwrap_or(path);
+    file_name
+        .rsplit_once('.')
+        .map_or(file_name, |(stem, _)| stem)
+}
+
+/// Whether `command` invokes a known dev server, watcher, or other ongoing process.
+pub fn ongoing_command(command: &str) -> bool {
+    let stripped = STORYBOOK_FINITE.replace_all(command, "");
+    let stripped = VITE_FINITE.replace_all(&stripped, "");
+    if VITE_ANY.is_match(&stripped) || STORYBOOK_ANY.is_match(&stripped) {
+        return true;
+    }
+    // Check non-vite/non-storybook matches against the stripped text so `vite build` never matches.
+    let without_finite = VITE_ANY.replace_all(&stripped, "");
+    let without_finite = STORYBOOK_ANY.replace_all(&without_finite, "");
+    ONGOING_COMMAND.is_match(&without_finite)
+}
+
+/// Whether any non-comment line of a script body invokes a known ongoing command.
+pub fn ongoing_script_body(text: &str) -> bool {
+    text.lines().map(str::trim).any(|line| {
+        if line.is_empty()
+            || line.starts_with('#')
+            || line.starts_with(';')
+            || line.starts_with('\'')
+            || line.starts_with("::")
+            || line.starts_with("//")
+        {
+            return false;
+        }
+        let lower = line.to_ascii_lowercase();
+        if lower == "rem" || lower.starts_with("rem ") || lower.starts_with("rem\t") {
+            return false;
+        }
+        ongoing_command(line)
+    })
+}
+
+/// Whether an entry defaults to ongoing before run-history learning or `.tcc.toml` overrides.
+pub fn ongoing_by_default(
+    provider: ProviderId,
+    name: &str,
+    path: &str,
+    body_ongoing: bool,
+    command_text: Option<&str>,
+) -> bool {
+    if provider == ProviderId::Registry {
+        return false;
+    }
+    body_ongoing
+        || ongoing_name(name)
+        || ongoing_name(file_stem_of(path))
+        || command_text.is_some_and(ongoing_command)
+}
+
 /// Whether an entry asks before running when its config doesn't say: a registry file, or a name or file stem that
 /// sounds like something hard to take back.
 pub fn confirm_by_default(provider: ProviderId, name: &str, path: &str) -> bool {
-    let file_name = path.rsplit('/').next().unwrap_or(path);
-    let stem = file_name
-        .rsplit_once('.')
-        .map_or(file_name, |(stem, _)| stem);
+    let stem = file_stem_of(path);
     provider == ProviderId::Registry || ASKS_FIRST.is_match(name) || ASKS_FIRST.is_match(stem)
 }
 
@@ -49,6 +196,14 @@ pub fn ignore_set(globs: &[String]) -> GlobSet {
 fn apply(found: &Entry, settings: Option<&EntrySettings>) -> Entry {
     let settings = settings.cloned().unwrap_or_default();
     let confirm_by_default = confirm_by_default(found.provider, &found.name, &found.key.path);
+    let command_text = (found.provider == ProviderId::Npm).then_some(found.description.as_str());
+    let ongoing_by_default = ongoing_by_default(
+        found.provider,
+        &found.name,
+        &found.key.path,
+        found.ongoing_by_default,
+        command_text,
+    );
     let mut entry = found.clone();
     if let Some(name) = settings
         .name
@@ -70,6 +225,8 @@ fn apply(found: &Entry, settings: Option<&EntrySettings>) -> Entry {
     entry.mode = settings.mode.unwrap_or(found.mode_by_default);
     entry.confirm = settings.confirm.unwrap_or(confirm_by_default);
     entry.confirm_by_default = confirm_by_default;
+    entry.ongoing = settings.ongoing.unwrap_or(ongoing_by_default);
+    entry.ongoing_by_default = ongoing_by_default;
     entry.presets = settings.presets.clone();
     entry.settings = settings;
     entry
@@ -91,6 +248,8 @@ fn command_entry(root: &Root, name: &str, command: &CommandSettings) -> Entry {
     let (project, subfolders) = command_place(&folder, root.project_depth);
     let description = command.description.clone().unwrap_or_default();
     let confirm_by_default = confirm_by_default(ProviderId::Custom, name, "");
+    let ongoing_by_default =
+        ongoing_by_default(ProviderId::Custom, name, "", false, Some(&command.run));
     Entry {
         key: EntryKey {
             root: root.id.clone(),
@@ -106,6 +265,8 @@ fn command_entry(root: &Root, name: &str, command: &CommandSettings) -> Entry {
         mode: command.mode.unwrap_or_default(),
         confirm: command.confirm.unwrap_or(confirm_by_default),
         confirm_by_default,
+        ongoing: command.ongoing.unwrap_or(ongoing_by_default),
+        ongoing_by_default,
         mode_by_default: RunMode::Terminal,
         registry_status: None,
         favorite: command.favorite,
@@ -117,6 +278,7 @@ fn command_entry(root: &Root, name: &str, command: &CommandSettings) -> Entry {
             hidden: command.hidden,
             mode: command.mode,
             confirm: command.confirm,
+            ongoing: command.ongoing,
             ..EntrySettings::default()
         },
         command: Some(CustomCommand {
@@ -250,6 +412,78 @@ mod tests {
             ProviderId::Batch,
             "Check",
             "A/Check.cmd"
+        ));
+    }
+
+    #[test]
+    fn ongoing_matches_dev_and_watch_names_with_word_boundaries() {
+        for name in ["Dev", "dev", "devServer", "test:watch", "preview", "serve"] {
+            assert!(
+                ongoing_by_default(ProviderId::Npm, name, "A/package.json", false, None),
+                "expected ongoing for {name}"
+            );
+        }
+        assert!(ongoing_by_default(
+            ProviderId::Batch,
+            "Run",
+            "A/Start-Server.cmd",
+            false,
+            None
+        ));
+        for name in [
+            "Restart Explorer",
+            "Preserve",
+            "Develop",
+            "Check",
+            "Build-Portable",
+            "build:dev",
+            "deploy-dev",
+        ] {
+            assert!(
+                !ongoing_by_default(ProviderId::Batch, name, "A/Check.cmd", false, None),
+                "did not expect ongoing for {name}"
+            );
+        }
+        assert!(!ongoing_by_default(
+            ProviderId::Registry,
+            "dev-server",
+            "A/dev.reg",
+            true,
+            Some("vite")
+        ));
+    }
+
+    #[test]
+    fn ongoing_matches_commands_and_skips_comment_lines() {
+        for cmd in [
+            "vite",
+            "vite --port 5173",
+            "vite preview",
+            "tauri dev",
+            "nodemon src/index.js",
+            "cargo watch -x test",
+            "npm run dev",
+            "dotnet watch run",
+            "python -m http.server 8080",
+            "ping -t 127.0.0.1",
+            "vitest --watch",
+        ] {
+            assert!(ongoing_command(cmd), "expected ongoing command: {cmd}");
+        }
+        for cmd in [
+            "vite build",
+            "vite optimize",
+            "storybook build",
+            "vitest run",
+            "cargo test",
+        ] {
+            assert!(!ongoing_command(cmd), "expected finite command: {cmd}");
+        }
+        assert!(!ongoing_script_body(
+            "# Runs vite dev later\nrem tauri dev\necho done\n"
+        ));
+        assert!(ongoing_script_body(
+            "@echo off\nrem Starts the app\ncall npm run dev\n"
         ));
     }
 

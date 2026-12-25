@@ -103,6 +103,13 @@ export function EntrySettingsForm({ entry, onChange }: EntrySettingsFormProps) {
           checked={entry.confirm}
           onChange={(on) => onChange({ kind: "confirm", value: on })}
         />
+        <Tooltip label={strings.entrySettings.ongoingHint}>
+          <Checkbox
+            label={strings.entrySettings.ongoing}
+            checked={entry.ongoing}
+            onChange={(on) => onChange({ kind: "ongoing", value: on })}
+          />
+        </Tooltip>
         <Checkbox
           label={strings.entrySettings.hidden}
           checked={entry.hidden}

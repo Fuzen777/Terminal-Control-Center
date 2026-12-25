@@ -91,6 +91,8 @@ pub struct RunInfo {
     pub exit_code: Option<u32>,
     /// Whether it runs as an administrator, through `sudo`.
     pub elevated: bool,
+    /// Snapshot of whether the entry is ongoing (closing its running tab skips confirmation).
+    pub ongoing: bool,
 }
 
 /// A terminal's size in character cells.
@@ -152,6 +154,8 @@ pub struct StartOptions {
     pub hook: Option<Arc<dyn RunHook>>,
     /// Shown on the run: its program is `sudo`.
     pub elevated: bool,
+    /// Snapshot of whether the run closes without confirmation while running.
+    pub ongoing: bool,
 }
 
 /// Milliseconds since 1970 (UTC).

@@ -13,4 +13,4 @@ folder: string | null, mode: RunMode | null,
 /**
  * The program a PowerShell script runs with, in place of `pwsh`.
  */
-interpreter: string | null, confirm: boolean | null, presets: Array<ArgumentPreset>, };
+interpreter: string | null, confirm: boolean | null, ongoing: boolean | null, presets: Array<ArgumentPreset>, };

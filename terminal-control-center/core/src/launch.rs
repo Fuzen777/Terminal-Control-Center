@@ -214,6 +214,7 @@ pub trait WindowRunListener: Send + Sync {
 struct Start {
     spec: SpawnSpec,
     elevated: bool,
+    ongoing: bool,
     title: String,
     entry: Option<EntryKey>,
     arguments: String,
@@ -324,9 +325,15 @@ impl Launcher<'_> {
             self.registry
                 .apply_hook(request.entry.clone(), entry_file(&root, &entry.key))
         });
+        let ongoing = entry.settings.ongoing.unwrap_or_else(|| {
+            self.history
+                .ongoing_default(&entry.key, entry.provider, entry.ongoing_by_default)
+                .unwrap_or(entry.ongoing_by_default)
+        });
         let start = Start {
             spec,
             elevated: entry.mode == RunMode::Elevated,
+            ongoing,
             title: request.title,
             entry: Some(request.entry),
             arguments,
@@ -368,6 +375,7 @@ impl Launcher<'_> {
         let options = StartOptions {
             hook: start.hook.clone(),
             elevated: start.elevated,
+            ongoing: start.ongoing,
         };
         match self.runs.stop_and_restart_with(
             id,
@@ -402,6 +410,7 @@ impl Launcher<'_> {
             let options = StartOptions {
                 hook: start.hook.clone(),
                 elevated: start.elevated,
+                ongoing: start.ongoing,
             };
             match self.runs.restart_with(
                 finished.id,
@@ -433,6 +442,7 @@ impl Launcher<'_> {
                 StartOptions {
                     hook: start.hook,
                     elevated: start.elevated,
+                    ongoing: start.ongoing,
                 },
             )
             .map(|run| RunStart::Tab { run, reused: false })
@@ -569,6 +579,7 @@ impl Launcher<'_> {
                 folder,
             },
             elevated: undo::needs_elevation(&snapshot),
+            ongoing: false,
             title,
             // Not a run of the entry: its history and its Run stay its imports'.
             entry: None,
@@ -1096,5 +1107,81 @@ mod tests {
         assert_eq!(past.len(), 2);
         assert_eq!(past[0].outcome, crate::history::RunOutcome::Succeeded);
         assert_eq!(past[1].outcome, crate::history::RunOutcome::Stopped);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn launcher_snapshots_ongoing_flag_onto_run_info() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("Dev.cmd"), "@echo off\r\necho dev\r\n").unwrap();
+        std::fs::write(
+            folder.path().join("Check.cmd"),
+            "@echo off\r\necho check\r\n",
+        )
+        .unwrap();
+        let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
+        let root = crate::roots::add_root(&settings, folder.path()).unwrap();
+        let database = Arc::new(Database::open_in_memory().unwrap());
+        let index = Index::new(database.clone(), Arc::new(Quiet));
+        let config: RootConfig =
+            toml::from_str("[entries.\"Dev.cmd\"]\nongoing = false\n").unwrap();
+        index.rescan(&root, &Sources::default(), &config).unwrap();
+        let history = Arc::new(History::open(database.clone()).unwrap());
+        let (ended, ends) = mpsc::channel();
+        let runs = RunManager::new(Arc::new(HistoryRecorder::new(
+            history.clone(),
+            Arc::new(Ends(Mutex::new(ended))),
+        )));
+        let registry = registry_files(database, folder.path());
+        let window_runs: Arc<dyn WindowRunListener> = Arc::new(NoWindows);
+        let launcher = Launcher {
+            settings: &settings,
+            index: &index,
+            history: &history,
+            runs: &runs,
+            registry: &registry,
+            window_runs: &window_runs,
+        };
+        let entries = index.snapshot().entries;
+        let dev = entries.iter().find(|e| e.name == "Dev").unwrap();
+        let check = entries.iter().find(|e| e.name == "Check").unwrap();
+        assert!(!dev.ongoing && dev.ongoing_by_default);
+        assert!(!check.ongoing && !check.ongoing_by_default);
+
+        // Explicit override keeps Dev finite.
+        let RunStart::Tab { run: dev_run, .. } = launcher
+            .run(RunRequest {
+                entry: dev.key.clone(),
+                arguments: Some(String::new()),
+                when_running: None,
+                title: "Dev".into(),
+            })
+            .unwrap()
+        else {
+            panic!("expected tab");
+        };
+        assert!(!dev_run.ongoing);
+        let _ = ends.recv_timeout(TIME_LIMIT).unwrap();
+
+        // Two Stopped runs promote Check to ongoing even without a static name match.
+        for started_at in [1_795_600_800_000, 1_795_600_810_000] {
+            let row = history.started(&check.key, "", started_at).unwrap();
+            history
+                .finished(row, crate::history::RunOutcome::Stopped, None, Some(1_000))
+                .unwrap();
+        }
+        let RunStart::Tab { run: check_run, .. } = launcher
+            .run(RunRequest {
+                entry: check.key.clone(),
+                arguments: Some(String::new()),
+                when_running: None,
+                title: "Check".into(),
+            })
+            .unwrap()
+        else {
+            panic!("expected tab");
+        };
+        assert!(check_run.ongoing);
+        let _ = ends.recv_timeout(TIME_LIMIT).unwrap();
     }
 }

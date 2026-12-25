@@ -30,4 +30,8 @@ exitCode: number | null,
 /**
  * Whether it runs as an administrator, through `sudo`.
  */
-elevated: boolean, };
+elevated: boolean, 
+/**
+ * Snapshot of whether the entry is ongoing (closing its running tab skips confirmation).
+ */
+ongoing: boolean, };

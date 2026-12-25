@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "TCC-026",
+  "aliases": [],
+  "title": "Detect Ongoing Scripts to Close Tabs Without Confirmation",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 3000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "TCC-024"
+  ],
+  "comments": [
+    {
+      "id": "dfff6b66-a88f-4279-86fc-e2836619ce05",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Silent Tab Close Scope**: When a running tab has `run.ongoing === true`:\n   - **Middle-clicking the tab** stops and closes it immediately without opening the `Stop and Close Tab?` confirmation modal.\n   - **`Ctrl+Shift+W`** stops and closes it immediately (finite running tabs continue ignoring `Ctrl+Shift+W`).\n   - **Close (`×`) button** appears beside `Stop` (`■`) in the `TerminalPanel` bar while running and closes immediately (finite running tabs continue hiding `Close` while running).\n   - **Tray Quit** (`src-tauri/src/tray.rs`) and **`--quit-for-publish`** (`src-tauri/src/lib.rs`) remain unchanged (still prompting / refusing while any run is live so quitting or rebuilding TCC never silently kills an active dev server).\n   - Closing an ongoing tab still uses `RunManager::close` to terminate its full process tree cleanly and record `Stopped` in history (staying quiet for notifications).\n2. **Three-Layer Detection & Precedence**:\n   - **Precedence**: Explicit `.tcc.toml` override (`ongoing = true | false`) > **Run history learning** > **Static heuristics**.\n   - **Static heuristics**:\n     - Word-boundary match on entry name / file stem (splitting on `-`, `_`, `:`, `.`, whitespace so words like `restart`, `preserve`, or `develop` never false-positive): `dev`, `serve`, `server`, `watch`, `start`, `preview`, `storybook`, `live`, `listen`, `daemon`, `monitor`, `tail`. Never default `ProviderId::Registry` to ongoing.\n     - Command / wrapper inspection (npm script command strings in `providers/npm.rs`, custom command `run` strings, and lightweight scan of script bodies for common dev/watch invocations like `vite`, `tauri dev`, `next dev`, `astro dev`, `nuxt dev`, `webpack serve`, `nodemon`, `tsx watch`, `cargo watch`, `dotnet watch`, `http-server`, `uvicorn`, `flask run`, `--watch`).\n   - **Run history learning** (`core/src/history.rs`, applied during `History::annotate` when no `.tcc.toml` override is set):\n     - Promote to `ongoing = true` when an entry has at least **2 `Stopped`** runs and **0 `Succeeded`** runs.\n     - Demote a heuristically matched entry to `ongoing = false` when it has at least **2 `Succeeded`** runs and **0 `Stopped`** runs.\n   - **Per-entry override** (mirroring `confirm` / `confirm_by_default`):\n     - Add `ongoing: Option<bool>` to `EntrySettings` and `CommandSettings`, `EntrySetting::Ongoing { value: bool }`, `Entry.ongoing`, and `#[serde(skip)] Entry.ongoing_by_default`.\n     - `config/edit.rs` writes `ongoing = true|false` only when differing from the computed default and removes the key when set back to default.\n     - Snapshot `ongoing: bool` onto `RunInfo` at start via `StartOptions` (development command-line runs with `entry: None` set `ongoing: false`).\n3. **UI Surfacing**:\n   - Add an **Ongoing Script** checkbox in `EntrySettingsForm.tsx` alongside `Confirm Before Running` and `Hidden` (auto-checked when detected, editable anytime, with tooltip explaining it closes without confirmation while running).\n   - In `TerminalPanel.tsx` (`RunTab`), append an ongoing hint to the hover tooltip of running ongoing tabs (e.g. `Running · Ongoing — closes without confirmation`) so the behavior is clear before closing.\n\n**Current state**:\n- `terminal-control-center/src/components/TerminalPanel.tsx` (lines 98–175) always opens `Stop and Close Tab?` on middle-clicking any running tab, hides `Close` (`×`) while running, and blocks `Ctrl+Shift+W` while running.\n- `terminal-control-center/core/src/index/configure.rs` (`confirm_by_default`), `core/src/config/{model,edit}.rs`, and `src/components/EntrySettingsForm.tsx` already implement the exact heuristic-default + `.tcc.toml` override pattern.\n- `terminal-control-center/core/src/providers/npm.rs` parses npm script command strings, and `core/src/history.rs` stores run outcomes (`Succeeded`, `Failed`, `Stopped`) in `tcc.db` and already annotates `Entry` snapshots.\n- `terminal-control-center/src-tauri/src/tray.rs` and `src-tauri/src/lib.rs` remain untouched for Tray Quit / `--quit-for-publish`.\n\n**Assumed, not discussed**:\n- Regenerate `ts_rs` bindings (`Entry.ts`, `EntrySetting.ts`, `EntrySettings.ts`, `RunInfo.ts`) via `cargo test` and update `src/testEntries.ts` / mocks accordingly.\n- Keep all new labels and tooltips in `src/strings.ts` (Title Case labels, sentence case hints, zero raw colors) and update `DESIGN.md` and `FEATURES.md`.\n- Add unit tests in `tcc-core` covering word-boundary heuristics (including negative cases like `restart`/`preserve`/`develop`), command/script matching, history promotion/demotion, `.tcc.toml` default stripping, and `RunInfo.ongoing` propagation, plus a manual Koma check for live dev-server silent tab close vs finite-script confirmation.\n\n**Effort (`m`)**: Core heuristics + provider/command signal + history annotation learning + `.tcc.toml` override + `RunInfo.ongoing` + `ts_rs` bindings + `TerminalPanel` / `EntrySettingsForm` / `strings.ts` updates, docs, and unit tests.",
+      "created_at": "2026-12-25T08:42:11Z",
+      "updated_at": "2026-12-25T08:42:11Z"
+    },
+    {
+      "id": "81fe867c-6a4d-43fa-966d-a56999d4dc7a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Added three-layer ongoing detection in `tcc-core` with precedence: explicit `.tcc.toml` override (`ongoing = true | false`) > run-history learning (`>= 2 Stopped` and `0 Succeeded` promotes; `>= 2 Succeeded` and `0 Stopped` demotes; registry files never ongoing) > static heuristics (word-boundary name/camelCase tokens, npm/custom command inspection, and comment-skipping script body scan).\n  - Added `ongoing` / `ongoing_by_default` on `Entry`, `ongoing` on `FoundEntry`, `EntrySettings`, `CommandSettings`, `EntrySetting::Ongoing`, `Defaults`, `StartOptions`, and `RunInfo`, plus history-aware default calculation in `History::annotate`, `History::ongoing_default`, `Launcher::run`, and `src-tauri/src/config.rs`.\n  - Updated `TerminalPanel.tsx` so running ongoing tabs show `Close` (`×`) beside `Stop` (`■`), close immediately on middle-click / `Ctrl+Shift+W` / `Close`, and append an ongoing hint to their tab tooltip. Finite running tabs, Tray Quit, and `--quit-for-publish` keep prompting/refusing.\n  - Added the `Ongoing Script` checkbox with tooltip in `EntrySettingsForm.tsx`, regenerated `src/bindings/*.ts`, added strings in `src/strings.ts`, updated `DESIGN.md` and `FEATURES.md`, updated test fixtures, and bumped patch version `0.1.18` → `0.1.19`.\n- **Verification**:\n  - Fixed three initial compile errors (`Self::resolve_ongoing_default` in `history.rs`, direct `history.started/finished` in `launch.rs` test, and `ongoing`/`ongoing_by_default` in `virtual_folders.rs` test helper) plus tightened `ONGOING_COMMAND` / `VITE_ANY` / `STORYBOOK_ANY` regexes after our unit test caught `vitest run` matching `vite`.\n  - `Scripts\\Check.cmd` passed (`cargo fmt --check`, Clippy `-D warnings`, `249` `tcc-core` passed / `1` ignored, `5` `tcc_lib` passed, `tsc -b`, ESLint `--max-warnings 0`, Vitest `10` files / `76` tests passed) and `npm run build` succeeded in `807 ms`.\n  - Created manual Koma check `Ongoing Scripts Close Without Confirmation` waiting in `Review`.\n- **Decided autonomously**:\n  - Split camelCase boundaries in name tokens (e.g. `devServer` → `dev`, `server`) and treated soft words (`dev`, `start`, `preview`, `live`) as finite when paired with finite-action words (`build`, `check`, `deploy`, etc.).\n  - Scanned script bodies only for non-comment lines on script providers (PowerShell, Batch, Bash, Python, VBScript, AutoHotkey), while keeping `Registry` always finite.",
+      "created_at": "2026-12-25T08:57:44Z",
+      "updated_at": "2026-12-25T08:57:44Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-25T08:57:44Z",
+  "changelog_entry": "**Ongoing Script Detection** - Automatically detects dev servers and long-running scripts (with run-history learning and an Ongoing Script setting override) so their running tabs close immediately on middle-click, Ctrl+Shift+W, or Close without a confirmation prompt.",
+  "created_at": "2026-12-25T08:04:06Z",
+  "updated_at": "2026-12-25T08:57:44Z",
+  "closed_at": null
+}

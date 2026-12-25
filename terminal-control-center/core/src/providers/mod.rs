@@ -134,6 +134,9 @@ pub struct FoundEntry {
     /// `HKEY_CURRENT_USER` is Elevated.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<RunMode>,
+    /// Whether this entry runs indefinitely by default (a dev server or watcher).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ongoing: bool,
 }
 
 impl FoundEntry {

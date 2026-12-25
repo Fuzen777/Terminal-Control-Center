@@ -47,6 +47,7 @@ export const strings = {
     closeFind: "Close Find",
     openLink: "Open Link",
     clickToOpen: "Click to open.",
+    ongoingHint: "Ongoing — closes without confirmation.",
     running: "Running",
     succeeded: "Succeeded",
     failed: (exitCode: number | null) => (exitCode === null ? "Failed" : `Failed with Exit Code ${exitCode}`),
@@ -344,6 +345,8 @@ export const strings = {
       python: "The program it runs with: py, python, or a virtual environment's python.exe.",
     },
     confirm: "Confirm Before Running",
+    ongoing: "Ongoing Script",
+    ongoingHint: "Stops and closes its running tab without asking for confirmation.",
   },
   presets: {
     menu: "Presets",

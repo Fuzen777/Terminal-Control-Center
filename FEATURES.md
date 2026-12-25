@@ -32,7 +32,7 @@ All shortcuts work by key position, whatever the keyboard layout types there.
 | Arrows, Home, End, Enter | Move the selection, run it | The search or the list |
 | Ctrl+Tab, Ctrl+Shift+Tab | The next or previous run tab, opening the panel | Anywhere |
 | Ctrl+Shift+F | Find in Output: Enter for the next match, Shift+Enter for the one before, Escape to close | A terminal |
-| Ctrl+Shift+W | Closes a finished run's tab | A terminal |
+| Ctrl+Shift+W | Closes a finished or ongoing running tab | A terminal |
 | Ctrl+Shift+J | Collapses or expands the terminal panel | Anywhere |
 | Escape | Closes a menu or dialog, clears the search, then the selection, then hides the window | Anywhere but a terminal |
 
@@ -42,7 +42,7 @@ In a terminal, only Ctrl+Tab and Ctrl+Shift chords belong to the app: every othe
 
 - **Terminal tabs**: each run has a tab in the panel along the bottom of the content area, showing whether it's running, succeeded, failed or was stopped (an icon, with the exit code on hover) and how long it ran.
 - **A real terminal**: colors, typing, arrow keys and history, Ctrl+C to interrupt (or to copy when text is selected), Ctrl+V to paste, and the program's layout follows the panel's size. Web URLs (`http://`, `https://`, including soft-wrapped URLs with trailing punctuation trimmed) and OSC 8 terminal hyperlinks (`http:`, `https:`, `mailto:`) are clickable on left-click (ignored while dragging a text selection) with a hover tooltip showing the destination URL; unsafe schemes are blocked.
-- **Stop, Rerun, Close**: Stop ends the run and everything it started at once; Rerun starts a finished run again in its tab; Close removes a finished tab. Middle-clicking a finished tab closes it immediately; middle-clicking a running tab asks before stopping and closing it.
+- **Stop, Rerun, Close**: Stop ends the run and everything it started at once; Rerun starts a finished run again in its tab; Close removes a finished tab (or stops and closes a running ongoing tab). Middle-clicking a finished or ongoing running tab closes it immediately; middle-clicking a finite running tab asks before stopping and closing it. Tray Quit and portable-publish checks still wait/ask while any run is live.
 - **Panel layout**: drag its top edge to resize it, collapse it to its tabs (Ctrl+Shift+J), or maximize it over the content area. It stays that way between starts.
 - **Find in Output**: the search button over a terminal (or Ctrl+Shift+F in it) finds text in its output, selecting each match in turn.
 - **Nothing lost, nothing left behind**: a run keeps going and keeps its output while the window is hidden; quitting the app ends every run.
@@ -74,7 +74,8 @@ In a terminal, only Ctrl+Tab and Ctrl+Shift chords belong to the app: every othe
 - **Settings that live with the scripts**: an entry's settings are kept in its root's `.tcc.toml`, at the root's top (or in the app's data with Settings → Roots → Keep Config in the App). The app writes only the key that changed, keeping the file's comments and order, and removes a key set back to its default and a table left empty, so `git diff` shows just the change.
 - **Hand edits apply live**: editing `.tcc.toml` by hand changes the list within a second. A file that doesn't parse is never overwritten: its last good settings stay in use and a notice above the list gives the file, the line and the parser's message.
 - **Favorites**: the star on a row (in the signature blue when on), or Add to Favorites in its right-click menu; Favorites in the sidebar lists them.
-- **Entry settings**, in the details panel, saved as they change: Display Name and Description (in place of the file's own), Working Folder (relative to the root, or absolute), Interpreter for PowerShell (`pwsh`, PowerShell 7, unless set) and Python (`py` unless set), Run Mode (Terminal, Detached or Elevated; an AutoHotkey script is always Detached, a registry file never), Confirm Before Running and Hidden.
+- **Entry settings**, in the details panel, saved as they change: Display Name and Description (in place of the file's own), Working Folder (relative to the root, or absolute), Interpreter for PowerShell (`pwsh`, PowerShell 7, unless set) and Python (`py` unless set), Run Mode (Terminal, Detached or Elevated; an AutoHotkey script is always Detached, a registry file never), Confirm Before Running, Ongoing Script and Hidden.
+- **Ongoing Script**: detected automatically from word-boundary name/command/script heuristics (`dev`, `serve`, `watch`, `vite`, `tauri dev`, `nodemon`, etc.; never registry files) and refined by run history (promoted after 2+ Stopped / 0 Succeeded runs, demoted after 2+ Succeeded / 0 Stopped runs), with an editable checkbox in Entry Settings stored in `.tcc.toml` only when overriding the default. Running tabs of ongoing scripts show an ongoing note in their tooltip and close without prompting.
 - **Confirm Before Running**: on by default for entries whose name or file says deploy, publish, release, delete, remove or uninstall; switching it off writes `confirm = false`. Run then turns into a red Confirm, which reverts on a click elsewhere; Enter needs a second Enter.
 - **Hidden entries** leave the list, search and the sidebar's counts. Show Hidden in the toolbar brings them back, dimmed, with Show Again in their right-click menu.
 - **Argument presets**: the bookmark beside the Arguments field lists the entry's presets (one fills the field), Save as Preset… and Remove for each.

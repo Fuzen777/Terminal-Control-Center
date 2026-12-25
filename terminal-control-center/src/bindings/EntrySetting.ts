@@ -4,4 +4,4 @@ import type { RunMode } from "./RunMode";
 /**
  * One of an entry's settings, as the details panel changes it.
  */
-export type EntrySetting = { "kind": "name", "value": string | null } | { "kind": "description", "value": string | null } | { "kind": "favorite", "value": boolean } | { "kind": "hidden", "value": boolean } | { "kind": "folder", "value": string | null } | { "kind": "mode", "value": RunMode } | { "kind": "interpreter", "value": string | null } | { "kind": "confirm", "value": boolean };
+export type EntrySetting = { "kind": "name", "value": string | null } | { "kind": "description", "value": string | null } | { "kind": "favorite", "value": boolean } | { "kind": "hidden", "value": boolean } | { "kind": "folder", "value": string | null } | { "kind": "mode", "value": RunMode } | { "kind": "interpreter", "value": string | null } | { "kind": "confirm", "value": boolean } | { "kind": "ongoing", "value": boolean };

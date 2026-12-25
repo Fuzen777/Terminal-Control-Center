@@ -44,6 +44,7 @@ impl Provider for Npm {
                     name: name.clone(),
                     summary,
                     description,
+                    ongoing: crate::index::configure::ongoing_command(command),
                     ..FoundEntry::default()
                 }
             })

@@ -38,10 +38,14 @@ interface TerminalPanelProps {
   onLayoutChange: (layout: PanelLayout) => void
 }
 
+function closesWithoutConfirmation(run: RunInfo): boolean {
+  return run.state !== "running" || run.ongoing
+}
+
 /**
  * The runs' terminals along the bottom of the content layer: a tab per run, the shown run's actions, and the
  * terminal itself. Dragging its top edge resizes it; it collapses to its tabs or fills the content layer. In a
- * terminal, Ctrl+Shift+F finds in its output and Ctrl+Shift+W closes a finished run.
+ * terminal, Ctrl+Shift+F finds in its output and Ctrl+Shift+W closes a finished or ongoing run.
  */
 export function TerminalPanel({
   runs,
@@ -107,7 +111,7 @@ export function TerminalPanel({
     if (!inTerminal(event.target)) return
     const shortcut = windowShortcut(event.nativeEvent, true)
     if (shortcut === "findInTerminal") setFinding(true)
-    else if (shortcut === "closeRun" && shown && shown.state !== "running") onClose(shown.id)
+    else if (shortcut === "closeRun" && shown && closesWithoutConfirmation(shown)) onClose(shown.id)
     else return
     event.preventDefault()
     event.stopPropagation()
@@ -152,8 +156,8 @@ export function TerminalPanel({
               selected={run.id === activeRun}
               onSelect={onSelect}
               onMiddleClick={(target) => {
-                if (target.state === "running") setClosingRunId(target.id)
-                else onClose(target.id)
+                if (closesWithoutConfirmation(target)) onClose(target.id)
+                else setClosingRunId(target.id)
               }}
             />
           ))}
@@ -181,10 +185,10 @@ export function TerminalPanel({
           />
         )}
         {shown && shown.state !== "running" && (
-          <>
-            <IconButton label={strings.runs.rerun} icon={RotateCw} onClick={() => onRerun(shown.id)} />
-            <IconButton label={strings.runs.close} keys={SHORTCUT_KEYS.closeRun} icon={X} onClick={() => onClose(shown.id)} />
-          </>
+          <IconButton label={strings.runs.rerun} icon={RotateCw} onClick={() => onRerun(shown.id)} />
+        )}
+        {shown && closesWithoutConfirmation(shown) && (
+          <IconButton label={strings.runs.close} keys={SHORTCUT_KEYS.closeRun} icon={X} onClick={() => onClose(shown.id)} />
         )}
         <IconButton
           label={layout.collapsed ? strings.runs.expand : strings.runs.collapse}
@@ -242,8 +246,12 @@ function RunTab({ run, now, selected, onSelect, onMiddleClick }: RunTabProps) {
   const state = runStatus(run.state, run.exitCode)
   const StateIcon = state.icon
   const duration = (run.endedAt ?? now) - run.startedAt
+  const tooltip =
+    run.state === "running" && run.ongoing
+      ? `${run.title}\n${state.label}\n${strings.runs.ongoingHint}`
+      : `${run.title}\n${state.label}`
   return (
-    <Tooltip label={`${run.title}\n${state.label}`}>
+    <Tooltip label={tooltip}>
       <button
         type="button"
         role="tab"

@@ -24,6 +24,7 @@ pub enum EntrySetting {
     Mode(RunMode),
     Interpreter(Option<String>),
     Confirm(bool),
+    Ongoing(bool),
 }
 
 /// A custom command as New Command… and Edit Command… fill it in.
@@ -139,6 +140,8 @@ fn prune(document: &mut DocumentMut, section: Section, name: &str) {
 pub struct Defaults {
     /// Confirm Before Running (`Entry::confirm_by_default`).
     pub confirm: bool,
+    /// Ongoing Script (`Entry::ongoing_by_default`).
+    pub ongoing: bool,
     /// Run Mode, its type's (`Entry::mode_by_default`).
     pub mode: RunMode,
 }
@@ -176,6 +179,11 @@ pub fn set_entry_setting(
             table,
             "confirm",
             (on != defaults.confirm).then(|| Value::from(on)),
+        ),
+        EntrySetting::Ongoing(on) => set_or_remove(
+            table,
+            "ongoing",
+            (on != defaults.ongoing).then(|| Value::from(on)),
         ),
     }
     prune(document, section, name);
@@ -458,6 +466,36 @@ favorite = true
             )
         });
         assert_eq!(after, "[entries.\"Deploy.cmd\"]\nconfirm = false\n");
+    }
+
+    #[test]
+    fn ongoing_is_written_only_against_its_default() {
+        let after = edit("", |document| {
+            set_entry_setting(
+                document,
+                Section::Entries,
+                "dev.cmd",
+                EntrySetting::Ongoing(true),
+                Defaults {
+                    ongoing: true,
+                    ..Defaults::default()
+                },
+            )
+        });
+        assert_eq!(after, "");
+        let after = edit("", |document| {
+            set_entry_setting(
+                document,
+                Section::Entries,
+                "dev.cmd",
+                EntrySetting::Ongoing(false),
+                Defaults {
+                    ongoing: true,
+                    ..Defaults::default()
+                },
+            )
+        });
+        assert_eq!(after, "[entries.\"dev.cmd\"]\nongoing = false\n");
     }
 
     #[test]

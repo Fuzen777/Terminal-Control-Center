@@ -14,6 +14,7 @@ use ts_rs::TS;
 use crate::config::RunMode;
 use crate::database::{Database, DatabaseError};
 use crate::index::{Entry, EntryKey};
+use crate::providers::ProviderId;
 use crate::roots::RootId;
 use crate::runner::{RunId, RunInfo, RunListener, RunState};
 use crate::sync::lock;
@@ -287,14 +288,37 @@ impl History {
         Ok(())
     }
 
-    /// Gives each entry its latest run and its run count.
+    /// Resolves an entry's effective default `ongoing` flag from static heuristics and run history.
+    /// Explicit `.tcc.toml` overrides are applied by callers on top of this result.
+    pub fn resolve_ongoing_default(
+        provider: ProviderId,
+        static_default: bool,
+        succeeded: u32,
+        stopped: u32,
+    ) -> bool {
+        if provider == ProviderId::Registry {
+            return false;
+        }
+        if stopped >= 2 && succeeded == 0 {
+            return true;
+        }
+        if succeeded >= 2 && stopped == 0 {
+            return false;
+        }
+        static_default
+    }
+
+    /// Gives each entry its latest run, run count, and history-informed ongoing default.
     pub fn annotate(&self, entries: &mut [Entry]) -> Result<(), DatabaseError> {
         let connection = self.database.lock();
         // With `max()`, SQLite takes the other bare columns from the row holding the maximum: the latest run.
         let mut statement = connection.prepare(&format!(
-            "SELECT root_id, path, task, count(*), max(started), {PAST_RUN_COLUMNS} FROM runs GROUP BY root_id, path, task"
+            "SELECT root_id, path, task, count(*), max(started), {PAST_RUN_COLUMNS},
+                    SUM(CASE WHEN outcome = 'succeeded' THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN outcome = 'stopped' THEN 1 ELSE 0 END)
+             FROM runs GROUP BY root_id, path, task"
         ))?;
-        let summaries: HashMap<EntryKey, (PastRun, u32)> = statement
+        let summaries: HashMap<EntryKey, (PastRun, u32, u32, u32)> = statement
             .query_map([], |row| {
                 let task: String = row.get(2)?;
                 let key = EntryKey {
@@ -303,15 +327,48 @@ impl History {
                     task: (!task.is_empty()).then_some(task),
                 };
                 let count = row.get::<_, i64>(3)?.try_into().unwrap_or(u32::MAX);
-                Ok((key, (past_run(row, 5)?, count)))
+                let succeeded = row.get::<_, i64>(10)?.try_into().unwrap_or(0);
+                let stopped = row.get::<_, i64>(11)?.try_into().unwrap_or(0);
+                Ok((key, (past_run(row, 5)?, count, succeeded, stopped)))
             })?
             .collect::<Result<_, _>>()?;
         for entry in entries {
             let summary = summaries.get(&entry.key);
-            entry.last_run = summary.map(|(run, _)| run.clone());
-            entry.run_count = summary.map_or(0, |(_, count)| *count);
+            entry.last_run = summary.map(|(run, _, _, _)| run.clone());
+            entry.run_count = summary.map_or(0, |(_, count, _, _)| *count);
+            let (succeeded, stopped) = summary.map_or((0, 0), |(_, _, s, st)| (*s, *st));
+            let effective_default = Self::resolve_ongoing_default(
+                entry.provider,
+                entry.ongoing_by_default,
+                succeeded,
+                stopped,
+            );
+            entry.ongoing_by_default = effective_default;
+            entry.ongoing = entry.settings.ongoing.unwrap_or(effective_default);
         }
         Ok(())
+    }
+
+    /// The history-informed default `ongoing` flag for a single entry.
+    pub fn ongoing_default(
+        &self,
+        key: &EntryKey,
+        provider: ProviderId,
+        static_default: bool,
+    ) -> Result<bool, DatabaseError> {
+        let (succeeded, stopped): (i64, i64) = self.database.lock().query_row(
+            "SELECT COALESCE(SUM(CASE WHEN outcome = 'succeeded' THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN outcome = 'stopped' THEN 1 ELSE 0 END), 0)
+             FROM runs WHERE root_id = ?1 AND path = ?2 AND task = ?3",
+            params![key.root.0, key.path, task_of(key)],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        Ok(Self::resolve_ongoing_default(
+            provider,
+            static_default,
+            succeeded.try_into().unwrap_or(0),
+            stopped.try_into().unwrap_or(0),
+        ))
     }
 
     /// The arguments `key` last ran with, if it ran.
@@ -439,6 +496,7 @@ mod tests {
                 _ => None,
             },
             elevated: false,
+            ongoing: false,
         }
     }
 
@@ -453,12 +511,14 @@ mod tests {
             description: String::new(),
             mode: crate::config::RunMode::Terminal,
             confirm: false,
+            ongoing: false,
             favorite: false,
             hidden: false,
             presets: Vec::new(),
             settings: crate::config::EntrySettings::default(),
             command: None,
             confirm_by_default: false,
+            ongoing_by_default: false,
             mode_by_default: crate::config::RunMode::Terminal,
             registry_status: None,
             last_run: None,
@@ -592,5 +652,62 @@ mod tests {
         assert_eq!(runs.len(), 1);
         assert_eq!(runs[0].outcome, RunOutcome::Stopped);
         assert_eq!(runs[0].duration_ms, Some(1_500));
+    }
+
+    #[test]
+    fn history_promotes_and_demotes_ongoing_defaults_and_respects_overrides() {
+        let history =
+            Arc::new(History::open(Arc::new(Database::open_in_memory().unwrap())).unwrap());
+        let recorder = HistoryRecorder::new(history.clone(), Arc::new(Silent));
+        let stopped_twice = key("CustomLoop.cmd", None);
+        let succeeded_twice = key("DevHelper.cmd", None);
+        let mixed = key("Flaky.cmd", None);
+        let overridden = key("Forced.cmd", None);
+        let reg = key("Dev.reg", None);
+
+        for (id, started_at) in [(1, MORNING), (2, MORNING + 10_000)] {
+            recorder.changed(&run(id, &stopped_twice, RunState::Running, started_at));
+            recorder.changed(&run(id, &stopped_twice, RunState::Stopped, started_at));
+            recorder.changed(&run(
+                id + 10,
+                &succeeded_twice,
+                RunState::Running,
+                started_at,
+            ));
+            recorder.changed(&run(
+                id + 10,
+                &succeeded_twice,
+                RunState::Succeeded,
+                started_at,
+            ));
+            recorder.changed(&run(id + 20, &overridden, RunState::Running, started_at));
+            recorder.changed(&run(id + 20, &overridden, RunState::Stopped, started_at));
+            recorder.changed(&run(id + 30, &reg, RunState::Running, started_at));
+            recorder.changed(&run(id + 30, &reg, RunState::Stopped, started_at));
+        }
+        recorder.changed(&run(50, &mixed, RunState::Running, MORNING));
+        recorder.changed(&run(50, &mixed, RunState::Stopped, MORNING));
+        recorder.changed(&run(51, &mixed, RunState::Running, MORNING + 10_000));
+        recorder.changed(&run(51, &mixed, RunState::Succeeded, MORNING + 10_000));
+
+        let promoted = entry(&stopped_twice);
+        let mut demoted = entry(&succeeded_twice);
+        demoted.ongoing_by_default = true;
+        demoted.ongoing = true;
+        let mut unchanged = entry(&mixed);
+        unchanged.ongoing_by_default = true;
+        unchanged.ongoing = true;
+        let mut explicit = entry(&overridden);
+        explicit.settings.ongoing = Some(false);
+        let mut reg_entry = entry(&reg);
+        reg_entry.provider = ProviderId::Registry;
+
+        let mut entries = [promoted, demoted, unchanged, explicit, reg_entry];
+        history.annotate(&mut entries).unwrap();
+        assert!(entries[0].ongoing && entries[0].ongoing_by_default);
+        assert!(!entries[1].ongoing && !entries[1].ongoing_by_default);
+        assert!(entries[2].ongoing && entries[2].ongoing_by_default);
+        assert!(!entries[3].ongoing && entries[3].ongoing_by_default);
+        assert!(!entries[4].ongoing && !entries[4].ongoing_by_default);
     }
 }

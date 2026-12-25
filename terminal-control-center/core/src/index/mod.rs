@@ -58,6 +58,9 @@ pub struct Entry {
     pub mode: RunMode,
     /// Whether Run asks to be pressed again: its config's `confirm`, or `configure::confirm_by_default`.
     pub confirm: bool,
+    /// Whether this entry runs indefinitely (closes without tab confirmation): its config's `ongoing`, history
+    /// learning, or `configure::ongoing_by_default`.
+    pub ongoing: bool,
     pub favorite: bool,
     pub hidden: bool,
     pub presets: Vec<ArgumentPreset>,
@@ -69,6 +72,10 @@ pub struct Entry {
     #[serde(skip)]
     #[ts(skip)]
     pub confirm_by_default: bool,
+    /// What `ongoing` is when the config doesn't say: a setting equal to it is removed from the file.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub ongoing_by_default: bool,
     /// What `mode` is when the config doesn't say: its type's (`Provider::default_mode`).
     #[serde(skip)]
     #[ts(skip)]
@@ -284,12 +291,14 @@ impl Index {
                         description: found.description,
                         mode,
                         confirm: false,
+                        ongoing: found.ongoing,
                         favorite: false,
                         hidden: false,
                         presets: Vec::new(),
                         settings: EntrySettings::default(),
                         command: None,
                         confirm_by_default: false,
+                        ongoing_by_default: found.ongoing,
                         mode_by_default: mode,
                         registry_status: None,
                         last_run: None,
@@ -356,11 +365,26 @@ fn without_redundant_files(read_files: Vec<cache::ReadFile>) -> Vec<cache::ReadF
 fn read_entries(file: &FoundFile) -> Option<Vec<FoundEntry>> {
     let provider = providers::of(file.provider)?;
     let text = decode(&fs::read(&file.absolute).ok()?);
-    Some(provider.parse(&ParsedFile {
+    let mut entries = provider.parse(&ParsedFile {
         path: &file.path,
         absolute: &file.absolute,
         text: &text,
-    }))
+    });
+    if matches!(
+        file.provider,
+        ProviderId::PowerShell
+            | ProviderId::Batch
+            | ProviderId::Bash
+            | ProviderId::Python
+            | ProviderId::VbScript
+            | ProviderId::AutoHotkey
+    ) && configure::ongoing_script_body(&text)
+    {
+        for entry in &mut entries {
+            entry.ongoing = true;
+        }
+    }
+    Some(entries)
 }
 
 #[cfg(test)]

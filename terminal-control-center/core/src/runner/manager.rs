@@ -106,6 +106,7 @@ impl RunManager {
             ended_at: None,
             exit_code: None,
             elevated: options.elevated,
+            ongoing: options.ongoing,
         };
         runs.by_id.insert(
             id,
@@ -202,6 +203,7 @@ impl RunManager {
         run.info.entry = entry;
         run.info.arguments = arguments;
         run.info.elevated = options.elevated;
+        run.info.ongoing = options.ongoing;
         run.info.state = RunState::Running;
         run.info.started_at = now_ms();
         run.info.ended_at = None;
@@ -682,6 +684,7 @@ mod tests {
                     StartOptions {
                         hook: Some(hook.clone()),
                         elevated: false,
+                        ongoing: false,
                     },
                 )
                 .expect("starts");
@@ -786,6 +789,7 @@ mod tests {
                     StartOptions {
                         hook: Some(hook.clone()),
                         elevated: false,
+                        ongoing: false,
                     },
                 )
                 .expect("starts");

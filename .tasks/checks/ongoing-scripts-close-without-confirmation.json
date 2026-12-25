@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "ongoing-scripts-close-without-confirmation",
+  "title": "Ongoing Scripts Close Without Confirmation",
+  "steps": "1. Open Terminal Control Center (dev or installed build) and select a dev server entry (e.g. an npm `dev` script or a script invoking `vite`).\n2. Confirm `Ongoing Script` is checked under Details → Settings; run it and hover the running tab to confirm the tooltip says `Ongoing — closes without confirmation.` and that Close (`×`) appears beside Stop (`■`).\n3. Close the running ongoing tab with middle-click (and repeat with `Ctrl+Shift+W` and Close `×`): confirm it stops its process tree and closes immediately with no confirmation modal, and verify no orphaned server process remains.\n4. Run a finite script (e.g. a long `ping` command or a script with `Ongoing Script` unchecked): confirm Close (`×`) is hidden, `Ctrl+Shift+W` ignores it while running, and middle-clicking opens `Stop and Close Tab?`.\n5. Uncheck `Ongoing Script` on a detected dev server and confirm `.tcc.toml` gains `ongoing = false`; re-check it and confirm the key is removed.\n6. With an ongoing dev server running, right-click the tray icon → Quit and verify the Quit confirmation dialog still asks.",
+  "expected": "- A detected ongoing script (such as an npm `dev` server or a script running `vite`) shows `Ongoing Script` checked in Entry Settings, appends `Ongoing — closes without confirmation.` to its running tab tooltip, and shows a Close (`×`) button beside Stop (`■`).\n- Middle-clicking the running ongoing tab, pressing `Ctrl+Shift+W` inside its terminal, or clicking Close (`×`) stops its process tree and closes the tab immediately without a confirmation dialog (recording `Stopped` in history).\n- A finite script (such as `Check` or a script with `Ongoing Script` unchecked) still hides Close (`×`), ignores `Ctrl+Shift+W`, and opens `Stop and Close Tab?` on middle-click while running.\n- Toggling `Ongoing Script` in Entry Settings writes `ongoing = true` / `ongoing = false` to `.tcc.toml` only when differing from the default, and removes the key when set back.\n- Tray Quit still asks before closing when an ongoing dev server is running.",
+  "tasks": [
+    "TCC-026"
+  ],
+  "runs": [
+    {
+      "id": "bbca68b3-9993-4c11-9c6e-e3a639b3e4a2",
+      "result": "partial",
+      "evidence": "Scripts\\Check.cmd passed all checks on v0.1.19 (cargo fmt --check, Clippy -D warnings, cargo test --workspace: 249 tcc-core passed / 1 ignored, 5 tcc_lib passed; tsc -b, ESLint --max-warnings 0, Vitest: 10 files / 76 tests passed) and npm run build succeeded in 807 ms. Live dev-server tab closing, history learning over real runs, tooltip display, and Tray Quit prompt require human verification.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T08:57:43Z"
+    }
+  ],
+  "created_at": "2026-12-25T08:57:43Z",
+  "updated_at": "2026-12-25T08:57:43Z"
+}

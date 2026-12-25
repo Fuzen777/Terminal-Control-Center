@@ -67,9 +67,14 @@ pub async fn set_entry_setting(
     setting: EntrySetting,
 ) -> Result<(), ConfigWriteError> {
     let (found, section, name) = settings_of(&library, &entry)?;
+    let ongoing_default = library
+        .history
+        .ongoing_default(&entry, found.provider, found.ongoing_by_default)
+        .unwrap_or(found.ongoing_by_default);
     change_root(&library, &entry.root, |document| {
         let defaults = Defaults {
             confirm: found.confirm_by_default,
+            ongoing: ongoing_default,
             mode: found.mode_by_default,
         };
         edit::set_entry_setting(document, section, &name, setting, defaults);
