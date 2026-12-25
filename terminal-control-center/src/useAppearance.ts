@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import type { AppInfo } from "./bindings/AppInfo"
 import type { AppearanceSettings } from "./bindings/AppearanceSettings"
 import { appearanceOptions, queryKeys, saveAppearanceOptions } from "./api"
 import { describeUnexpected, type ErrorDescription } from "./errors"
@@ -12,20 +13,21 @@ import { applyAppearance } from "./theme"
  */
 export function useAppearance() {
   const queryClient = useQueryClient()
+  const appInfo = queryClient.getQueryData<AppInfo>(queryKeys.appInfo)
   const options = useQuery({ queryKey: queryKeys.appearance, queryFn: appearanceOptions }).data
   const [error, setError] = useState<ErrorDescription | null>(null)
 
   const save = async (changes: Partial<AppearanceSettings>) => {
     if (!options) return
     const changed = { ...options, ...changes }
-    applyAppearance(changed)
+    applyAppearance(changed, appInfo)
     try {
       const saved = await saveAppearanceOptions(changed)
       setError(null)
       queryClient.setQueryData(queryKeys.appearance, saved)
-      applyAppearance(saved)
+      applyAppearance(saved, appInfo)
     } catch (failure) {
-      applyAppearance(options)
+      applyAppearance(options, appInfo)
       setError({ message: strings.appearance.notSaved, detail: describeUnexpected(failure).detail })
     }
   }

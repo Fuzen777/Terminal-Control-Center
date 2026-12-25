@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "TCC-020",
+  "aliases": [],
+  "title": "Window Backdrop Setting (Mica, Acrylic, Solid)",
+  "description": "",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 8000.0,
+  "parent": null,
+  "blocked_by": [],
+  "related": [
+    "TCC-019"
+  ],
+  "comments": [
+    {
+      "id": "5c00f15e-1c18-4c6c-9881-d1e2a27dec2a",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Default Backdrop**: **Solid** (`WindowBackdrop::Solid`, default) — matches Tsundoku and Koma, avoids probing or flashing Mica at startup, and makes Mica and Acrylic opt-in (existing `settings.json` without `backdrop` defaults cleanly to `Solid` via `#[serde(default)]`).\n2. **Option Labels & Control**: 3-way `SegmentedControl` labeled **Window Backdrop** in **Settings → Appearance** (`AppearanceSection.tsx`, right below **Theme** and above **Accent Color**), with options **Mica**, **Acrylic**, and **Solid**.\n3. **Acrylic Surface Legibility**: Under `[data-backdrop=\"acrylic\"]` in `src/index.css`, keep the title bar and sidebar frosted while tuning `--color-surface` and `--color-card` slightly firmer (matching Tsundoku's `translucent` tokens: e.g. `light-dark(rgb(245 245 245 / 0.72), rgb(20 20 20 / 0.72))` and `light-dark(rgb(255 255 255 / 0.88), rgb(38 38 38 / 0.78))`) so entry text and transparent `xterm.js` terminal output stay crisp over bright/busy windows behind TCC in both Light and Dark themes.\n4. **Live Switching & OS Support**:\n   - Switch live in `save_appearance_options` without restarting: track active backdrop in Rust (`appearance::Backdrop`), clear any previous Mica/Acrylic effect (`window_vibrancy::clear_mica` / `clear_acrylic`) before applying the new one (`apply_mica` / `apply_acrylic`), and fall back to `Solid` if DWM rejects it.\n   - Detect OS support once from `tcc_core::windows_build::windows_build()` (`>= 22000` for Mica, `>= 17763` for Acrylic) without probing DWM at startup. Replace `AppInfo.has_mica_backdrop` with `supports_mica_backdrop` and `supports_acrylic_backdrop`; disable unsupported segment(s) in `SegmentedControl` with explanatory hover text.\n   - Keep active theme (`apply_theme` / `DWMWA_USE_IMMERSIVE_DARK_MODE`) synced across backdrop switches and coordinate with @TCC-019 so live Windows Light/Dark switches stay synced under both Mica and Acrylic.\n\n**Current state**:\n- `terminal-control-center/src-tauri/src/lib.rs` (lines 149–150) unconditionally calls `window_vibrancy::apply_mica(&window, None)` at startup and stores `Backdrop { has_mica }`.\n- `terminal-control-center/core/src/appearance.rs` defines `AppearanceSettings` (`theme`, `accent`, `custom_accent`); `core/src/app_info.rs` exposes `has_mica_backdrop`; `core/src/windows_build.rs` already reads Windows' build number.\n- `terminal-control-center/src/index.css` (lines 218–221) only defines `:root[data-backdrop=\"mica\"] body { background: transparent; }`.\n- `SegmentedControl` already supports per-option `disabled` and `hint` (used in `EntrySettingsForm.tsx`).\n- Reference sibling implementation: `Apps/Tsundoku/tsundoku/src-tauri/src/appearance.rs` (`Backdrop::detect` / `Backdrop::apply`, `TSUN-053`).\n\n**Assumed, not discussed**:\n- Update `DESIGN.md` and `FEATURES.md` to document the Window Backdrop setting and Acrylic legibility tokens.\n- Keep all labels/hints in `src/strings.ts` (Title Case labels, sentence case hints, zero raw colors).\n- Add unit tests (core enum/default/OS build helpers + frontend effective backdrop helper) and a manual Koma check verifying live Windows 11 DWM rendering across Mica, Acrylic, and Solid in Light and Dark themes.\n\n**Effort (`m`)**: Core `WindowBackdrop` + OS support helpers + `AppInfo` + `ts_rs` bindings, live `Backdrop` DWM switcher in `src-tauri/src/{appearance,lib}.rs`, `index.css` Acrylic tokens, `theme.ts` / `main.tsx` / `useAppearance.ts` / `AppearanceSection.tsx` / `strings.ts`, docs, and tests.",
+      "created_at": "2026-12-25T00:53:05Z",
+      "updated_at": "2026-12-25T00:53:05Z"
+    },
+    {
+      "id": "002f26a1-451e-4cf2-8d5e-67f481f607ef",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Added `FIRST_ACRYLIC_WINDOWS_BUILD`, `FIRST_MICA_WINDOWS_BUILD`, `supports_mica_backdrop`, and `supports_acrylic_backdrop` in `core/src/windows_build.rs`.\n  - Added `WindowBackdrop` (`Mica`, `Acrylic`, `#[default] Solid`), `AppearanceSettings::backdrop`, and `effective_backdrop` in `core/src/appearance.rs`, and replaced `AppInfo::has_mica_backdrop` with `supports_mica_backdrop` and `supports_acrylic_backdrop`.\n  - Added `appearance::Backdrop` in `src-tauri/src/appearance.rs` to detect OS support once from `windows_build()` without probing DWM at startup, clear previous Mica/Acrylic effects before applying new ones, fall back to `Solid` if DWM rejects an effect (persisting the fallback), and keep `DWMWA_USE_IMMERSIVE_DARK_MODE` and live OS theme switches synced across both Mica and Acrylic.\n  - Added Acrylic transparency and firmer `--color-surface` / `--color-card` legibility tokens in `src/index.css`, updated `src/theme.ts`, `src/main.tsx`, `src/useAppearance.ts`, `src/api.ts`, and `src/strings.ts`, and added the 3-way **Window Backdrop** `SegmentedControl` (Mica, Acrylic, Solid) in `AppearanceSection.tsx` directly below Theme and above Accent Color with disabled unsupported segments and tooltips.\n  - Updated `DESIGN.md`, `FEATURES.md`, and `AGENTS.md`, and bumped patch version to `0.1.13`.\n- **Verification**:\n  - `Scripts\\Check.cmd` passed with zero warnings/errors (`cargo fmt`, Clippy `-D warnings`, `cargo test` incl. new core `windows_build` and `WindowBackdrop`/`effective_backdrop` tests, `tsc -b`, ESLint `--max-warnings 0`, Vitest incl. new `effectiveWindowBackdrop` tests).\n  - Created manual Koma check `window-backdrop-switching-mica-acrylic-solid` (partial agent run recorded) for real Windows 11 DWM rendering and legibility verification across Mica, Acrylic, and Solid in Light/Dark/Auto.\n- **Decided autonomously**:\n  - Persisted the `Solid` fallback when DWM rejects Mica or Acrylic at runtime so settings and UI stay consistent with the actual window surface.\n  - Used `tcc_core::appearance::WindowBackdrop` directly in `src-tauri` rather than duplicating enum variants.",
+      "created_at": "2026-12-25T01:19:25Z",
+      "updated_at": "2026-12-25T01:19:25Z"
+    }
+  ],
+  "effort": "m",
+  "template": "feature",
+  "review_since": "2026-12-25T01:19:25Z",
+  "changelog_entry": "**Window Backdrop** - Added a Window Backdrop setting in Settings → Appearance to switch live between Mica, Acrylic, and Solid (default Solid), keeping entry lists and terminals crisp over bright windows.",
+  "created_at": "2026-12-25T00:27:45Z",
+  "updated_at": "2026-12-25T01:19:25Z",
+  "closed_at": null
+}

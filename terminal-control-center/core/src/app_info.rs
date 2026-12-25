@@ -10,8 +10,10 @@ use crate::appearance::ResolvedTheme;
 pub struct AppInfo {
     /// The app's version, from package.json.
     pub version: String,
-    /// Whether the window has Windows 11's Mica backdrop. Without it (Windows 10), the UI paints its own background.
-    pub has_mica_backdrop: bool,
+    /// Whether this Windows build supports Windows 11's Mica backdrop.
+    pub supports_mica_backdrop: bool,
+    /// Whether this Windows build supports Acrylic translucency (Windows 10 v1809+ and Windows 11).
+    pub supports_acrylic_backdrop: bool,
     /// Windows' build number (26100 for Windows 11 24H2), which xterm.js needs to read a pseudo-console's output
     /// right; 0 when it can't be read.
     pub windows_build: u32,

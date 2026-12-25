@@ -1,10 +1,14 @@
 import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Check, Pipette } from "lucide-react"
 import type { Accent } from "../bindings/Accent"
+import type { AppInfo } from "../bindings/AppInfo"
 import type { AppearanceSettings } from "../bindings/AppearanceSettings"
 import type { Theme } from "../bindings/Theme"
+import type { WindowBackdrop } from "../bindings/WindowBackdrop"
+import { queryKeys } from "../api"
 import { strings } from "../strings"
-import { applyAccent } from "../theme"
+import { applyAccent, effectiveWindowBackdrop } from "../theme"
 import { useAppearance } from "../useAppearance"
 import { Card } from "./Card"
 import { ColorPickerPopover } from "./ColorPickerPopover"
@@ -29,9 +33,38 @@ const SWATCH_CLASSES =
   "flex size-7 items-center justify-center rounded-full bg-accent-fill text-on-accent transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
 const SELECTED_SWATCH_CLASSES = "outline-2 outline-offset-2 outline-fg-secondary"
 
-/** Settings → Appearance: light, dark, or Windows' theme, and the accent color, each taken at once. */
+/** Settings → Appearance: theme, window backdrop, and accent color, each taken at once. */
 export function AppearanceSection() {
+  const appInfo = useQueryClient().getQueryData<AppInfo>(queryKeys.appInfo)
   const { options, save, error } = useAppearance()
+
+  const supportsMica = appInfo?.supportsMicaBackdrop ?? true
+  const supportsAcrylic = appInfo?.supportsAcrylicBackdrop ?? true
+  const backdropOptions = [
+    {
+      value: "mica" as const,
+      label: text.backdrops.mica,
+      hint: supportsMica ? text.backdropOptionHints.mica : text.backdropOptionHints.micaUnavailable,
+      disabled: !supportsMica,
+    },
+    {
+      value: "acrylic" as const,
+      label: text.backdrops.acrylic,
+      hint: supportsAcrylic ? text.backdropOptionHints.acrylic : text.backdropOptionHints.acrylicUnavailable,
+      disabled: !supportsAcrylic,
+    },
+    {
+      value: "solid" as const,
+      label: text.backdrops.solid,
+      hint: text.backdropOptionHints.solid,
+    },
+  ] satisfies readonly { value: WindowBackdrop; label: string; hint: string; disabled?: boolean }[]
+
+  const backdropHint = !supportsAcrylic
+    ? text.backdropHintUnsupported
+    : !supportsMica
+      ? text.backdropHintNoMica
+      : text.backdropHint
 
   return (
     <Section title={text.title}>
@@ -44,6 +77,17 @@ export function AppearanceSection() {
               value={options?.theme ?? "auto"}
               disabled={!options}
               onChange={(theme) => void save({ theme })}
+            />
+          </div>
+        </Field>
+        <Field label={text.backdrop} hint={backdropHint}>
+          <div>
+            <SegmentedControl
+              label={text.backdrop}
+              options={backdropOptions}
+              value={effectiveWindowBackdrop(options?.backdrop ?? "solid", appInfo)}
+              disabled={!options}
+              onChange={(backdrop) => void save({ backdrop })}
             />
           </div>
         </Field>

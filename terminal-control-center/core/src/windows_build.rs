@@ -1,6 +1,22 @@
 //! Windows' build number, from the registry: `GetVersionEx` answers 6.2 to an app whose manifest names no later
 //! Windows, which Tauri's doesn't.
 
+/// The first build of Windows 10 (1809) whose composition supports Acrylic translucency.
+pub const FIRST_ACRYLIC_WINDOWS_BUILD: u32 = 17763;
+
+/// The first build of Windows 11, which supports Mica.
+pub const FIRST_MICA_WINDOWS_BUILD: u32 = 22000;
+
+/// Whether a Windows build supports Windows 11's Mica backdrop.
+pub fn supports_mica_backdrop(build: u32) -> bool {
+    build >= FIRST_MICA_WINDOWS_BUILD
+}
+
+/// Whether a Windows build supports Acrylic translucency (Windows 10 v1809+ and Windows 11).
+pub fn supports_acrylic_backdrop(build: u32) -> bool {
+    build >= FIRST_ACRYLIC_WINDOWS_BUILD
+}
+
 /// Windows' build number, such as 26100, or 0 when it can't be read.
 #[cfg(windows)]
 pub fn windows_build() -> u32 {
@@ -57,6 +73,24 @@ mod tests {
         assert_eq!(parse_build(" 19045 "), 19045);
         assert_eq!(parse_build(""), 0);
         assert_eq!(parse_build("abc"), 0);
+    }
+
+    #[test]
+    fn detects_backdrop_support_from_windows_build() {
+        assert!(!supports_mica_backdrop(0));
+        assert!(!supports_acrylic_backdrop(0));
+        assert!(!supports_mica_backdrop(17134));
+        assert!(!supports_acrylic_backdrop(17134));
+
+        assert!(!supports_mica_backdrop(17763));
+        assert!(supports_acrylic_backdrop(17763));
+        assert!(!supports_mica_backdrop(19045));
+        assert!(supports_acrylic_backdrop(19045));
+
+        assert!(supports_mica_backdrop(22000));
+        assert!(supports_acrylic_backdrop(22000));
+        assert!(supports_mica_backdrop(26100));
+        assert!(supports_acrylic_backdrop(26100));
     }
 
     #[cfg(windows)]

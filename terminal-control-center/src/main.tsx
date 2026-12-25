@@ -11,15 +11,13 @@ import "./index.css"
 
 const queryClient = new QueryClient()
 
-// Read before the first render: the page's background depends on whether the window has Mica, its colors on the theme
-// and accent picked in Settings → Appearance.
+// Read before the first render: the page's colors and backdrop depend on Settings → Appearance and OS support.
 const [appInfo, appearance] = await Promise.all([getAppInfo(), appearanceOptions()])
 queryClient.setQueryData(queryKeys.appInfo, appInfo)
 queryClient.setQueryData(queryKeys.appearance, appearance)
-document.documentElement.dataset.backdrop = appInfo.hasMicaBackdrop ? "mica" : "solid"
 configureTerminals(appInfo.windowsBuild)
 applySystemTheme(appInfo.systemTheme)
-applyAppearance(appearance)
+applyAppearance(appearance, appInfo)
 void onSystemThemeChanged(applySystemTheme)
 
 limitPageMenu()

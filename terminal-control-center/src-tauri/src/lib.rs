@@ -33,20 +33,16 @@ use tcc_core::windows_build::windows_build;
 /// still leaves a window on screen.
 const SHOW_WINDOW_FALLBACK_DELAY: Duration = Duration::from_secs(3);
 
-/// Whether the main window got Mica, decided once at startup.
-pub(crate) struct Backdrop {
-    pub(crate) has_mica: bool,
-}
-
 #[tauri::command]
 fn app_info(
     app: AppHandle,
-    backdrop: State<'_, Backdrop>,
+    backdrop: State<'_, appearance::Backdrop>,
     started_in_tray: State<'_, background::StartedInTray>,
 ) -> AppInfo {
     AppInfo {
         version: app.package_info().version.to_string(),
-        has_mica_backdrop: backdrop.has_mica,
+        supports_mica_backdrop: backdrop.supports_mica(),
+        supports_acrylic_backdrop: backdrop.supports_acrylic(),
         windows_build: windows_build(),
         started_in_tray: started_in_tray.0,
         data_folder: app
@@ -83,13 +79,8 @@ fn focus_main_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
-        if let Some(backdrop) = app.try_state::<Backdrop>() {
-            appearance::sync_window_on_show(
-                app,
-                &window,
-                was_hidden_or_minimized,
-                backdrop.has_mica,
-            );
+        if let Some(backdrop) = app.try_state::<appearance::Backdrop>() {
+            appearance::sync_window_on_show(app, &window, was_hidden_or_minimized, &backdrop);
         }
     }
 }
@@ -161,9 +152,7 @@ pub fn run() {
             let window = app
                 .get_webview_window("main")
                 .expect("tauri.conf.json defines the main window");
-            // Mica needs Windows 11; on Windows 10 this fails and the UI paints its own background.
-            let has_mica = window_vibrancy::apply_mica(&window, None).is_ok();
-            app.manage(Backdrop { has_mica });
+            app.manage(appearance::Backdrop::detect());
             let data_folder = app.path().app_local_data_dir()?;
             fs::create_dir_all(&data_folder)?;
             let database = Arc::new(Database::open(&data_folder.join("tcc.db"))?);
@@ -197,13 +186,15 @@ pub fn run() {
             library.start_watching();
             library.refresh_all_in_background();
             background::start(app.handle(), &library.settings.get().background);
-            // The saved theme, while the window is still hidden, so its title bar, Mica and the WebView match from the
-            // first frame. A window left in Windows' theme is still usable, so a failure doesn't stop the app.
+            // The saved theme and backdrop, while the window is still hidden, so its title bar, DWM backdrop and the
+            // WebView match from the first frame. A window left in Windows' theme is still usable, so a failure doesn't
+            // stop the app.
             app.manage(appearance::ThemeSync::default());
+            let saved_appearance = library.settings.get().appearance;
             appearance::sync_startup_theme(
                 &window,
-                library.settings.get().appearance.theme,
-                has_mica,
+                &saved_appearance,
+                &app.state::<appearance::Backdrop>(),
                 !started_in_tray,
                 &app.state::<appearance::ThemeSync>(),
             );
@@ -228,23 +219,20 @@ pub fn run() {
                 }
                 WindowEvent::ThemeChanged(new_theme) => {
                     let app = window.app_handle();
-                    if let (Some(webview), Some(backdrop)) =
-                        (app.get_webview_window("main"), app.try_state::<Backdrop>())
-                    {
-                        appearance::handle_os_theme_changed(
-                            app,
-                            &webview,
-                            *new_theme,
-                            backdrop.has_mica,
-                        );
+                    if let (Some(webview), Some(backdrop)) = (
+                        app.get_webview_window("main"),
+                        app.try_state::<appearance::Backdrop>(),
+                    ) {
+                        appearance::handle_os_theme_changed(app, &webview, *new_theme, &backdrop);
                     }
                 }
                 WindowEvent::Focused(true) => {
                     let app = window.app_handle();
-                    if let (Some(webview), Some(backdrop)) =
-                        (app.get_webview_window("main"), app.try_state::<Backdrop>())
-                    {
-                        appearance::sync_window_on_show(app, &webview, false, backdrop.has_mica);
+                    if let (Some(webview), Some(backdrop)) = (
+                        app.get_webview_window("main"),
+                        app.try_state::<appearance::Backdrop>(),
+                    ) {
+                        appearance::sync_window_on_show(app, &webview, false, &backdrop);
                     }
                 }
                 _ => {}

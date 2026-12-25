@@ -62,7 +62,8 @@ export const queryKeys = {
 /** What a browser shows in place of the app's answers. */
 const BROWSER_APP_INFO: AppInfo = {
   version: "browser",
-  hasMicaBackdrop: false,
+  supportsMicaBackdrop: false,
+  supportsAcrylicBackdrop: false,
   windowsBuild: 0,
   startedInTray: false,
   dataFolder: "",
@@ -438,7 +439,12 @@ export function changeShortcut(shortcut: Shortcut | null): Promise<BackgroundSet
 }
 
 /** Settings → Appearance, as a browser shows it: the defaults. */
-const BROWSER_APPEARANCE: AppearanceSettings = { theme: "auto", accent: "blue", customAccent: "#155dfc" }
+const BROWSER_APPEARANCE: AppearanceSettings = {
+  theme: "auto",
+  backdrop: "solid",
+  accent: "blue",
+  customAccent: "#155dfc",
+}
 
 /** Settings → Appearance: the theme and the accent. */
 export function appearanceOptions(): Promise<AppearanceSettings> {

@@ -10,9 +10,13 @@ export type AppInfo = {
  */
 version: string, 
 /**
- * Whether the window has Windows 11's Mica backdrop. Without it (Windows 10), the UI paints its own background.
+ * Whether this Windows build supports Windows 11's Mica backdrop.
  */
-hasMicaBackdrop: boolean, 
+supportsMicaBackdrop: boolean, 
+/**
+ * Whether this Windows build supports Acrylic translucency (Windows 10 v1809+ and Windows 11).
+ */
+supportsAcrylicBackdrop: boolean, 
 /**
  * Windows' build number (26100 for Windows 11 24H2), which xterm.js needs to read a pseudo-console's output
  * right; 0 when it can't be read.

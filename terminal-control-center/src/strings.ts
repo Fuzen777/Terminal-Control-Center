@@ -406,12 +406,25 @@ export const strings = {
       notSaved: "Couldn't save the settings. Try again.",
     },
   },
-  /** Settings → Appearance: the theme and the accent, each taken at once. */
+  /** Settings → Appearance: the theme, window backdrop, and accent, each taken at once. */
   appearance: {
     title: "Appearance",
     theme: "Theme",
     themeHint: "Auto follows Windows' own light or dark mode.",
     themes: { auto: "Auto", light: "Light", dark: "Dark" },
+    backdrop: "Window Backdrop",
+    backdrops: { mica: "Mica", acrylic: "Acrylic", solid: "Solid" },
+    backdropOptionHints: {
+      mica: "Windows 11's wallpaper-tinted backdrop.",
+      micaUnavailable: "Requires Windows 11.",
+      acrylic: "Frosted glass showing windows behind Terminal Control Center.",
+      acrylicUnavailable: "Requires Windows 10 v1809 or newer.",
+      solid: "Solid background matching your theme.",
+    },
+    backdropHint: "Applied live behind the window. Solid keeps an opaque background.",
+    backdropHintNoMica:
+      "Mica requires Windows 11. Acrylic shows windows behind Terminal Control Center; Solid keeps an opaque background.",
+    backdropHintUnsupported: "Window backdrop effects require Windows 10 v1809 or newer. Using a solid background.",
     accent: "Accent Color",
     accentHint: "Colors primary buttons, focus rings, links and the favorite star.",
     accents: {

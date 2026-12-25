@@ -8,9 +8,11 @@ use ts_rs::TS;
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct AppearanceSettings {
-    /// Light or dark, or whichever Windows uses. The window (its title bar and Mica), the UI's colors and the
+    /// Light or dark, or whichever Windows uses. The window (its title bar and backdrop), the UI's colors and the
     /// terminals all follow it.
     pub theme: Theme,
+    /// The window's DWM backdrop effect behind translucent surfaces.
+    pub backdrop: WindowBackdrop,
     /// The color of primary buttons, focus rings, links and the favorite star.
     pub accent: Accent,
     /// The color picked for `Accent::Custom`, as `#rrggbb`, kept when another accent is picked. The UI works out its
@@ -25,6 +27,7 @@ impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
             theme: Theme::default(),
+            backdrop: WindowBackdrop::default(),
             accent: Accent::default(),
             custom_accent: DEFAULT_CUSTOM_ACCENT.to_owned(),
         }
@@ -67,6 +70,35 @@ pub enum Accent {
     Purple,
     /// The color in `AppearanceSettings::custom_accent`.
     Custom,
+}
+
+/// The window backdrop painted behind translucent surfaces in Settings → Appearance.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum WindowBackdrop {
+    /// Windows 11's wallpaper-tinted Mica backdrop.
+    Mica,
+    /// Frosted Acrylic translucency showing windows behind Terminal Control Center.
+    Acrylic,
+    /// Solid opaque background matching the active theme.
+    #[default]
+    Solid,
+}
+
+/// Resolves the requested backdrop against OS capabilities, falling back to `Solid` when unsupported.
+pub fn effective_backdrop(
+    requested: WindowBackdrop,
+    supports_mica: bool,
+    supports_acrylic: bool,
+) -> WindowBackdrop {
+    match requested {
+        WindowBackdrop::Mica if supports_mica => WindowBackdrop::Mica,
+        WindowBackdrop::Acrylic if supports_acrylic => WindowBackdrop::Acrylic,
+        WindowBackdrop::Solid | WindowBackdrop::Mica | WindowBackdrop::Acrylic => {
+            WindowBackdrop::Solid
+        }
+    }
 }
 
 /// Whether the app is light or dark.
@@ -185,7 +217,54 @@ mod tests {
         assert_eq!(settings, AppearanceSettings::default());
         assert_eq!(settings.accent, Accent::Blue);
         assert_eq!(settings.theme, Theme::Auto);
+        assert_eq!(settings.backdrop, WindowBackdrop::Solid);
         assert_eq!(serde_json::to_string(&Accent::Blue).unwrap(), r#""blue""#);
+        assert_eq!(
+            serde_json::to_string(&WindowBackdrop::Solid).unwrap(),
+            r#""solid""#
+        );
+        assert_eq!(
+            serde_json::to_string(&WindowBackdrop::Mica).unwrap(),
+            r#""mica""#
+        );
+        assert_eq!(
+            serde_json::to_string(&WindowBackdrop::Acrylic).unwrap(),
+            r#""acrylic""#
+        );
+    }
+
+    #[test]
+    fn resolves_effective_backdrop_from_os_support() {
+        assert_eq!(
+            effective_backdrop(WindowBackdrop::Mica, true, true),
+            WindowBackdrop::Mica
+        );
+        assert_eq!(
+            effective_backdrop(WindowBackdrop::Acrylic, true, true),
+            WindowBackdrop::Acrylic
+        );
+        assert_eq!(
+            effective_backdrop(WindowBackdrop::Solid, true, true),
+            WindowBackdrop::Solid
+        );
+
+        assert_eq!(
+            effective_backdrop(WindowBackdrop::Mica, false, true),
+            WindowBackdrop::Solid
+        );
+        assert_eq!(
+            effective_backdrop(WindowBackdrop::Acrylic, false, true),
+            WindowBackdrop::Acrylic
+        );
+
+        assert_eq!(
+            effective_backdrop(WindowBackdrop::Mica, false, false),
+            WindowBackdrop::Solid
+        );
+        assert_eq!(
+            effective_backdrop(WindowBackdrop::Acrylic, false, false),
+            WindowBackdrop::Solid
+        );
     }
 
     #[test]

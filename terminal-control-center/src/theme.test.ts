@@ -4,7 +4,11 @@ vi.mock("./terminals", () => ({
   restyleTerminals: vi.fn(),
 }))
 
-import { resolveTheme } from "./theme"
+import { effectiveWindowBackdrop, resolveTheme } from "./theme"
+
+const WIN_11 = { supportsMicaBackdrop: true, supportsAcrylicBackdrop: true }
+const WIN_10 = { supportsMicaBackdrop: false, supportsAcrylicBackdrop: true }
+const LEGACY = { supportsMicaBackdrop: false, supportsAcrylicBackdrop: false }
 
 describe("resolveTheme", () => {
   it("keeps explicit light or dark choices regardless of system theme", () => {
@@ -26,5 +30,26 @@ describe("resolveTheme", () => {
     expect(resolveTheme("auto", undefined, false)).toBe("light")
     expect(resolveTheme("auto", "", true)).toBe("dark")
     expect(resolveTheme("auto", "", false)).toBe("light")
+  })
+})
+
+describe("effectiveWindowBackdrop", () => {
+  it("honors Mica, Acrylic, and Solid on Windows 11", () => {
+    expect(effectiveWindowBackdrop("mica", WIN_11)).toBe("mica")
+    expect(effectiveWindowBackdrop("acrylic", WIN_11)).toBe("acrylic")
+    expect(effectiveWindowBackdrop("solid", WIN_11)).toBe("solid")
+  })
+
+  it("falls back from Mica to Solid on Windows 10 while keeping Acrylic", () => {
+    expect(effectiveWindowBackdrop("mica", WIN_10)).toBe("solid")
+    expect(effectiveWindowBackdrop("acrylic", WIN_10)).toBe("acrylic")
+    expect(effectiveWindowBackdrop("solid", WIN_10)).toBe("solid")
+  })
+
+  it("falls back to Solid when neither effect is supported and keeps requested when support is unknown", () => {
+    expect(effectiveWindowBackdrop("mica", LEGACY)).toBe("solid")
+    expect(effectiveWindowBackdrop("acrylic", LEGACY)).toBe("solid")
+    expect(effectiveWindowBackdrop("mica", undefined)).toBe("mica")
+    expect(effectiveWindowBackdrop("acrylic", undefined)).toBe("acrylic")
   })
 })

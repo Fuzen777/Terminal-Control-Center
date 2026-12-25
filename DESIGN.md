@@ -15,7 +15,7 @@ type: Agent Instructions
 | Icon set | lucide |
 | Touch support | No |
 | Themes | Dark and light, following Windows by default (Settings → Appearance → Theme), as in Tsundoku: the tokens carry both |
-| Deviations | Tsundoku's Windows 11 layout (Mica, title bar drawn by the app), with its translucent layers rather than the shared neutral ladder. The terminal's ANSI colors are the script's own output, not design tokens; it has one palette per theme |
+| Deviations | Optional Windows 11 Mica and Windows 10 v1809+ Acrylic backdrops (default Solid), with translucent layers rather than the shared neutral ladder. The terminal's ANSI colors are the script's own output, not design tokens; it has one palette per theme |
 
 ---
 
@@ -26,7 +26,7 @@ Every color is a token in the `@theme` block of `terminal-control-center/src/ind
 Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `dark` picks one, and without it both stay, following Windows. Never use `prefers-color-scheme` or Tailwind's `dark:` variant; a color that differs between themes is a token.
 
 > [!info]
-> With Mica, the window itself is the background: surfaces are translucent so it shows through. `<html data-backdrop="mica">` makes the page transparent; `solid` (Windows 10) paints `--color-bg` instead.
+> With Mica or Acrylic, the window itself is the background: surfaces are translucent so it shows through. `<html data-backdrop="mica">` and `<html data-backdrop="acrylic">` make the page transparent; `solid` (the default, and fallback on unsupported Windows versions) paints `--color-bg` instead. Under `acrylic`, `--color-surface` (`light-dark(rgb(245 245 245 / 0.72), rgb(20 20 20 / 0.72))`) and `--color-card` (`light-dark(rgb(255 255 255 / 0.88), rgb(38 38 38 / 0.78))`) stay firmer so entry text and transparent terminal output stay crisp over bright or busy windows behind the app.
 
 ### Role Mapping
 
@@ -89,7 +89,7 @@ Each accent is a `[data-accent]` block in `index.css` setting the four Signature
 - Runs, under the sources: one `Card` with When Already Running (a `SegmentedControl`: Ask, Focus Existing, Stop & Restart, Run in New Tab) and its hint.
 - Background, under the runs: one `Card` with Shortcut (a read-only text field that, focused, shows Press the Keys and the modifiers held, then the chord written `Ctrl+Shift+T`; Clear, `ghost`, beside it; a refusal as a `danger` `StatusMessage` under it; its hint in 12 px Text Muted) and Start with Windows (a checkbox, disabled in development builds with the reason as its hint).
 - The first steps' card sits above the entry list once a folder exists: a semibold title and a Text Secondary sentence, then the shortcut field with Skip (`ghost`), then Start with Windows (`primary`) beside Skip.
-- Appearance, under Background: one `Card` with Theme (a `SegmentedControl`: Auto, Light, Dark) and Accent Color (a `radiogroup` of 28 px round swatches in each accent's fill, the selected one with a check and a Text Secondary ring; the last is Custom Color…, a pipette until it is picked, which opens an anchored popover with a 2D saturation/brightness square, hue slider, live preview swatch, and `#rrggbb` hex field). Each is a `Field` with its hint under it.
+- Appearance, under Background: one `Card` with Theme (a `SegmentedControl`: Auto, Light, Dark), Window Backdrop (a `SegmentedControl`: Mica, Acrylic, Solid; default Solid; unsupported options on older Windows builds are disabled with their reason as hover text), and Accent Color (a `radiogroup` of 28 px round swatches in each accent's fill, the selected one with a check and a Text Secondary ring; the last is Custom Color…, a pipette until it is picked, which opens an anchored popover with a 2D saturation/brightness square, hue slider, live preview swatch, and `#rrggbb` hex field). Each is a `Field` with its hint under it.
 - About, last: one `Card` with Version (tabular figures) and Data Folder (its path in 12 px monospace Text Muted, selectable, with Open Data Folder `secondary` `sm` beside it and its hint under it).
 - Run Mode in the details is a segmented control; a mode the entry can't use is disabled with its reason as hover text (Not for This Type: Terminal and Elevated on an AutoHotkey script, Detached on a registry file). A Detached run's status is `CircleArrowOutUpRight` in Text Muted, labelled Started.
 
