@@ -32,6 +32,7 @@ export function useEntries() {
     // interpreter changes them), the ignore globs and the orphaned settings this way.
     const listening = onIndexChanged(() => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.entries })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.entryDetails })
       void queryClient.invalidateQueries({ queryKey: queryKeys.virtualFolders })
       void queryClient.invalidateQueries({ queryKey: queryKeys.commandLine })
       void queryClient.invalidateQueries({ queryKey: queryKeys.ignoreGlobs })

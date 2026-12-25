@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "compact-details-pane-and-script-guidance",
+  "title": "Compact Details Pane and Script Guidance",
+  "steps": "1. Select a PowerShell script with `param(...)` (e.g. `Scripts\\Prune-Build.ps1`). Verify the pinned header (title, type badge, favorite star, Run, quick actions), toggle the description `+`/`-` button on the left and confirm it stays anchored in place while switching between summary and full description, and check the execution summary banner (runtime, folder, mode).\n2. Toggle switches and type into value parameter fields; confirm they stay synced bidirectionally with the Arguments field and live Command Line preview. Save a preset and click its one-click pill, then click `Show Path` / `Hide Path` under Command Line.\n3. Expand **Source Preview** and verify tabular line numbers, soft-wrapped long lines with no horizontal scrollbar, and `Open in Editor`. Expand **Settings** (verify the `Customized` indicator updates after changing a setting), then restart the app and confirm both accordion open/closed states persist.\n4. Select a Batch file using positional arguments (`%1`–`%9` / `%*`) and verify **Positional Arguments** hints appear. Select a `.reg` file and verify Arguments are replaced by **Registry Changes** and the snapshot/undo readiness banner.\n5. Select an entry with a past run carrying arguments and click **Use Args** to confirm it populates the Arguments field.",
+  "expected": "Pinned compact header and anchored left +/- description toggle stay stable while scrolling and toggling; execution banner accurately summarizes runtime, folder, mode, and warnings/notes; PowerShell parameters sync live with Arguments and Command Line; Batch positional hints and Registry change summaries display cleanly; preset pills and Use Args populate Arguments; Settings and soft-wrapped line-numbered Source Preview persist open/closed state without horizontal scrolling.",
+  "tasks": [
+    "TCC-024"
+  ],
+  "runs": [
+    {
+      "id": "4ffa0302-b0c3-4e8c-8c3e-4c9869468a25",
+      "result": "partial",
+      "evidence": "Automated checks passed for v0.1.20: cargo fmt --check, Clippy (-D warnings), cargo test (262 tcc-core passed / 1 ignored, 5 tcc_lib passed), tsc -b, ESLint (--max-warnings 0), Vitest (11 files / 81 tests passed), and Vite production build (789 ms). Manual visual verification of the live right-side pane rendering and wrapped source preview remains.",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-25T09:08:52Z"
+    }
+  ],
+  "created_at": "2026-12-25T09:08:52Z",
+  "updated_at": "2026-12-25T09:08:52Z"
+}

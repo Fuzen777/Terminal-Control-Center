@@ -79,11 +79,11 @@ export function DetailsDock({ children, onClearSelection }: DetailsDockProps) {
           onClick={() => slot.onLayoutChange({ ...slot.layout, collapsed: true })}
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 [scrollbar-gutter:stable]">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {hasSelection ? (
           <FlatCardContext value>{children}</FlatCardContext>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 py-3 text-center">
             <PanelRight size={24} className="text-fg-muted" />
             <p className="text-xs text-fg-muted">{strings.details.empty}</p>
           </div>

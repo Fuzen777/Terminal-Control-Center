@@ -33,17 +33,19 @@ interface EntrySettingsFormProps {
   entry: Entry
   /** Saves one setting in the entry's root config. */
   onChange: (setting: EntrySetting) => void
+  /** Hides the section heading when embedded inside a collapsible accordion header. */
+  hideTitle?: boolean
 }
 
 /** The selected entry's settings, each saved the moment it changes; a text field, when it's left. A custom command's
  * name, description and folder are its dialog's (Edit Command…). */
-export function EntrySettingsForm({ entry, onChange }: EntrySettingsFormProps) {
+export function EntrySettingsForm({ entry, onChange, hideTitle = false }: EntrySettingsFormProps) {
   const { settings } = entry
   const isCommand = entry.command !== null
   const text = (value: string) => (value.trim() === "" ? null : value.trim())
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold text-fg-secondary">{strings.entrySettings.title}</h3>
+      {!hideTitle && <h3 className="text-xs font-semibold text-fg-secondary">{strings.entrySettings.title}</h3>}
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs">
         {!isCommand && (
           <>

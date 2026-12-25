@@ -9,6 +9,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::config::RunMode;
+use crate::guidance::{self, EntryGuidance, SourcePreview};
 use crate::history::{EntryHistory, History};
 use crate::index::{Entry, EntryKey, Index};
 use crate::providers::{self, ProviderId, RunOverrides};
@@ -63,6 +64,10 @@ pub struct EntryDetails {
     pub history: EntryHistory,
     /// A registry file's: whether an import of it can be undone (Undo Last Apply).
     pub can_undo: bool,
+    /// Structured script parameter or registry change guidance extracted from the entry.
+    pub guidance: EntryGuidance,
+    /// Bounded read-only preview of the entry's source file or custom command.
+    pub source: Option<SourcePreview>,
 }
 
 /// What the caller chose when the entry already has a live terminal tab.
@@ -597,10 +602,19 @@ impl Launcher<'_> {
             .map_err(|error| EntryError::NotOpened {
                 detail: error.to_string(),
             })?;
+        let (guidance, source) = match &entry.command {
+            Some(command) => (
+                EntryGuidance::None,
+                Some(guidance::source_preview_from_text(&command.run)),
+            ),
+            None => guidance::inspect_file(&entry_file(&root, &entry.key), entry.provider),
+        };
         Ok(EntryDetails {
             path: entry_path(&root, &entry),
             history,
             can_undo: entry.provider == ProviderId::Registry && self.registry.can_undo(key),
+            guidance,
+            source,
         })
     }
 

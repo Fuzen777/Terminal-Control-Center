@@ -283,7 +283,13 @@ export function setSource(provider: ProviderId, enabled: boolean): Promise<Sourc
 /** The entry's file and its history. Fails with an `EntryError`. */
 export function entryDetails(entry: EntryKey): Promise<EntryDetails> {
   if (!isTauri()) {
-    return Promise.resolve({ path: entry.path, history: { lastArguments: null, runs: [] }, canUndo: false })
+    return Promise.resolve({
+      path: entry.path,
+      history: { lastArguments: null, runs: [] },
+      canUndo: false,
+      guidance: { kind: "none" },
+      source: null,
+    })
   }
   return invoke<EntryDetails>("entry_details", { entry })
 }

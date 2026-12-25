@@ -715,6 +715,8 @@ export function EntriesView({
               showRun={showsExistingRun(selected)}
               confirming={armedId === entryId(selected.key)}
               onRun={() => requestRun(selected)}
+              onRunAnother={() => void run(selected, "runInNewTab")}
+              onToggleFavorite={() => void changeSetting(selected, { kind: "favorite", value: !selected.favorite })}
               onSetting={(setting) => void changeSetting(selected, setting)}
               onSavePreset={(name, args) =>
                 void attempt(selected, () => savePreset(selected.key, { name, args }), describeConfigError)

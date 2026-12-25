@@ -10,6 +10,7 @@ pub mod background;
 pub mod config;
 pub mod database;
 mod describe;
+pub mod guidance;
 pub mod history;
 pub mod index;
 pub mod launch;

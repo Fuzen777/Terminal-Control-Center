@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "TCC-024",
+  "aliases": [],
+  "title": "Compact Single-Column Details Pane with Script Guidance",
+  "description": "## Goal\n\nDetails panel is mostly empty room. This leads to two issues : \n1. Wasted space, could be more compact\n2. Lack of features, despite having the details panel, the app offers little to no guidance over standard script interactions.\n\n## Behavior\n\n## Out of Scope\n",
+  "type": "feature",
+  "status": "review",
+  "priority": 5,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [
+    "TCC-025"
+  ],
+  "related": [
+    "TCC-025"
+  ],
+  "comments": [
+    {
+      "id": "174e42a1-b15a-48df-8758-fd93e9010487",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-25)\n\n1. **Structure (Structure 2 — Single-Column Compact with Collapsible Sections)**: Designed to make full use of the tall full-height right inspector from @TCC-025. Keep a compact sticky header (title, type/status badge, favorite star, primary **Run**/**Apply** button, compact quick actions row: `Open in Editor`/`Edit Command…`, `Reveal`, `Copy Command`, `Run Another`/`Undo Last Apply`), followed by `Overview` + Arguments/Guidance + Virtual Folders + compact Path/Command Line + `Last Runs`, with **Settings** and **Source Preview** as collapsible accordion sections in one scrolling column.\n2. **Description Toggle Placement**: Place the expand/collapse `+` / `-` button at the **start (left)** of the description so the toggle stays anchored in the same position and never jumps around when toggling between summary and full description.\n3. **Wrapped Source Preview**: In the collapsible **Source Preview** section, display a read-only monospace snippet of the entry's file with line numbers and an `Open in Editor` button. **Soft-wrap long lines** (`whitespace-pre-wrap break-words` / `break-all` for long unbroken tokens) so code fits inside the tall right column without horizontal scrolling.\n4. **All 4 Script Guidance Features Included**:\n   - **Presets & Clickable Past-Run Args**: Render saved presets as one-click pills right under the Arguments field (keeping `Save as Preset…` / `Remove` management accessible), and add a clickable `Use Args` chip on past-run rows that carry arguments.\n   - **Parameter & Flag Discovery**: Extract and surface structured script argument guidance from the core:\n     - **PowerShell (`.ps1`)**: Parse `param(...)` declarations (switches, strings, typed params, defaults) paired with `.PARAMETER` help comments into interactive switches/fields that sync bidirectionally with Arguments and the live Command Line preview.\n     - **Batch (`.cmd` / `.bat`)**: Surface lightweight positional parameter hints (`%~1`–`%~9`, `%*`, header usage notes) when present.\n     - **Registry (`.reg`)**: Hide Arguments and show a concise summary of the keys/values the file writes (using existing `registry::parse`).\n     - Other types keep the standard Arguments input + Presets + Context Banner cleanly.\n   - **Read-Only Script / Source Preview**: Bounded read (e.g. first N lines / capped byte size so huge files stay fast) exposed via a Tauri command into the collapsible **Source Preview** section (custom commands show their inline command text instead).\n   - **Contextual Run-Mode & Execution Summary**: Compact banner at the top of the body summarizing interpreter, working folder, confirm-before-running / elevated warnings, or `.reg` snapshot & undo readiness.\n\n**Current state**:\n- `terminal-control-center/src/components/EntryDetails.tsx` renders all fields, settings, and last runs flat inside the old wide bottom dock.\n- `terminal-control-center/core/src/providers/` and `core/src/describe.rs` extract summary and description only; no parameter discovery or bounded source-preview command exists yet.\n- `terminal-control-center/core/src/registry/parse.rs` already parses `.reg` operations.\n- Reference UI Lab viewed during grilling: `tcc-024-025-details-lab.html` (Tab 2, Structure 2 + all 4 guidance toggles).\n\n**Assumed, not discussed**:\n- Persist collapsible section open/closed state (Settings, Source Preview) in `localStorage`, defaulting collapsed so the overview fits comfortably on initial load.\n- Cap source preview read size (e.g. first 200 lines / 64 KB) with a clear truncation indicator pointing to `Open in Editor`.\n- All new Rust DTOs derive `ts_rs::TS` with `#[ts(export)]` (regenerating `src/bindings`); all UI text lives in `src/strings.ts` (Title Case labels, sentence case hints, zero raw colors); update `DESIGN.md` and `FEATURES.md`.\n- Add unit tests in `tcc-core` for PowerShell `param()`/`.PARAMETER` parsing, Batch positional hint extraction, and bounded source preview reading, plus a Koma manual check for live right-pane rendering and wrapped source preview.\n\n**Effort (`l`)**: Core Rust parsers & bounded source preview command + `ts_rs` bindings, full `EntryDetails` redesign to single-column compact with anchored `+/-` description toggle, collapsible Settings & wrapped Source Preview, interactive parameter controls synced with Arguments/Command Line, preset & past-run chips, context banner, docs, and tests.",
+      "created_at": "2026-12-25T07:21:02Z",
+      "updated_at": "2026-12-25T07:21:02Z"
+    },
+    {
+      "id": "005bad74-64ec-4efd-9b7e-c140238a60dd",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**:\n  - Added pure Rust `tcc_core::guidance` module with `ts_rs` bindings (`EntryGuidance`, `SourcePreview`, `PowerShellParameter`, `PowerShellParameterKind`, `BatchParameterHint`, `RegistryChangeSummary`, `RegistryChangeAction`) extracting top-level PowerShell `param(...)` + `.PARAMETER` help (ignoring nested functions), Batch positional hints (`%1`–`%9`, `%*` with `set` variable labels), capped `.reg` change summaries (up to 25 ops via `registry::parse` and `Value::readable()`), and bounded read-only source previews (200 lines / 64 KB, UTF-16 BOM & CRLF aware).\n  - Extended `EntryDetails` with `guidance` and `source` directly in `Launcher::details` (no extra Tauri command/round-trip needed), returning inline command text for custom commands and invalidating `entryDetails` on `index-changed`.\n  - Added `src/scriptArgs.ts` + `src/scriptArgs.test.ts` for pure bidirectional PowerShell argument parsing/updating, `localStorage`-persisted collapsible section state (`details-sections`, defaulting collapsed), custom-settings detection, and concise working-folder labels.\n  - Redesigned `EntryDetails.tsx` to Structure 2: pinned compact header (title, type/status/`Customized` badges, favorite star, Run/Apply/Confirm/Show Run, compact quick actions including `Run Another` and `Undo Last Apply`), scrolling single-column body with anchored left `+`/`-` description toggle, contextual execution summary banner, one-click preset pills, interactive PowerShell parameters / Batch positional hints / Registry Changes list, Virtual Folders, compact Command Line with `Show Path`/`Hide Path` toggle, clickable `Use Args` chips on past runs, and collapsible `Settings` and soft-wrapped line-numbered `Source Preview` accordions.\n  - Updated `DESIGN.md`, `FEATURES.md`, and `AGENTS.md`, and bumped patch version `0.1.19` → `0.1.20`.\n- **Verification**:\n  - `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` (`262` `tcc-core` passed / `1` ignored, `5` `tcc_lib` passed), `tsc -b`, `eslint . --max-warnings 0`, `vitest` (`11` files / `81` tests passed), and `npm run build` (`789ms`) all passed with zero errors and zero warnings.\n  - Linked manual check `Compact Details Pane and Script Guidance` (`partial` agent run recorded) awaits live UI verification in `Review`.\n- **Decided autonomously**:\n  - Extended existing `EntryDetails` DTO instead of adding separate Tauri commands so guidance and source preview share the existing lazy TanStack Query fetch and cache invalidation.\n  - Attached same-line PowerShell comments placed immediately after a trailing comma (`$WhatIf, # Note`) to the preceding parameter chunk so inline help matches common PowerShell formatting.\n  - Used `expandedDescriptionId` / `pathVisibleId` keyed by `entryId` so per-entry toggles reset automatically when switching entries without calling `setState` inside render.",
+      "created_at": "2026-12-25T09:08:52Z",
+      "updated_at": "2026-12-25T09:08:52Z"
+    }
+  ],
+  "effort": "l",
+  "template": "feature",
+  "review_since": "2026-12-25T09:08:52Z",
+  "changelog_entry": "**Compact Details Pane & Script Guidance** - Redesigned the right-side details inspector into a compact single-column layout with anchored description toggles, execution summary banners, interactive PowerShell parameter controls, Batch positional hints, Registry change previews, one-click preset and past-run argument chips, and collapsible Settings and wrapped Source Preview sections.",
+  "files": [
+    {
+      "path": ".tasks/files/TCC-024/Screenshot 2026-12-25 042708.png"
+    }
+  ],
+  "created_at": "2026-12-25T03:27:53Z",
+  "updated_at": "2026-12-25T09:08:52Z",
+  "closed_at": null
+}
