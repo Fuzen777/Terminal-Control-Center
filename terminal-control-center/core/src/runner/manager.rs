@@ -592,6 +592,19 @@ mod tests {
     }
 
     #[cfg(windows)]
+    fn wait_for_active_processes(session: &RunSession, minimum: u32, limit: Duration) {
+        let started_at = Instant::now();
+        while session.active_processes() < minimum {
+            assert!(
+                started_at.elapsed() < limit,
+                "expected at least {minimum} active processes within {limit:?}, got {}",
+                session.active_processes()
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[cfg(windows)]
     #[test]
     fn stop_ends_the_run_and_everything_it_started() {
         within_time_limit(|manager, recorder| {
@@ -605,8 +618,7 @@ mod tests {
                 )
                 .expect("starts");
             let session = manager.session(run.id).expect("runs");
-            thread::sleep(Duration::from_secs(1));
-            assert!(session.active_processes() >= 2, "ping has started");
+            wait_for_active_processes(&session, 2, Duration::from_secs(5));
 
             let stopped_at = Instant::now();
             manager.stop(run.id);
@@ -674,14 +686,7 @@ mod tests {
                 )
                 .expect("starts");
             let session = manager.session(run.id).expect("runs");
-            let started_at = Instant::now();
-            while session.active_processes() < 2 {
-                assert!(
-                    started_at.elapsed() < Duration::from_secs(3),
-                    "ping started"
-                );
-                thread::sleep(Duration::from_millis(20));
-            }
+            wait_for_active_processes(&session, 2, Duration::from_secs(5));
 
             let closed_at = Instant::now();
             manager.close(run.id);
@@ -785,14 +790,7 @@ mod tests {
                 )
                 .expect("starts");
             let old_session = manager.session(run.id).expect("runs");
-            let started_at = Instant::now();
-            while old_session.active_processes() < 2 {
-                assert!(
-                    started_at.elapsed() < Duration::from_secs(3),
-                    "ping started"
-                );
-                thread::sleep(Duration::from_millis(20));
-            }
+            wait_for_active_processes(&old_session, 2, Duration::from_secs(5));
             lock(&recorder.changes).clear();
 
             let restarted = manager

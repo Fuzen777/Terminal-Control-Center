@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "id": "TCC-021",
+  "aliases": [],
+  "title": "Poll Instead of Fixed 1s Sleep in stop_ends_the_run_and_everything_it_started",
+  "description": "In `terminal-control-center/core/src/runner/manager.rs` (`stop_ends_the_run_and_everything_it_started`), the test sleeps a fixed `Duration::from_secs(1)` and then asserts `session.active_processes() >= 2` (`\"ping has started\"`). Under full parallel `cargo test --workspace` load, ConPTY + `cmd` + `ping` occasionally take slightly over 1 s to both join the job object, causing a transient failure even though the test passes cleanly in isolation. Replace the fixed sleep with a short polling loop up to a bounded deadline (e.g. 5 s, matching the existing `Stop` wait loop right below it).",
+  "type": "bug",
+  "status": "done",
+  "priority": 5,
+  "labels": [
+    "agent-ready",
+    "quick-win"
+  ],
+  "order": 1000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "c25dc591-325b-4593-951d-cfa1b363485e",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "**Current state**:\n- `terminal-control-center/core/src/runner/manager.rs` (`stop_ends_the_run_and_everything_it_started`, around line 525) sleeps a fixed `Duration::from_secs(1)` before asserting `session.active_processes() >= 2`.\n- Two sibling Windows tests in the same module (`closing_a_running_run_stops_it_runs_its_hook_and_notifies_closed` and `stop_and_restart_with_stops_live_run_and_restarts_same_tab`) already poll `active_processes() < 2` every `20 ms` up to a `3 s` deadline.\n\n**Assumed, not discussed**:\n- Extract a small test helper polling `session.active_processes() >= 2` every `20 ms` up to a bounded `5 s` deadline (comfortably inside `TIME_LIMIT = 10 s`) and share it across the Windows process-tree tests.\n\n**Effort (`xs`)**: Single test file edit with a small shared polling helper, zero production code changes.",
+      "created_at": "2026-12-25T02:25:53Z",
+      "updated_at": "2026-12-25T02:25:53Z"
+    },
+    {
+      "id": "553bf64e-9446-402b-91cc-2d4dc92e8dd1",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-25)\n\n- **Changes**: Added shared `wait_for_active_processes(session: &RunSession, minimum: u32, limit: Duration)` test helper in `core/src/runner/manager.rs` polling every 20 ms up to a 5 s bounded deadline, replacing the fixed 1 s sleep in `stop_ends_the_run_and_everything_it_started` and deduplicating the two 3 s loops in `closing_a_running_run_stops_it_runs_its_hook_and_notifies_closed` and `stop_and_restart_with_stops_live_run_and_restarts_same_tab`. Bumped patch version to `0.1.14`.\n- **Verification**: `Scripts\\Check.cmd` exited 0 (`cargo fmt --all --check`, Clippy `-D warnings`, `cargo test --workspace`: 240 `tcc-core` passed / 1 ignored, 5 `tcc_lib` passed; `tsc -b`, ESLint `--max-warnings 0`, Vitest: 8 files / 60 tests passed).",
+      "created_at": "2026-12-25T02:35:56Z",
+      "updated_at": "2026-12-25T02:35:56Z"
+    }
+  ],
+  "effort": "xs",
+  "template": "bug",
+  "include_in_changelog": false,
+  "created_at": "2026-12-25T01:22:37Z",
+  "updated_at": "2026-12-25T02:35:56Z",
+  "closed_at": "2026-12-25T02:35:56Z"
+}
