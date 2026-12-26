@@ -1,0 +1,5 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Shirei Dev",
+  "identifier": "io.github.fuzen777.shirei.dev"
+}

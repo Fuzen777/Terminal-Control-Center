@@ -1,0 +1,46 @@
+[package]
+name = "shirei-core"
+description = "Shirei's logic, with no Tauri dependency."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+dirs = "7"
+encoding_rs = "0.8.44"
+globset = "0.4.22"
+ignore = "0.4.35"
+notify = "9.0.0"
+# The pseudo-consoles runs are shown through (runner/session.rs).
+portable-pty = "0.9.0"
+regex = "1.13.2"
+rusqlite = { version = "0.41", features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror = "2"
+toml = "1.2.3"
+toml_edit = "0.25.21"
+ts-rs = "12.0.1"
+which = "8.0.6"
+
+# Windows' build number, which xterm.js needs to read the pseudo-console's output right (windows_build.rs); the job
+# objects that hold each run's processes (runner/job.rs); the user's current environment (runner/environment.rs);
+# splitting typed arguments as Windows does (runner/arguments.rs); Git for Windows' folder and opening an AutoHotkey script
+# through its file association (runner/interpreters.rs, runner/detached.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Environment",
+    "Win32_System_JobObjects",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile = "3"

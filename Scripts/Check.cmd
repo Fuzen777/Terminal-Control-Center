@@ -3,7 +3,7 @@ rem Checks the Rust code's formatting, runs Clippy with warnings as errors and t
 rem tests the UI. Stops at the first failure. Run it before every commit.
 rem Passed or not, it then deletes old builds of our own crates from the build folder it used (Prune-Build.ps1), which
 rem would otherwise grow by gigabytes a day. Its exit code stays the checks'.
-cd /d "%~dp0..\terminal-control-center" || exit /b 1
+cd /d "%~dp0..\shirei" || exit /b 1
 call :checks
 set "RESULT=%ERRORLEVEL%"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Prune-Build.ps1"

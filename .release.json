@@ -1,11 +1,11 @@
 {
-  "name": "Terminal Control Center",
+  "name": "Shirei",
   "versionFiles": [
-    { "path": "terminal-control-center/package.json", "kind": "package-json" },
-    { "path": "terminal-control-center/package-lock.json", "kind": "package-lock" },
-    { "path": "terminal-control-center/Cargo.toml", "kind": "cargo-toml", "workspace": true }
+    { "path": "shirei/package.json", "kind": "package-json" },
+    { "path": "shirei/package-lock.json", "kind": "package-lock" },
+    { "path": "shirei/Cargo.toml", "kind": "cargo-toml", "workspace": true }
   ],
-  "cargoLock": "terminal-control-center/Cargo.toml",
-  "build": { "command": "Scripts\\Terminal Control Center - Build-Portable.cmd", "shell": "cmd" },
+  "cargoLock": "shirei/Cargo.toml",
+  "build": { "command": "Scripts\\Shirei - Build-Portable.cmd", "shell": "cmd" },
   "publish": { "kind": "none" }
 }

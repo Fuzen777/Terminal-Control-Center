@@ -1,7 +1,7 @@
 ---
 type: Agent Instructions
 ---
-# Terminal Control Center Design Reference
+# Shirei Design Reference
 
 > [!abstract]
 > This app's declarations and surfaces. Everything else follows the workspace's shared `DESIGN.md` (`C:\Users\Fuzen\Coding\DESIGN.md`); where the two differ, this file wins.
@@ -21,7 +21,7 @@ type: Agent Instructions
 
 ## Color
 
-Every color is a token in the `@theme` block of `terminal-control-center/src/index.css`, written `light-dark(light, dark)`. Tailwind turns each one into utilities (`bg-surface`, `text-fg-muted`, `border-line`…). Never write a raw color in a component.
+Every color is a token in the `@theme` block of `shirei/src/index.css`, written `light-dark(light, dark)`. Tailwind turns each one into utilities (`bg-surface`, `text-fg-muted`, `border-line`…). Never write a raw color in a component.
 
 Which side of `light-dark()` shows follows `data-theme` on `:root`: `light` or `dark` picks one, and without it both stay, following Windows. Never use `prefers-color-scheme` or Tailwind's `dark:` variant; a color that differs between themes is a token.
 

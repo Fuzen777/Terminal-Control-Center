@@ -36,7 +36,7 @@ function Stop-Refused([string] $reason) {
 # Cargo's build folder for the workspace in a checkout or worktree, as its .cargo\config.toml sets it. CARGO_TARGET_DIR
 # is left out, so a variable set for one build doesn't make every worktree look like it builds there.
 function Get-BuildFolder([string] $checkout) {
-    $workspace = Join-Path $checkout "terminal-control-center"
+    $workspace = Join-Path $checkout "shirei"
     if (-not (Test-Path -LiteralPath (Join-Path $workspace "Cargo.toml"))) { return $null }
     $saved = $env:CARGO_TARGET_DIR, $env:CARGO_BUILD_TARGET_DIR
     $env:CARGO_TARGET_DIR = $null

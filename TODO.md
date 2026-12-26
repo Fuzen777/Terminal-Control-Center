@@ -11,7 +11,7 @@ rules:
   sub-categories: Group tasks by the feature or part of the app they touch. When a task needs another one, the prerequisite comes first.
   quick-wins: Simple, uncontentious tasks that fit in one pass. This category takes precedence over the others, except Concerns and Features in Consideration, which need their category for context. Its only sub-categories are Features and Fixes, and entries about neighbouring components sit next to each other.
 ---
-# Terminal Control Center TODO
+# Shirei TODO
 
 > [!info]
 > v1 itself is specified in [PROJECT](./PROJECT.md), and built following the [Implementation Plan](<./DOCUMENTATION/Specs/Implementation Plan.md>). This list holds what comes after it.

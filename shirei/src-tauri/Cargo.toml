@@ -1,0 +1,46 @@
+[package]
+name = "shirei"
+description = "Finds the scripts under your folders, says what each does, and runs them in terminals of its own."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+# The `_lib` suffix keeps the lib name apart from the bin name, which clash on Windows: https://github.com/rust-lang/cargo/issues/8519
+name = "shirei_lib"
+# Tauri's template adds staticlib and cdylib for iOS and Android builds, which this app doesn't have: they cost over a
+# gigabyte and link time per build.
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+shirei-core = { path = "../core" }
+# generate_context! writes plugins' settings from tauri.conf.json as serde_json values.
+serde_json.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-window-state = "2.5.0"
+window-vibrancy = "0.8.1"
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-notification = "2.8.0"
+# Kept at the version of package.json's @fuzen/ui.
+tauri-plugin-fuzen-title-bar = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "v0.6.0" }
+tauri-plugin-fuzen-notifications = { git = "https://github.com/Fuzen777/Fuzen-UI", tag = "v0.6.0" }
+
+# Showing a file in the default folder app and opening it in its editor without the shell's dialogs (shell.rs).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }

@@ -1,5 +1,5 @@
 <#
-  Deletes old builds of Terminal Control Center's own crates from Cargo's build folder. Every version bump gives each of our crates
+  Deletes old builds of Shirei's own crates from Cargo's build folder. Every version bump gives each of our crates
   new build hashes (one each for the build, the tests and Clippy), and Cargo never deletes the old ones, so a build
   folder grows by gigabytes a day: this one had reached 50 GB by 2026-12-18. See AGENTS.md.
   The build folder is the one Cargo uses for the workspace (cargo metadata's target_directory, so a .cargo\config.toml
@@ -15,7 +15,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$workspace = Join-Path $PSScriptRoot "..\terminal-control-center"
+$workspace = Join-Path $PSScriptRoot "..\shirei"
 $keepWithin = [TimeSpan]::FromHours(1)
 
 Push-Location $workspace
@@ -32,7 +32,7 @@ if (-not (Test-Path -LiteralPath $TargetDir -PathType Container)) {
     exit 0
 }
 
-# Each crate's names as entries spell them: packages (tcc-core) and their targets (tcc_core, tcc_lib),
+# Each crate's names as entries spell them: packages (shirei-core) and their targets (shirei_core, shirei_lib),
 # with "-" and "_" both, grouped under one name.
 $crates = @{}
 foreach ($package in $metadata.packages) {
@@ -45,11 +45,11 @@ foreach ($package in $metadata.packages) {
 }
 $alternatives = ($crates.Keys | Sort-Object Length -Descending | ForEach-Object { [regex]::Escape($_) }) -join "|"
 $patterns = @{
-    # libtcc_core-0123456789abcdef.rlib, tcc_core-0123456789abcdef.d
+    # libshirei_core-0123456789abcdef.rlib, shirei_core-0123456789abcdef.d
     "deps"         = "^(lib)?(?<name>$alternatives)-[0-9a-f]{16}(\..*)?$"
-    # tcc_core-2r3qeprt5lyl8
+    # shirei_core-2r3qeprt5lyl8
     "incremental"  = "^(?<name>$alternatives)-[0-9a-z]+$"
-    # tcc-core-0123456789abcdef
+    # shirei-core-0123456789abcdef
     ".fingerprint" = "^(?<name>$alternatives)-[0-9a-f]{16}$"
     "build"        = "^(?<name>$alternatives)-[0-9a-f]{16}$"
 }

@@ -2,7 +2,7 @@
 
 ## General Documentation
 
-* [Terminal Control Center](./PROJECT.md)
+* [Shirei](./PROJECT.md)
 
 ## Subdirectories
 
@@ -10,4 +10,4 @@
 
 ## TODO
 
-* [Terminal Control Center TODO](./TODO.md)
+* [Shirei TODO](./TODO.md)
