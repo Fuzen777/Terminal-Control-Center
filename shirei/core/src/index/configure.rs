@@ -14,6 +14,8 @@ use super::{CustomCommand, Entry, EntryKey, names};
 use crate::config::{
     CommandSettings, EntrySettings, RootConfig, RunMode, entry_key, split_entry_key,
 };
+use crate::icons::model::resolve_custom_icon;
+use crate::icons::smart_action_icon;
 use crate::providers::ProviderId;
 use crate::roots::Root;
 use crate::settings::Sources;
@@ -47,7 +49,7 @@ static STORYBOOK_ANY: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// Splits `text` into lowercase ASCII word tokens on separators and camelCase boundaries.
-fn name_tokens(text: &str) -> Vec<String> {
+pub(crate) fn name_tokens(text: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut current = String::new();
     let chars: Vec<char> = text.chars().collect();
@@ -228,6 +230,13 @@ fn apply(found: &Entry, settings: Option<&EntrySettings>) -> Entry {
     entry.ongoing = settings.ongoing.unwrap_or(ongoing_by_default);
     entry.ongoing_by_default = ongoing_by_default;
     entry.presets = settings.presets.clone();
+    entry.custom_icon = resolve_custom_icon(
+        settings.icon.as_deref(),
+        settings.icon_color,
+        Some(&found.key.root),
+    );
+    entry.smart_icon =
+        smart_action_icon(found.provider, &entry.name, &entry.key.path, command_text);
     entry.settings = settings;
     entry
 }
@@ -279,8 +288,16 @@ fn command_entry(root: &Root, name: &str, command: &CommandSettings) -> Entry {
             mode: command.mode,
             confirm: command.confirm,
             ongoing: command.ongoing,
+            icon: command.icon.clone(),
+            icon_color: command.icon_color,
             ..EntrySettings::default()
         },
+        custom_icon: resolve_custom_icon(
+            command.icon.as_deref(),
+            command.icon_color,
+            Some(&root.id),
+        ),
+        smart_icon: smart_action_icon(ProviderId::Custom, name, "", Some(&command.run)),
         command: Some(CustomCommand {
             run: command.run.clone(),
             folder,

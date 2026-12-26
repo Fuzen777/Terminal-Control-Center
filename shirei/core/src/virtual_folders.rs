@@ -9,6 +9,8 @@ use globset::{Glob, GlobBuilder, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::icons::model::resolve_custom_icon;
+use crate::icons::{IconColor, ResolvedIcon, smart_folder_icon};
 use crate::index::{Entry, EntryKey};
 use crate::settings::{SettingsError, SettingsStore};
 
@@ -27,6 +29,10 @@ pub struct VirtualFolder {
     pub rules: Vec<String>,
     #[serde(default)]
     pub entries: Vec<EntryKey>,
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub icon_color: Option<IconColor>,
 }
 
 /// The editable fields of a virtual folder, sent when creating or updating one.
@@ -50,6 +56,7 @@ pub struct ResolvedVirtualFolder {
     pub manual_entries: Vec<EntryKey>,
     pub rule_entries: Vec<EntryKey>,
     pub entries: Vec<EntryKey>,
+    pub icon: Option<ResolvedIcon>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -146,6 +153,9 @@ pub fn resolve_virtual_folder(folder: &VirtualFolder, entries: &[Entry]) -> Reso
         }
     }
 
+    let icon = resolve_custom_icon(folder.icon.as_deref(), folder.icon_color, None)
+        .or_else(|| smart_folder_icon(&folder.name));
+
     ResolvedVirtualFolder {
         id: folder.id.clone(),
         name: folder.name.clone(),
@@ -153,6 +163,7 @@ pub fn resolve_virtual_folder(folder: &VirtualFolder, entries: &[Entry]) -> Reso
         manual_entries,
         rule_entries,
         entries: union_entries,
+        icon,
     }
 }
 
@@ -180,6 +191,8 @@ pub fn create_virtual_folder(
                 name,
                 rules,
                 entries: Vec::new(),
+                icon: None,
+                icon_color: None,
             };
             settings.virtual_folders.push(folder.clone());
             Ok(folder)
@@ -268,6 +281,31 @@ pub fn set_virtual_folder_entry(
         .map_err(not_saved)?
 }
 
+/// Sets or clears a virtual folder's custom icon and optional badge color in `settings.json`.
+pub fn set_virtual_folder_icon(
+    store: &SettingsStore,
+    id: &VirtualFolderId,
+    icon: Option<String>,
+    icon_color: Option<IconColor>,
+) -> Result<VirtualFolder, VirtualFolderError> {
+    let cleaned_icon = icon
+        .map(|raw| raw.trim().to_owned())
+        .filter(|raw| !raw.is_empty());
+    let cleaned_color = cleaned_icon.is_some().then_some(icon_color).flatten();
+    store
+        .update(|settings| {
+            let folder = settings
+                .virtual_folders
+                .iter_mut()
+                .find(|folder| &folder.id == id)
+                .ok_or(VirtualFolderError::UnknownFolder)?;
+            folder.icon = cleaned_icon;
+            folder.icon_color = cleaned_color;
+            Ok(folder.clone())
+        })
+        .map_err(not_saved)?
+}
+
 fn validate_name(
     raw: &str,
     existing: &[VirtualFolder],
@@ -344,6 +382,8 @@ mod tests {
             hidden,
             presets: Vec::new(),
             settings: EntrySettings::default(),
+            custom_icon: None,
+            smart_icon: None,
             command: None,
             confirm_by_default: false,
             ongoing_by_default: false,
@@ -550,6 +590,8 @@ mod tests {
                 "[broken".into(),
             ],
             entries: vec![alpha.clone(), stale.clone(), check.clone()],
+            icon: None,
+            icon_color: None,
         };
 
         let resolved = resolve_virtual_folder(&folder, &entries);

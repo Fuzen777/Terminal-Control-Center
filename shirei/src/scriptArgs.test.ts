@@ -81,7 +81,11 @@ describe("scriptArgs", () => {
         confirm: null,
         ongoing: null,
         presets: [],
+        icon: null,
+        iconColor: null,
       },
+      customIcon: null,
+      smartIcon: null,
       command: null,
       registryStatus: null,
       lastRun: null,
@@ -92,6 +96,7 @@ describe("scriptArgs", () => {
     expect(hasCustomSettings({ ...base, settings: { ...base.settings, mode: "elevated" } })).toBe(true)
     expect(hasCustomSettings({ ...base, settings: { ...base.settings, hidden: true } })).toBe(true)
     expect(hasCustomSettings({ ...base, settings: { ...base.settings, ongoing: false } })).toBe(true)
+    expect(hasCustomSettings({ ...base, settings: { ...base.settings, icon: "lucide:rocket" } })).toBe(true)
   })
 
   it("persists and recovers collapsible details sections", () => {

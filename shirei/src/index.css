@@ -58,6 +58,28 @@
   --color-warning: light-dark(#9a5b00, #e8b04a);
   /* Something finished well, such as a run that exited with 0 */
   --color-success: light-dark(#0f7b0f, #6ccb5f);
+  /* Semantic icon badge palettes (calibrated to match Shirei's [data-accent] hues in light and dark mode). */
+  --color-icon-blue: light-dark(#1447e6, #51a2ff);
+  --color-icon-blue-bg: light-dark(rgb(20 71 230 / 0.11), rgb(81 162 255 / 0.16));
+  --color-icon-blue-border: light-dark(rgb(20 71 230 / 0.28), rgb(81 162 255 / 0.36));
+  --color-icon-teal: light-dark(#0f6b6b, #5cc4c0);
+  --color-icon-teal-bg: light-dark(rgb(15 107 107 / 0.11), rgb(92 196 192 / 0.16));
+  --color-icon-teal-border: light-dark(rgb(15 107 107 / 0.28), rgb(92 196 192 / 0.36));
+  --color-icon-green: light-dark(#2e6b31, #8cc98f);
+  --color-icon-green-bg: light-dark(rgb(46 107 49 / 0.11), rgb(140 201 143 / 0.16));
+  --color-icon-green-border: light-dark(rgb(46 107 49 / 0.28), rgb(140 201 143 / 0.36));
+  --color-icon-amber: light-dark(#875400, #e0b062);
+  --color-icon-amber-bg: light-dark(rgb(135 84 0 / 0.11), rgb(224 176 98 / 0.17));
+  --color-icon-amber-border: light-dark(rgb(135 84 0 / 0.28), rgb(224 176 98 / 0.38));
+  --color-icon-rose: light-dark(#a3324f, #ee8fa6);
+  --color-icon-rose-bg: light-dark(rgb(163 50 79 / 0.11), rgb(238 143 166 / 0.16));
+  --color-icon-rose-border: light-dark(rgb(163 50 79 / 0.28), rgb(238 143 166 / 0.36));
+  --color-icon-purple: light-dark(#5b3a9a, #b39ae6);
+  --color-icon-purple-bg: light-dark(rgb(91 58 154 / 0.11), rgb(179 154 230 / 0.16));
+  --color-icon-purple-border: light-dark(rgb(91 58 154 / 0.28), rgb(179 154 230 / 0.36));
+  --color-icon-neutral: light-dark(#575757, #a3a3a3);
+  --color-icon-neutral-bg: light-dark(rgb(0 0 0 / 0.06), rgb(163 163 163 / 0.14));
+  --color-icon-neutral-border: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.18));
 
   /* A progress bar's slider, for work whose length isn't known (ProgressBar.tsx) */
   --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;

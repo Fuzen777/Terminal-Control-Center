@@ -6,6 +6,7 @@ import type { EntrySettings } from "./EntrySettings";
 import type { PastRun } from "./PastRun";
 import type { ProviderId } from "./ProviderId";
 import type { RegistryStatus } from "./RegistryStatus";
+import type { ResolvedIcon } from "./ResolvedIcon";
 import type { RunMode } from "./RunMode";
 
 /**
@@ -41,6 +42,14 @@ ongoing: boolean, favorite: boolean, hidden: boolean, presets: Array<ArgumentPre
  * Its settings as its root's config writes them, for the details panel's fields.
  */
 settings: EntrySettings, 
+/**
+ * Explicit per-entry custom icon override from `.shirei.toml`.
+ */
+customIcon: ResolvedIcon | null, 
+/**
+ * Automatic action icon matched from the entry's name, path, or command text.
+ */
+smartIcon: ResolvedIcon | null, 
 /**
  * What a custom command runs, and where; none for a file's entry.
  */

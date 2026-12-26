@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type Ref } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   ClipboardCopy,
@@ -12,8 +12,12 @@ import {
   FolderPlus,
   Folders,
   FolderSearch,
+  Grid2x2,
+  Grid3x3,
   History,
+  List,
   LoaderCircle,
+  Palette,
   PanelRightClose,
   PanelRightOpen,
   Play,
@@ -48,6 +52,7 @@ import {
   rescanRoots,
   revealInFolder,
   savePreset,
+  setEntryIcon,
   setEntrySetting,
   setVirtualFolderEntry,
 } from "../api"
@@ -55,8 +60,10 @@ import { Button } from "../components/Button"
 import { ContextMenu } from "../components/ContextMenu"
 import { DetailsDock } from "../components/DetailsDock"
 import { EmptyState } from "../components/EmptyState"
+import { EntryCard } from "../components/EntryCard"
 import { EntryDetails } from "../components/EntryDetails"
 import { EntryRow } from "../components/EntryRow"
+import { EntryTile } from "../components/EntryTile"
 import { Checkbox, TextInput } from "../components/Field"
 import { IconButton } from "../components/IconButton"
 import type { MenuItem } from "../components/Menu"
@@ -88,6 +95,8 @@ import {
   saveTypeFilters,
   type TypeFilters,
 } from "../typeFilters"
+import { isSingleProjectContext, resolveEntryVisual } from "../icons"
+import { entryViewModes, readViewMode, saveViewMode, type EntryViewMode } from "../viewMode"
 import { useToast } from "@fuzen/ui/react"
 import { useNow } from "../useNow"
 import { useRunsSettings } from "../useRunsSettings"
@@ -128,6 +137,7 @@ interface EntriesViewProps {
   virtualFolders: readonly ResolvedVirtualFolder[]
   onEditVirtualFolder: (folder: ResolvedVirtualFolder) => void
   onNewVirtualFolder: () => void
+  onChangeEntryIcon: (entry: Entry) => void
   /** Undoes a registry file's latest import, asking first when that overwrites later changes. Fails with an
    * `EntryError`. */
   onUndoApply: (entry: Entry) => Promise<void>
@@ -160,6 +170,7 @@ export function EntriesView({
   virtualFolders,
   onEditVirtualFolder,
   onNewVirtualFolder,
+  onChangeEntryIcon,
   onUndoApply,
   detailsOpen,
   onToggleDetails,
@@ -170,6 +181,8 @@ export function EntriesView({
   const now = useNow(TIME_AGO_INTERVAL_MS)
   const [typeFilters, setTypeFilters] = useState<TypeFilters>(readTypeFilters)
   const [sort, setSort] = useState<EntrySort>(readSort)
+  const [viewMode, setViewMode] = useState<EntryViewMode>(readViewMode)
+  const listRef = useRef<HTMLUListElement>(null)
   const [rescanning, setRescanning] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   /** The Arguments field's text of each entry whose field was changed, by `entryId`. */
@@ -238,6 +251,10 @@ export function EntriesView({
       .map((type) => ({ type, count: counts.get(type) ?? 0 }))
   }, [index.entries, matchingSearch, typeFilters])
   const showTypeFilter = typeOptions.length > 1 || isTypeFiltered(typeFilters)
+  const singleProject = useMemo(
+    () => isSingleProjectContext(place, searching, shown, index.folderIcons),
+    [place, searching, shown, index.folderIcons],
+  )
   const selected = shown.find((entry) => entryId(entry.key) === selectedId) ?? null
 
   // A new search selects its top hit, so Enter runs it.
@@ -421,6 +438,11 @@ export function EntriesView({
       icon: FolderPlus,
       onSelect: () => setAssigningEntryKey(entry.key),
     },
+    {
+      label: strings.entry.changeIcon,
+      icon: Palette,
+      onSelect: () => onChangeEntryIcon(entry),
+    },
     ...(currentVirtualFolder &&
     currentVirtualFolder.manualEntries.some((key) => entryId(key) === entryId(entry.key))
       ? [
@@ -471,15 +493,32 @@ export function EntriesView({
         ]),
   ]
 
-  /** The list's keys, from the search field or the list itself: the arrows move the selection, Enter runs it, Escape
-   * clears the search, then the selection, then goes on to the window, which hides. */
+  /** How many columns the grid currently renders (`1` in List mode). */
+  const currentGridColumns = (): number => {
+    if (viewMode === "list" || !listRef.current) return 1
+    const template = getComputedStyle(listRef.current).gridTemplateColumns.trim()
+    if (!template || template === "none") return 1
+    return Math.max(1, template.split(/\s+/).length)
+  }
+
+  /** The list's keys, from the search field or the list itself: arrows navigate rows or grid columns, Enter runs it,
+   * Escape clears the search, then the selection, then goes on to the window, which hides. */
   const onListKeyDown = (event: KeyboardEvent<HTMLElement>, fromSearch: boolean) => {
     const position = selected ? shown.indexOf(selected) : -1
+    const columns = currentGridColumns()
     switch (event.key) {
       case "ArrowDown":
-        select(shown[position === -1 ? 0 : Math.min(position + 1, shown.length - 1)])
+        select(shown[position === -1 ? 0 : Math.min(position + columns, shown.length - 1)])
         break
       case "ArrowUp":
+        select(shown[position === -1 ? shown.length - 1 : Math.max(position - columns, 0)])
+        break
+      case "ArrowRight":
+        if (fromSearch || viewMode === "list") return
+        select(shown[position === -1 ? 0 : Math.min(position + 1, shown.length - 1)])
+        break
+      case "ArrowLeft":
+        if (fromSearch || viewMode === "list") return
         select(shown[position === -1 ? shown.length - 1 : Math.max(position - 1, 0)])
         break
       case "Home":
@@ -517,6 +556,17 @@ export function EntriesView({
   const chooseSort = (next: EntrySort) => {
     setSort(next)
     saveSort(next)
+  }
+
+  const chooseViewMode = (next: EntryViewMode) => {
+    setViewMode(next)
+    saveViewMode(next)
+  }
+
+  const viewModeIcons: Record<EntryViewMode, LucideIcon> = {
+    list: List,
+    cards: Grid2x2,
+    tiles: Grid3x3,
   }
 
   const rescan = async () => {
@@ -570,6 +620,17 @@ export function EntriesView({
   const sortControl = (
     <div className="flex items-center gap-2">
       <SegmentedControl
+        label={strings.entries.viewMode}
+        options={entryViewModes.map((value) => ({
+          value,
+          label: strings.entries.viewModes[value],
+          icon: viewModeIcons[value],
+          hint: strings.entries.viewModeHints[value],
+        }))}
+        value={viewMode}
+        onChange={chooseViewMode}
+      />
+      <SegmentedControl
         label={strings.entries.sort}
         options={entrySorts.map((value) => ({
           value,
@@ -615,6 +676,7 @@ export function EntriesView({
         </EmptyState>
       ) : shown.length > 0 ? (
         <ul
+          ref={listRef}
           id="entry-list"
           data-type-to-search
           role="listbox"
@@ -622,29 +684,41 @@ export function EntriesView({
           aria-label={strings.entries.list}
           aria-activedescendant={activeRow}
           onKeyDown={(event) => onListKeyDown(event, false)}
-          className="flex flex-col rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+          className={
+            viewMode === "cards"
+              ? "grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+              : viewMode === "tiles"
+                ? "grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+                : "flex flex-col rounded-md focus-visible:outline-2 focus-visible:outline-accent"
+          }
         >
           {shown.map((entry) => {
             const id = entryId(entry.key)
-            return (
-              <EntryRow
-                key={id}
-                id={rowId(id)}
-                entry={entry}
-                selected={id === selectedId}
-                showRun={showsExistingRun(entry)}
-                confirming={armedId === id}
-                now={now}
-                onSelect={() => setSelectedId(id)}
-                onRun={() => requestRun(entry)}
-                onToggleFavorite={() => void changeSetting(entry, { kind: "favorite", value: !entry.favorite })}
-                onContextMenu={(event) => {
-                  event.preventDefault()
-                  setSelectedId(id)
-                  setMenu({ entry, at: { x: event.clientX, y: event.clientY } })
-                }}
-              />
-            )
+            const visual = resolveEntryVisual(entry, index.folderIcons, singleProject)
+            const common = {
+              id: rowId(id),
+              entry,
+              visual,
+              selected: id === selectedId,
+              showRun: showsExistingRun(entry),
+              confirming: armedId === id,
+              now,
+              onSelect: () => setSelectedId(id),
+              onRun: () => requestRun(entry),
+              onToggleFavorite: () => void changeSetting(entry, { kind: "favorite", value: !entry.favorite }),
+              onContextMenu: (event: React.MouseEvent) => {
+                event.preventDefault()
+                setSelectedId(id)
+                setMenu({ entry, at: { x: event.clientX, y: event.clientY } })
+              },
+            }
+            if (viewMode === "cards") {
+              return <EntryCard key={id} {...common} showPlace={!singleProject} />
+            }
+            if (viewMode === "tiles") {
+              return <EntryTile key={id} {...common} />
+            }
+            return <EntryRow key={id} {...common} />
           })}
         </ul>
       ) : (
@@ -709,6 +783,7 @@ export function EntriesView({
           {selected && (
             <EntryDetails
               entry={selected}
+              visual={resolveEntryVisual(selected, index.folderIcons, singleProject)}
               title={entryTitle(selected)}
               draft={drafts.get(entryId(selected.key))}
               onDraftChange={(text) => setDrafts(new Map(drafts).set(entryId(selected.key), text))}
@@ -727,6 +802,8 @@ export function EntriesView({
               onRevealInFolder={() => void reveal(selected)}
               onCopyCommand={() => void copyCommand(selected)}
               onUndoApply={() => void attempt(selected, () => onUndoApply(selected))}
+              onChangeIcon={() => onChangeEntryIcon(selected)}
+              onResetIcon={() => void attempt(selected, () => setEntryIcon(selected.key, null, null), describeConfigError)}
               virtualFolders={virtualFolders}
               onManageVirtualFolders={() => setAssigningEntryKey(selected.key)}
               failure={failure?.id === entryId(selected.key) ? failure.error : null}

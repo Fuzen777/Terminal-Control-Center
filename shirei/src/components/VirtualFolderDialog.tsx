@@ -14,6 +14,7 @@ import { describeVirtualFolderError, type ErrorDescription } from "../errors"
 import { entryId } from "../places"
 import { strings } from "../strings"
 import { Button } from "./Button"
+import { EntryIcon } from "./EntryIcon"
 import { Checkbox, Field, TextArea, TextInput } from "./Field"
 import { Modal } from "./Modal"
 import { StatusMessage } from "./StatusMessage"
@@ -28,12 +29,13 @@ function parseRuleLines(text: string): string[] {
 interface VirtualFolderDialogProps {
   /** The folder to edit, or `null` to create a new virtual folder. */
   folder: ResolvedVirtualFolder | null
+  onChangeIcon?: (folder: ResolvedVirtualFolder) => void
   onSaved?: (folder: ResolvedVirtualFolder) => void
   onClose: () => void
 }
 
 /** Create or Edit a virtual folder: Name and optional glob Pattern Rules (one per line). */
-export function VirtualFolderDialog({ folder, onSaved, onClose }: VirtualFolderDialogProps) {
+export function VirtualFolderDialog({ folder, onChangeIcon, onSaved, onClose }: VirtualFolderDialogProps) {
   const queryClient = useQueryClient()
   const [name, setName] = useState(folder?.name ?? "")
   const [rulesText, setRulesText] = useState((folder?.rules ?? []).join("\n"))
@@ -85,6 +87,17 @@ export function VirtualFolderDialog({ folder, onSaved, onClose }: VirtualFolderD
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
+        {folder && onChangeIcon && (
+          <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-input px-3 py-2 text-xs">
+            <div className="flex items-center gap-2 text-fg-secondary">
+              {folder.icon && <EntryIcon icon={folder.icon} size="xs" />}
+              <span>{strings.entrySettings.icon}</span>
+            </div>
+            <Button variant="secondary" size="sm" type="button" onClick={() => onChangeIcon(folder)}>
+              {strings.icons.changeIcon}
+            </Button>
+          </div>
+        )}
         <Field label={strings.virtualFolders.rules} hint={strings.virtualFolders.rulesHint} htmlFor={rulesId}>
           <TextArea
             id={rulesId}

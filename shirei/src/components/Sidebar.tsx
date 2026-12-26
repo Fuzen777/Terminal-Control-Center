@@ -44,6 +44,8 @@ export function SidebarGroup({ title, action, children }: SidebarGroupProps) {
 interface SidebarItemProps {
   label: string
   icon?: LucideIcon
+  /** Custom leading icon node (such as an `EntryIcon`) shown instead of `icon`. */
+  leading?: ReactNode
   /** How many it holds, at its right end. */
   count?: number
   /** Whether it's the one shown. */
@@ -61,6 +63,7 @@ interface SidebarItemProps {
 export function SidebarItem({
   label,
   icon: Icon,
+  leading,
   count,
   current = false,
   depth = 0,
@@ -94,7 +97,7 @@ export function SidebarItem({
           current ? "font-medium text-fg" : "text-fg-muted hover:bg-input hover:text-fg",
         )}
       >
-        {Icon && <Icon size={14} className="shrink-0" />}
+        {leading ?? (Icon && <Icon size={14} className="shrink-0" />)}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {count !== undefined && <span className="shrink-0 text-xs font-normal text-fg-muted tabular-nums">{count}</span>}
       </button>

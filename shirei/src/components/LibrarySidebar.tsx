@@ -1,18 +1,22 @@
 import { useState, type MouseEvent } from "react"
-import { Folder, Folders, History, LayoutList, Pencil, PenLine, Play, Plus, Star, Terminal, Trash2 } from "lucide-react"
+import { Folder, Folders, History, LayoutList, Palette, Pencil, PenLine, Play, Plus, Star, Terminal, Trash2 } from "lucide-react"
 import type { Entry } from "../bindings/Entry"
+import type { FolderIcon } from "../bindings/FolderIcon"
 import type { ResolvedVirtualFolder } from "../bindings/ResolvedVirtualFolder"
 import type { Root } from "../bindings/Root"
 import type { RootId } from "../bindings/RootId"
+import { folderIconFor } from "../icons"
 import { entryId, folderTree, placeIsWithin, samePlace, type FolderNode, type Place } from "../places"
 import { strings } from "../strings"
 import { ContextMenu } from "./ContextMenu"
+import { EntryIcon } from "./EntryIcon"
 import { Sidebar, SidebarGroup, SidebarItem } from "./Sidebar"
 import { Tooltip } from "./Tooltip"
 
 interface LibrarySidebarProps {
   roots: readonly Root[]
   entries: readonly Entry[]
+  folderIcons: readonly FolderIcon[]
   virtualFolders: readonly ResolvedVirtualFolder[]
   /** How many entries are running now. */
   runningCount: number
@@ -21,8 +25,10 @@ interface LibrarySidebarProps {
   onSelect: (place: Place) => void
   /** New Command…, on a root (no folders) or a category or project. */
   onNewCommand: (root: RootId, folders: string[]) => void
+  onChangeFolderIcon: (node: FolderNode) => void
   onNewVirtualFolder: () => void
   onEditVirtualFolder: (folder: ResolvedVirtualFolder) => void
+  onChangeVirtualFolderIcon: (folder: ResolvedVirtualFolder) => void
   onRenameVirtualFolder: (folder: ResolvedVirtualFolder) => void
   onDeleteVirtualFolder: (folder: ResolvedVirtualFolder) => void
   className?: string
@@ -36,13 +42,16 @@ type SidebarMenu =
 export function LibrarySidebar({
   roots,
   entries,
+  folderIcons,
   virtualFolders,
   runningCount,
   current,
   onSelect,
   onNewCommand,
+  onChangeFolderIcon,
   onNewVirtualFolder,
   onEditVirtualFolder,
+  onChangeVirtualFolderIcon,
   onRenameVirtualFolder,
   onDeleteVirtualFolder,
   className,
@@ -100,6 +109,7 @@ export function LibrarySidebar({
                 key={folder.id}
                 label={folder.name}
                 icon={Folders}
+                leading={folder.icon ? <EntryIcon icon={folder.icon} size="xs" /> : undefined}
                 count={count}
                 current={current !== null && samePlace(current, place)}
                 onSelect={() => onSelect(place)}
@@ -115,6 +125,7 @@ export function LibrarySidebar({
               key={node.root}
               node={node}
               depth={0}
+              folderIcons={folderIcons}
               current={current}
               onSelect={onSelect}
               onContextMenu={openFolderMenu}
@@ -126,6 +137,11 @@ export function LibrarySidebar({
         <ContextMenu
           label={menu.node.label}
           items={[
+            {
+              label: strings.icons.changeIcon,
+              icon: Palette,
+              onSelect: () => onChangeFolderIcon(menu.node),
+            },
             {
               label: strings.commands.new,
               icon: Terminal,
@@ -140,6 +156,11 @@ export function LibrarySidebar({
         <ContextMenu
           label={menu.folder.name}
           items={[
+            {
+              label: strings.icons.changeIcon,
+              icon: Palette,
+              onSelect: () => onChangeVirtualFolderIcon(menu.folder),
+            },
             {
               label: strings.virtualFolders.edit,
               icon: Pencil,
@@ -168,20 +189,23 @@ export function LibrarySidebar({
 interface FolderItemsProps {
   node: FolderNode
   depth: number
+  folderIcons: readonly FolderIcon[]
   current: Place | null
   onSelect: (place: Place) => void
   onContextMenu: (node: FolderNode, event: MouseEvent) => void
 }
 
 /** A root, category or project, and under it its children when it's a root or holds the current place. */
-function FolderItems({ node, depth, current, onSelect, onContextMenu }: FolderItemsProps) {
+function FolderItems({ node, depth, folderIcons, current, onSelect, onContextMenu }: FolderItemsProps) {
   const place: Place = { kind: "folder", root: node.root, folders: node.folders }
   const open = depth === 0 || (current !== null && placeIsWithin(current, node))
+  const resolved = folderIconFor(node.root, node.folders, folderIcons)
   return (
     <>
       <SidebarItem
         label={node.label}
         icon={depth === 0 ? Folder : undefined}
+        leading={resolved ? <EntryIcon icon={resolved} size="xs" /> : undefined}
         count={node.count}
         depth={depth}
         current={current !== null && samePlace(current, place)}
@@ -194,6 +218,7 @@ function FolderItems({ node, depth, current, onSelect, onContextMenu }: FolderIt
             key={child.label}
             node={child}
             depth={depth + 1}
+            folderIcons={folderIcons}
             current={current}
             onSelect={onSelect}
             onContextMenu={onContextMenu}

@@ -12,6 +12,7 @@ pub mod database;
 mod describe;
 pub mod guidance;
 pub mod history;
+pub mod icons;
 pub mod index;
 pub mod launch;
 pub mod providers;

@@ -1,5 +1,6 @@
 import type { ConfigWriteError } from "./bindings/ConfigWriteError"
 import type { EntryError } from "./bindings/EntryError"
+import type { IconError } from "./bindings/IconError"
 import type { RootError } from "./bindings/RootError"
 import type { ShortcutError } from "./bindings/ShortcutError"
 import type { VirtualFolderError } from "./bindings/VirtualFolderError"
@@ -121,5 +122,25 @@ export function describeVirtualFolderError(error: unknown): ErrorDescription {
       return { message: messages.unknownFolder }
     case "notSaved":
       return { message: messages.notSaved, detail: error.detail }
+  }
+}
+
+/** Why an icon couldn't be imported or extracted. */
+export function describeIconError(error: unknown): ErrorDescription {
+  if (!isTagged<IconError>(error)) return describeUnexpected(error)
+  const messages = strings.icons.errors
+  switch (error.kind) {
+    case "unsupportedFormat":
+      return { message: messages.unsupportedFormat }
+    case "tooLarge":
+      return { message: messages.tooLarge(error.maxBytes) }
+    case "notFound":
+      return { message: messages.notFound }
+    case "noIconInFile":
+      return { message: messages.noIconInFile }
+    case "outsideRoot":
+      return { message: messages.outsideRoot }
+    case "io":
+      return { message: messages.io, detail: error.detail }
   }
 }

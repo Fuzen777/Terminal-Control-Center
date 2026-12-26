@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "TCC-028",
+  "aliases": [],
+  "title": "Custom script icons and grid mode",
+  "description": "## Goal\nMake Shirei's script list and future launcher workflows visually scannable by adding a three-layer, context-smart custom icon system alongside global `List`, `Cards`, and `Tiles` view modes. Full confirmed specification is attached as `DOCUMENTATION/Specs/Custom Icons and Grid Mode.md`.\n\n## Behavior\n- **Unified 3-tab icon picker** (`Icons` searchable curated Lucide set + 7 semantic badge colors, `Emoji` + tint swatches, `Image / App Icon` via Browse or Extract from `.exe`/`.lnk`/`.dll`/`.ico` + quick-reuse strip, active source indicator, and `Reset to Auto`).\n- **Per-entry, folder/project, and virtual folder icons**: `.shirei.toml` keys (`icon`, `iconColor`) on entries, commands, and `[folders.\"...\"]`; optional `icon`/`iconColor` on `VirtualFolder` in `settings.json`.\n- **Automatic discovery & smart keywords**: Windows `desktop.ini` (`IconResource` / `IconFile`+`IconIndex`), project icon file auto-detection (including direct same-name subfolder), and smart keyword icons matching script actions and folder/virtual folder names.\n- **Context-smart D + C resolution**: Per-entry overrides always win; mixed views show inherited project/folder logo + colored action sub-badge; single-project views flip cleanly to the colored action icon only. Sidebar shows Logos + Smart Keywords.\n- **Hybrid storage & sandboxed serving**: In-root files remain relative; external images and extracted icons cache under Shirei's data folder (`icons/`) and serve strictly through the `shirei-icon` URI scheme into `<img>` tags.\n- **Global Grid Mode (`List` | `Cards` | `Tiles`)**: Toolbar switcher remembered in `localStorage` (`shirei.viewMode`) with full grid keyboard navigation.\n\n## Out of Scope\n- Per-place remembered view modes.\n- Online icon packs, remote image URLs, or CDN-backed icon libraries.\n- Animated icons or card background wallpapers.\n- Manual drag-and-drop card ordering.\n- Writing, creating, or modifying Windows `desktop.ini` files on disk.\n- Custom icons inside the Windows system tray popup menu.",
+  "type": "feature",
+  "status": "review",
+  "priority": 7,
+  "labels": [
+    "agent-ready"
+  ],
+  "order": 2000.0,
+  "parent": null,
+  "blocked_by": [],
+  "comments": [
+    {
+      "id": "f794e508-7092-4829-bee5-bf1fc9ecd064",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Implementation Summary (2026-12-26)\n\n- **Changes**: Implemented the three-layer, context-smart custom icon system (`shirei-core::icons`, sandboxed `shirei-icon` URI scheme + commands in `src-tauri`, semantic `--color-icon-*` tokens, `EntryIcon`, unified 3-tab `IconPickerModal`, sidebar folder & virtual-folder icons) and global `List` / `Cards` / `Tiles` view modes (`EntryCard`, `EntryTile`, `viewMode.ts`, grid-aware arrow-key navigation) per `DOCUMENTATION/Specs/Custom Icons and Grid Mode.md`. Updated `FEATURES.md`, `DESIGN.md`, `AGENTS.md`, and bumped patch version to `0.1.23`.\n- **Verification**: `Scripts\\Check.cmd` passed with zero warnings/errors (`cargo fmt --check`, Clippy `-D warnings`, 281 core + 5 lib Rust unit tests including Win32 `shell32.dll` extraction, `tsc -b`, `eslint --max-warnings 0`, and 87 Vitest tests). Linked manual visual check `Custom Icons & Grid Mode Visual Verification` for Windows UI/dialog review.\n- **Decided autonomously**: Added `folder-icon.{svg,png,ico}` ahead of other project-file candidates to match existing workspace repos; gave corner sub-badges an opaque `bg-bg` backing so colorful project logos never bleed through.",
+      "created_at": "2026-12-26T02:54:09Z",
+      "updated_at": "2026-12-26T02:54:09Z"
+    }
+  ],
+  "effort": "l",
+  "template": "feature",
+  "review_since": "2026-12-26T02:54:09Z",
+  "changelog_entry": "**Custom Script Icons & Grid Mode** - Customize icons for scripts, custom commands, folders, and virtual folders with Lucide icons, emoji, images, or extracted app icons, auto-detect Windows folder and project icons, and switch between List, Cards, and Tiles views.",
+  "changelog_icon": "layout-grid",
+  "files": [
+    {
+      "path": "DOCUMENTATION/Specs/Custom Icons and Grid Mode.md",
+      "title": "Custom Icons and Grid Mode Spec"
+    }
+  ],
+  "created_at": "2026-12-26T02:41:35Z",
+  "updated_at": "2026-12-26T02:54:09Z",
+  "closed_at": null
+}

@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::icons::IconColor;
+
 /// How an entry runs: in a tab, with no console, or elevated.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -42,11 +44,13 @@ pub struct EntrySettings {
     pub confirm: Option<bool>,
     pub ongoing: Option<bool>,
     pub presets: Vec<ArgumentPreset>,
+    pub icon: Option<String>,
+    pub icon_color: Option<IconColor>,
 }
 
 /// A custom command: `[commands."Name"]`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct CommandSettings {
     /// What PowerShell runs.
     pub run: String,
@@ -58,6 +62,16 @@ pub struct CommandSettings {
     pub mode: Option<RunMode>,
     pub confirm: Option<bool>,
     pub ongoing: Option<bool>,
+    pub icon: Option<String>,
+    pub icon_color: Option<IconColor>,
+}
+
+/// A folder or project's settings: `[folders."Apps/Shirei"]` (or `"."` for the root itself).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FolderSettings {
+    pub icon: Option<String>,
+    pub icon_color: Option<IconColor>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -71,6 +85,8 @@ pub struct RootConfig {
     pub entries: BTreeMap<String, EntrySettings>,
     /// By name.
     pub commands: BTreeMap<String, CommandSettings>,
+    /// By forward-slash path relative to the root, or `"."` for the root itself.
+    pub folders: BTreeMap<String, FolderSettings>,
 }
 
 /// How an entry is named in the file: `path`, or `path#task` for a task inside a manifest.

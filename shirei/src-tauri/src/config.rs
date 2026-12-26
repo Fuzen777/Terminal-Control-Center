@@ -28,7 +28,7 @@ fn applied(library: &Library, root: &Root, config: &RootConfig) {
 }
 
 /// Writes `change` to the root's config, then applies it.
-fn change_root(
+pub(crate) fn change_root(
     library: &Library,
     id: &RootId,
     change: impl FnOnce(&mut Document) -> Result<(), edit::EditError>,
@@ -40,7 +40,7 @@ fn change_root(
 }
 
 /// The indexed entry and where its settings go: `commands.<name>` for a custom command, else `entries.<path#task>`.
-fn settings_of(
+pub(crate) fn settings_of(
     library: &Library,
     key: &EntryKey,
 ) -> Result<(Entry, Section, String), ConfigWriteError> {

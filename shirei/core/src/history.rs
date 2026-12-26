@@ -516,6 +516,8 @@ mod tests {
             hidden: false,
             presets: Vec::new(),
             settings: crate::config::EntrySettings::default(),
+            custom_icon: None,
+            smart_icon: None,
             command: None,
             confirm_by_default: false,
             ongoing_by_default: false,

@@ -18,6 +18,8 @@ import type { EntrySetting } from "./bindings/EntrySetting"
 import type { OrphanedEntry } from "./bindings/OrphanedEntry"
 import type { EntryDetails } from "./bindings/EntryDetails"
 import type { EntryKey } from "./bindings/EntryKey"
+import type { IconColor } from "./bindings/IconColor"
+import type { IconSpec } from "./bindings/IconSpec"
 import type { IndexSnapshot } from "./bindings/IndexSnapshot"
 import type { ResolvedTheme } from "./bindings/ResolvedTheme"
 import type { Root } from "./bindings/Root"
@@ -64,6 +66,7 @@ export const queryKeys = {
   appearance: ["appearance"],
   whatsNew: ["whats-new"],
   notifications: ["notifications"],
+  cachedIcons: ["cached-icons"],
 } as const
 
 /** What a browser shows in place of the app's answers. */
@@ -245,7 +248,7 @@ export async function removeRoot(id: RootId): Promise<void> {
 
 /** Every entry of every enabled root, and the roots being scanned. */
 export function listEntries(): Promise<IndexSnapshot> {
-  if (!isTauri()) return Promise.resolve({ entries: [], scanning: [] })
+  if (!isTauri()) return Promise.resolve({ entries: [], scanning: [], folderIcons: [] })
   return invoke<IndexSnapshot>("list_entries")
 }
 
@@ -575,4 +578,71 @@ export function setVirtualFolderEntry(
 ): Promise<ResolvedVirtualFolder> {
   if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
   return invoke<ResolvedVirtualFolder>("set_virtual_folder_entry", { id, entry, member })
+}
+
+/** Opens a file dialog to choose a custom icon image. */
+export async function pickIconImage(title: string): Promise<string | null> {
+  if (!isTauri()) return null
+  return openDialog({
+    directory: false,
+    multiple: false,
+    title,
+    filters: [{ name: strings.icons.browseImageFilter, extensions: ["png", "svg", "ico", "webp", "jpg", "jpeg"] }],
+  })
+}
+
+/** Opens a file dialog to choose an `.exe`, `.lnk`, `.dll`, or `.ico` file for icon extraction. */
+export async function pickIconBinary(title: string): Promise<string | null> {
+  if (!isTauri()) return null
+  return openDialog({
+    directory: false,
+    multiple: false,
+    title,
+    filters: [{ name: strings.icons.extractAppFilter, extensions: ["exe", "lnk", "dll", "ico"] }],
+  })
+}
+
+/** Sets or clears a custom icon on an entry or custom command. */
+export async function setEntryIcon(entry: EntryKey, icon: string | null, iconColor: IconColor | null): Promise<void> {
+  if (!isTauri()) return
+  await invoke("set_entry_icon", { entry, icon, iconColor })
+}
+
+/** Sets or clears a custom icon on a root, category, or project folder (`folders = []` for the root itself). */
+export async function setFolderIcon(
+  root: RootId,
+  folders: string[],
+  icon: string | null,
+  iconColor: IconColor | null,
+): Promise<void> {
+  if (!isTauri()) return
+  await invoke("set_folder_icon", { root, folders, icon, iconColor })
+}
+
+/** Sets or clears a custom icon on a virtual folder in `settings.json`. */
+export function setVirtualFolderIcon(
+  id: VirtualFolderId,
+  icon: string | null,
+  iconColor: IconColor | null,
+): Promise<ResolvedVirtualFolder> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<ResolvedVirtualFolder>("set_virtual_folder_icon", { id, icon, iconColor })
+}
+
+/** Imports an image (keeping in-root files relative and copying external ones into the managed cache). */
+export function importIconImage(source: string, root: RootId | null): Promise<IconSpec> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<IconSpec>("import_icon_image", { source, root })
+}
+
+/** Extracts an icon from an `.exe`, `.lnk`, `.dll`, or `.ico` file into the managed icon cache. */
+export function extractAppIcon(source: string, index = 0): Promise<IconSpec> {
+  if (!isTauri()) return Promise.reject(new Error(strings.errors.needsApp))
+  return invoke<IconSpec>("extract_app_icon", { source, index })
+}
+
+/** Lists cached custom/extracted icon asset filenames. */
+export function listCachedIcons(): Promise<string[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<string[]>("list_cached_icons")
 }

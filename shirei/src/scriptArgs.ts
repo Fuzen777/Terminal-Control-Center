@@ -62,6 +62,8 @@ export function hasCustomSettings(entry: Entry): boolean {
     settings.mode !== null ||
     settings.confirm !== null ||
     settings.ongoing !== null ||
+    settings.icon !== null ||
+    settings.iconColor !== null ||
     settings.hidden
   )
 }

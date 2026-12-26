@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "id": "custom-icons-grid-mode-visual-verification",
+  "title": "Custom Icons & Grid Mode Visual Verification",
+  "sections": {
+    "main": [
+      {
+        "header": "Grid Mode & Navigation",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Switch between List, Cards, and Tiles views, navigate with Left/Right/Up/Down arrow keys, and restart Shirei.",
+            "expected": "Header shows List, Cards, and Tiles icons beside Sort; layout switches smoothly, remembers choice across restart, and arrow keys move across grid rows and columns."
+          }
+        ]
+      },
+      {
+        "header": "Context-Smart Icons & Sidebar",
+        "items": [
+          {
+            "id": "m-2",
+            "text": "Compare All Entries (mixed view) against a single project folder with multiple sibling scripts and inspect the sidebar.",
+            "expected": "Mixed views show project/desktop.ini logos with an opaque colored action sub-badge in the bottom-right corner; opening a single project flips cleanly to colored action icons only with no duplicate project stamp. Sidebar shows project/desktop.ini logos and smart keyword icons on category and virtual folders."
+          }
+        ]
+      },
+      {
+        "header": "Unified 3-Tab Icon Picker",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Test Change Icon… across Icons, Emoji, and Image / App Icon tabs (including Browse Image… and Extract from App / Shortcut…), then click Reset to Auto.",
+            "expected": "Picker opens from entry right-click, Details header icon, Entry Settings, sidebar folder/virtual-folder right-click, and Edit Virtual Folder; Lucide+color, Emoji, local image (relative inside root / cached outside), and .exe/.lnk/.dll icon extraction apply live and Reset to Auto restores auto-detection."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Edge Cases",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Toggle Dark/Light theme and verify contrast, plus missing-file graceful fallback.",
+            "expected": "All seven semantic icon badge colors stay legible in both Light and Dark themes (and Mica/Acrylic), and deleting or moving a custom image falls back cleanly without a broken-image glyph."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
+  "tasks": [
+    "TCC-028"
+  ],
+  "runs": [
+    {
+      "id": "a334dd44-169f-4802-92f0-5114e23b9c1c",
+      "result": "passed",
+      "evidence": "Scripts\\Check.cmd passed cleanly: cargo fmt --check, cargo clippy -- -D warnings, 281 core + 5 lib Rust tests (including Win32 shell32.dll icon extraction, desktop.ini UTF-16 parsing, project-file auto-detection, path confinement, TOML pruning), tsc -b, eslint --max-warnings 0, and 87 Vitest unit tests (13 test files).",
+      "author": "Gemini",
+      "author_type": "agent",
+      "ran_at": "2026-12-26T02:54:09Z"
+    }
+  ],
+  "created_at": "2026-12-26T02:54:09Z",
+  "updated_at": "2026-12-26T02:54:09Z"
+}

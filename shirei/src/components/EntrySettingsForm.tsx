@@ -2,8 +2,12 @@ import { useId, useState } from "react"
 import type { Entry } from "../bindings/Entry"
 import type { EntrySetting } from "../bindings/EntrySetting"
 import type { ProviderId } from "../bindings/ProviderId"
+import type { ResolvedIcon } from "../bindings/ResolvedIcon"
 import type { RunMode } from "../bindings/RunMode"
+import { formatIconSource } from "../icons"
 import { strings } from "../strings"
+import { Button } from "./Button"
+import { EntryIcon } from "./EntryIcon"
 import { Checkbox, TextInput } from "./Field"
 import { SegmentedControl } from "./SegmentedControl"
 import { Tooltip } from "./Tooltip"
@@ -31,6 +35,10 @@ function hasInterpreter(provider: ProviderId): provider is TypeWithInterpreter {
 
 interface EntrySettingsFormProps {
   entry: Entry
+  /** The resolved icon currently shown for the entry. */
+  currentIcon?: ResolvedIcon
+  onChangeIcon?: () => void
+  onResetIcon?: () => void
   /** Saves one setting in the entry's root config. */
   onChange: (setting: EntrySetting) => void
   /** Hides the section heading when embedded inside a collapsible accordion header. */
@@ -39,7 +47,14 @@ interface EntrySettingsFormProps {
 
 /** The selected entry's settings, each saved the moment it changes; a text field, when it's left. A custom command's
  * name, description and folder are its dialog's (Edit Command…). */
-export function EntrySettingsForm({ entry, onChange, hideTitle = false }: EntrySettingsFormProps) {
+export function EntrySettingsForm({
+  entry,
+  currentIcon,
+  onChangeIcon,
+  onResetIcon,
+  onChange,
+  hideTitle = false,
+}: EntrySettingsFormProps) {
   const { settings } = entry
   const isCommand = entry.command !== null
   const text = (value: string) => (value.trim() === "" ? null : value.trim())
@@ -47,6 +62,27 @@ export function EntrySettingsForm({ entry, onChange, hideTitle = false }: EntryS
     <section className="flex flex-col gap-2">
       {!hideTitle && <h3 className="text-xs font-semibold text-fg-secondary">{strings.entrySettings.title}</h3>}
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-xs">
+        {currentIcon && onChangeIcon && (
+          <>
+            <span className="text-fg-muted">{strings.entrySettings.icon}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <EntryIcon icon={currentIcon} provider={entry.provider} size="sm" />
+                <span className="truncate text-fg-secondary">{formatIconSource(currentIcon)}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                {entry.customIcon && onResetIcon && (
+                  <Button variant="ghost" size="sm" type="button" onClick={onResetIcon}>
+                    {strings.entrySettings.resetIcon}
+                  </Button>
+                )}
+                <Button variant="secondary" size="sm" type="button" onClick={onChangeIcon}>
+                  {strings.entrySettings.changeIcon}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
         {!isCommand && (
           <>
             <SavedTextField

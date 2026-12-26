@@ -7,7 +7,8 @@ pub mod store;
 
 pub use edit::{CommandDraft, EntrySetting};
 pub use model::{
-    ArgumentPreset, CommandSettings, EntrySettings, RootConfig, RunMode, entry_key, split_entry_key,
+    ArgumentPreset, CommandSettings, EntrySettings, FolderSettings, RootConfig, RunMode, entry_key,
+    split_entry_key,
 };
 pub use store::{
     CONFIG_FILE_NAME, ConfigError, ConfigListener, ConfigStore, ConfigWriteError,

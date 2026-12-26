@@ -17,6 +17,7 @@ use ts_rs::TS;
 use crate::config::{ArgumentPreset, EntrySettings, RootConfig, RunMode};
 use crate::database::{Database, DatabaseError};
 use crate::history::PastRun;
+use crate::icons::{FolderIcon, IconCache, ResolvedIcon, resolve_root_folder_icons};
 use crate::providers::{self, FoundEntry, ParsedFile, Provider, ProviderId};
 use crate::registry::RegistryStatus;
 use crate::roots::{Root, RootId};
@@ -66,6 +67,10 @@ pub struct Entry {
     pub presets: Vec<ArgumentPreset>,
     /// Its settings as its root's config writes them, for the details panel's fields.
     pub settings: EntrySettings,
+    /// Explicit per-entry custom icon override from `.shirei.toml`.
+    pub custom_icon: Option<ResolvedIcon>,
+    /// Automatic action icon matched from the entry's name, path, or command text.
+    pub smart_icon: Option<ResolvedIcon>,
     /// What a custom command runs, and where; none for a file's entry.
     pub command: Option<CustomCommand>,
     /// What `confirm` is when the config doesn't say: a setting equal to it is removed from the file.
@@ -106,6 +111,8 @@ pub struct IndexSnapshot {
     pub entries: Vec<Entry>,
     /// The roots being scanned now.
     pub scanning: Vec<RootId>,
+    /// Resolved icons for roots, categories, and projects (custom, `desktop.ini`, project files, smart keywords).
+    pub folder_icons: Vec<FolderIcon>,
 }
 
 /// What a scan of a root did.
@@ -132,8 +139,11 @@ struct Scanned {
 
 pub struct Index {
     cache: IndexCache,
+    icon_cache: Arc<IconCache>,
     /// Each root's entries as the list shows them.
     entries: Mutex<HashMap<RootId, Vec<Entry>>>,
+    /// Each root's resolved folder/project icons.
+    folder_icons: Mutex<HashMap<RootId, Vec<FolderIcon>>>,
     scanned: Mutex<HashMap<RootId, Scanned>>,
     scanning: Mutex<HashSet<RootId>>,
     /// One scan at a time, so two scans of a root never write its cache at once.
@@ -142,10 +152,16 @@ pub struct Index {
 }
 
 impl Index {
-    pub fn new(database: Arc<Database>, listener: Arc<dyn IndexListener>) -> Self {
+    pub fn new(
+        database: Arc<Database>,
+        icon_cache: Arc<IconCache>,
+        listener: Arc<dyn IndexListener>,
+    ) -> Self {
         Self {
             cache: IndexCache::new(database),
+            icon_cache,
             entries: Mutex::new(HashMap::new()),
+            folder_icons: Mutex::new(HashMap::new()),
             scanned: Mutex::new(HashMap::new()),
             scanning: Mutex::new(HashSet::new()),
             scan_lock: Mutex::new(()),
@@ -155,9 +171,18 @@ impl Index {
 
     pub fn snapshot(&self) -> IndexSnapshot {
         let entries = lock(&self.entries).values().flatten().cloned().collect();
+        let folder_icons = lock(&self.folder_icons)
+            .values()
+            .flatten()
+            .cloned()
+            .collect();
         let mut scanning: Vec<RootId> = lock(&self.scanning).iter().cloned().collect();
         scanning.sort();
-        IndexSnapshot { entries, scanning }
+        IndexSnapshot {
+            entries,
+            scanning,
+            folder_icons,
+        }
     }
 
     /// The entry `key` names, if the index holds it.
@@ -193,6 +218,7 @@ impl Index {
             }
         };
         let entries = configure::configure(root, &found, config, &sources);
+        let folder_icons = resolve_root_folder_icons(root, &entries, config, &self.icon_cache);
         let report = ScanReport {
             files,
             parsed,
@@ -208,6 +234,7 @@ impl Index {
             },
         );
         lock(&self.entries).insert(root.id.clone(), entries);
+        lock(&self.folder_icons).insert(root.id.clone(), folder_icons);
         self.listener.changed();
         Ok(report)
     }
@@ -226,7 +253,9 @@ impl Index {
             }
             configure::configure(root, &scanned.entries, config, &sources)
         };
+        let folder_icons = resolve_root_folder_icons(root, &entries, config, &self.icon_cache);
         lock(&self.entries).insert(root.id.clone(), entries);
+        lock(&self.folder_icons).insert(root.id.clone(), folder_icons);
         self.listener.changed();
         true
     }
@@ -242,6 +271,7 @@ impl Index {
     /// Drops a root's entries from the list, keeping its cache: a root that was disabled.
     pub fn hide(&self, root: &RootId) {
         lock(&self.entries).remove(root);
+        lock(&self.folder_icons).remove(root);
         lock(&self.scanned).remove(root);
         self.listener.changed();
     }
@@ -296,6 +326,8 @@ impl Index {
                         hidden: false,
                         presets: Vec::new(),
                         settings: EntrySettings::default(),
+                        custom_icon: None,
+                        smart_icon: None,
                         command: None,
                         confirm_by_default: false,
                         ongoing_by_default: found.ongoing,
@@ -434,10 +466,7 @@ mod tests {
         );
         write(folder.path(), "Apps/Tsundoku/tsundoku/build.py", "print()");
         let listener = Arc::new(CountingListener::default());
-        let index = Index::new(
-            Arc::new(Database::open_in_memory().unwrap()),
-            listener.clone(),
-        );
+        let index = test_index(listener.clone());
 
         let report = index
             .rescan(
@@ -481,6 +510,9 @@ mod tests {
         };
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let root = root(std::path::Path::new(&path));
@@ -505,6 +537,9 @@ mod tests {
         write(folder.path(), "A/B/Two.cmd", "rem Two.");
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let root = root(folder.path());
@@ -539,6 +574,9 @@ mod tests {
         );
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let mut sources = Sources::default();
@@ -554,6 +592,9 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let report = index
@@ -566,6 +607,16 @@ mod tests {
         assert_eq!(report.entries, 0);
         index.forget(&RootId("0123abcd".into())).unwrap();
         assert!(index.snapshot().entries.is_empty());
+    }
+
+    fn test_index(listener: Arc<dyn IndexListener>) -> Index {
+        Index::new(
+            Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
+            listener,
+        )
     }
 
     fn config(text: &str) -> RootConfig {
@@ -590,6 +641,9 @@ mod tests {
         write(folder.path(), "A/B/publish-all.ps1", "# Publishes.");
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let root = root(folder.path());
@@ -638,6 +692,9 @@ folder = "A/B"
         write(folder.path(), "A/B/gradlew.bat", "rem Gradle.");
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let root = root(folder.path());
@@ -675,6 +732,9 @@ folder = "A/B"
         write(folder.path(), "A/C/Off.py", "print()");
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let root = root(folder.path());
@@ -711,6 +771,9 @@ hidden = true
     fn scanned(folder: &std::path::Path, sources: &Sources) -> Vec<Entry> {
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         index
@@ -797,6 +860,9 @@ hidden = true
         write(folder.path(), "Tools/tray.vbs", "' Starts the tray.\r\n");
         let index = Index::new(
             Arc::new(Database::open_in_memory().unwrap()),
+            Arc::new(IconCache::new(
+                std::env::temp_dir().join("shirei-test-icons"),
+            )),
             Arc::new(CountingListener::default()),
         );
         let report = index

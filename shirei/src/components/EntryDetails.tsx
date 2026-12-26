@@ -28,6 +28,7 @@ import type { ResolvedVirtualFolder } from "../bindings/ResolvedVirtualFolder"
 import { entryCommandLine, entryDetails, queryKeys } from "../api"
 import { formatDuration, formatTimeAgo } from "../duration"
 import type { ErrorDescription } from "../errors"
+import { type EntryVisual, providerDefaultIcon } from "../icons"
 import { entryId } from "../places"
 import { canRun, providerIcons, providerLabel, runLabel } from "../providers"
 import { runStatus } from "../runStatus"
@@ -44,6 +45,7 @@ import {
 import { strings } from "../strings"
 import { Button } from "./Button"
 import { Card } from "./Card"
+import { EntryIcon } from "./EntryIcon"
 import { EntrySettingsForm } from "./EntrySettingsForm"
 import { Field, TextInput } from "./Field"
 import { IconButton } from "./IconButton"
@@ -56,6 +58,7 @@ import { Tooltip } from "./Tooltip"
 
 interface EntryDetailsProps {
   entry: Entry
+  visual: EntryVisual
   /** The entry's name line: "Apps › Tsundoku › Check". */
   title: string
   /** The Arguments field's text as typed; none until it's changed, when it shows the last run's arguments. */
@@ -78,6 +81,8 @@ interface EntryDetailsProps {
   onCopyCommand: () => void
   /** A registry file's Undo Last Apply. */
   onUndoApply: () => void
+  onChangeIcon: () => void
+  onResetIcon: () => void
   virtualFolders: readonly ResolvedVirtualFolder[]
   onManageVirtualFolders: () => void
   /** Why the last action on it failed. */
@@ -91,6 +96,7 @@ interface EntryDetailsProps {
  * Source Preview sections. */
 export function EntryDetails({
   entry,
+  visual,
   title,
   draft,
   onDraftChange,
@@ -107,6 +113,8 @@ export function EntryDetails({
   onRevealInFolder,
   onCopyCommand,
   onUndoApply,
+  onChangeIcon,
+  onResetIcon,
   virtualFolders,
   onManageVirtualFolders,
   failure,
@@ -163,7 +171,16 @@ export function EntryDetails({
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <header className="flex shrink-0 flex-col gap-2 border-b border-line px-4 py-3">
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-2.5">
+          <EntryIcon
+            icon={visual.primary}
+            subBadge={visual.subBadge}
+            fallbackIcon={providerDefaultIcon(entry.provider)}
+            provider={entry.provider}
+            size="md"
+            tooltip={strings.icons.changeIcon}
+            onClick={onChangeIcon}
+          />
           <div className="min-w-0 flex-1">
             <Tooltip label={title} onlyWhenTruncated className="flex min-w-0">
               <h2 className="truncate text-sm font-semibold text-fg">{title}</h2>
@@ -437,7 +454,14 @@ export function EntryDetails({
           </button>
           {sections.settings && (
             <div className="pt-2">
-              <EntrySettingsForm entry={entry} onChange={onSetting} hideTitle />
+              <EntrySettingsForm
+                entry={entry}
+                currentIcon={visual.primary}
+                onChangeIcon={onChangeIcon}
+                onResetIcon={onResetIcon}
+                onChange={onSetting}
+                hideTitle
+              />
             </div>
           )}
         </section>

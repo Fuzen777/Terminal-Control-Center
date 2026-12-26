@@ -7,6 +7,7 @@ use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, Value, value};
 use ts_rs::TS;
 
 use super::model::{ArgumentPreset, RunMode};
+use crate::icons::IconColor;
 
 /// A config file as a document the changes below work on.
 pub use toml_edit::DocumentMut as Document;
@@ -50,11 +51,13 @@ pub enum EditError {
     EmptyCommand,
 }
 
-/// Where an entry's settings are: `entries` for a file's entry, `commands` for a custom command.
+/// Where an entry's settings are: `entries` for a file's entry, `commands` for a custom command, `folders` for a
+/// folder/project icon override.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     Entries,
     Commands,
+    Folders,
 }
 
 impl Section {
@@ -62,6 +65,7 @@ impl Section {
         match self {
             Section::Entries => "entries",
             Section::Commands => "commands",
+            Section::Folders => "folders",
         }
     }
 }
@@ -194,6 +198,26 @@ fn presets_array(table: &mut Item) -> Option<&mut Array> {
         .as_table_like_mut()?
         .get_mut("presets")?
         .as_array_mut()
+}
+
+/// Sets or clears an entry, command, or folder's custom icon and optional badge color, pruning empty tables.
+pub fn set_icon(
+    document: &mut DocumentMut,
+    section: Section,
+    name: &str,
+    icon: Option<&str>,
+    color: Option<IconColor>,
+) {
+    let table = settings_table(document, section, name);
+    let icon_value = icon.and_then(|raw| text_value(Some(raw.to_owned())));
+    let color_value = icon_value
+        .is_some()
+        .then_some(color)
+        .flatten()
+        .map(|c| Value::from(c.as_str()));
+    set_or_remove(table, "icon", icon_value);
+    set_or_remove(table, "iconColor", color_value);
+    prune(document, section, name);
 }
 
 /// Adds `preset` to the entry's presets, or replaces the one with its name.
@@ -612,5 +636,26 @@ favorite = true
         assert_eq!(after, "# Top.\nx = 1\nignore = [\"a/**\"]\n");
         let after = edit(&after, |document| set_ignore(document, &[]));
         assert_eq!(after, "# Top.\nx = 1\n");
+    }
+
+    #[test]
+    fn sets_and_prunes_icons_across_sections() {
+        let after = edit("", |document| {
+            set_icon(
+                document,
+                Section::Folders,
+                "Apps/Shirei",
+                Some("lucide:rocket"),
+                Some(IconColor::Blue),
+            )
+        });
+        assert_eq!(
+            after,
+            "[folders.\"Apps/Shirei\"]\nicon = \"lucide:rocket\"\niconColor = \"blue\"\n"
+        );
+        let cleared = edit(&after, |document| {
+            set_icon(document, Section::Folders, "Apps/Shirei", None, None)
+        });
+        assert_eq!(cleared, "");
     }
 }

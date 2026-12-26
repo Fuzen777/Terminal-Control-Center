@@ -3744,7 +3744,7 @@ checksum = "dc6fe69c597f9c37bfeeeeeb33da3530379845f10be461a66d16d03eca2ded77"
 
 [[package]]
 name = "shirei"
-version = "0.1.22"
+version = "0.1.23"
 dependencies = [
  "serde_json",
  "shirei-core",
@@ -3764,18 +3764,20 @@ dependencies = [
 
 [[package]]
 name = "shirei-core"
-version = "0.1.22"
+version = "0.1.23"
 dependencies = [
  "dirs",
  "encoding_rs",
  "globset",
  "ignore",
  "notify",
+ "png",
  "portable-pty",
  "regex",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",

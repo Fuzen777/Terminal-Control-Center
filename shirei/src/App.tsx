@@ -6,14 +6,26 @@ import { Settings } from "lucide-react"
 import appIconSvg from "../src-tauri/icons/source.svg?raw"
 import type { AppInfo } from "./bindings/AppInfo"
 import type { Entry } from "./bindings/Entry"
+import type { IconColor } from "./bindings/IconColor"
 import type { ResolvedVirtualFolder } from "./bindings/ResolvedVirtualFolder"
 import type { RunId } from "./bindings/RunId"
 import type { RunRequest } from "./bindings/RunRequest"
 import type { RunStart } from "./bindings/RunStart"
-import { hideMainWindow, onFocusSearch, onShowRun, openExternalUrl, queryKeys, showMainWindow } from "./api"
+import {
+  hideMainWindow,
+  onFocusSearch,
+  onShowRun,
+  openExternalUrl,
+  queryKeys,
+  setEntryIcon,
+  setFolderIcon,
+  setVirtualFolderIcon,
+  showMainWindow,
+} from "./api"
 import { AppTitle } from "./components/AppTitle"
 import { CommandDialog, type CommandToEdit } from "./components/CommandDialog"
 import { CommandLineField } from "./components/CommandLineField"
+import { IconPickerModal } from "./components/IconPickerModal"
 import { LibrarySidebar } from "./components/LibrarySidebar"
 import { RegistryConflictsDialog } from "./components/RegistryConflictsDialog"
 import { SidebarItem } from "./components/Sidebar"
@@ -27,7 +39,8 @@ import { DetailsDockContext, type DetailsDockSlot } from "./detailsDock"
 import { useDetailsLayout } from "./detailsLayout"
 import { prefersReducedMotion } from "./motion"
 import { ROOM_KEPT_ABOVE, usePanelLayout } from "./panelLayout"
-import { ALL_ENTRIES, type Place } from "./places"
+import { ALL_ENTRIES, type FolderNode, type Place } from "./places"
+import { folderIconFor, resolveEntryVisual } from "./icons"
 import { entryTitle } from "./search"
 import { inTerminal, isTextEntry, neighborRun, typesIntoSearch, windowShortcut } from "./shortcuts"
 import { strings } from "./strings"
@@ -52,6 +65,11 @@ type WhatsNewDialogState = {
   mode: "post-update" | "history"
   previousVersion: string | null
 }
+
+type IconPickerTarget =
+  | { kind: "entry"; entry: Entry }
+  | { kind: "folder"; node: FolderNode }
+  | { kind: "virtualFolder"; folder: ResolvedVirtualFolder }
 
 /** The list's title for a place: its name, or a category's or project's folders (`Apps › Tsundoku`). */
 function placeTitle(place: Place, rootName: string | undefined, virtualFolderName: string | undefined): string {
@@ -88,13 +106,14 @@ export function App() {
   const [panelLayout, setPanelLayout] = usePanelLayout()
   const panelShown = runs.runs.length > 0
   const roots = useRoots().data ?? []
-  const index = useEntries().data ?? { entries: [], scanning: [] }
+  const index = useEntries().data ?? { entries: [], scanning: [], folderIcons: [] }
   const virtualFoldersQuery = useVirtualFolders()
   const virtualFolders = virtualFoldersQuery.data ?? []
   const { addFolder, adding, error: addError } = useAddFolder()
   const configErrors = useConfigErrors().data ?? []
   const [commandToEdit, setCommandToEdit] = useState<CommandToEdit | null>(null)
   const [virtualFolderModal, setVirtualFolderModal] = useState<VirtualFolderModal | null>(null)
+  const [iconPicker, setIconPicker] = useState<IconPickerTarget | null>(null)
   const [notifDrawerOpen, setNotifDrawerOpen] = useState(false)
   const [whatsNewModal, setWhatsNewModal] = useState<WhatsNewDialogState | null>(null)
   // Hidden entries leave the sidebar's counts; the list shows them with Show Hidden.
@@ -361,6 +380,7 @@ export function App() {
         <LibrarySidebar
           roots={roots}
           entries={shownEntries}
+          folderIcons={index.folderIcons}
           virtualFolders={virtualFolders}
           runningCount={runs.runs.filter((run) => run.state === "running" && run.entry !== null).length}
           current={view === "entries" && !searching ? place : null}
@@ -372,8 +392,10 @@ export function App() {
               draft: { name: "", run: "", folder: folders.join("/"), description: "" },
             })
           }
+          onChangeFolderIcon={(node) => setIconPicker({ kind: "folder", node })}
           onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: true })}
           onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
+          onChangeVirtualFolderIcon={(folder) => setIconPicker({ kind: "virtualFolder", folder })}
           onRenameVirtualFolder={(folder) => setVirtualFolderModal({ kind: "rename", folder })}
           onDeleteVirtualFolder={(folder) => setVirtualFolderModal({ kind: "delete", folder })}
           className="flex-1"
@@ -441,6 +463,7 @@ export function App() {
                     virtualFolders={virtualFolders}
                     onEditVirtualFolder={(folder) => setVirtualFolderModal({ kind: "edit", folder })}
                     onNewVirtualFolder={() => setVirtualFolderModal({ kind: "create", selectOnSave: false })}
+                    onChangeEntryIcon={(entry) => setIconPicker({ kind: "entry", entry })}
                     onUndoApply={registryUndo.undoApply}
                     detailsOpen={!detailsLayout.collapsed}
                     onToggleDetails={() => setDetailsLayout({ ...detailsLayout, collapsed: !detailsLayout.collapsed })}
@@ -478,8 +501,84 @@ export function App() {
           />
         )}
         {virtualFolderModal?.kind === "edit" && (
-          <VirtualFolderDialog folder={virtualFolderModal.folder} onClose={() => setVirtualFolderModal(null)} />
+          <VirtualFolderDialog
+            folder={
+              virtualFolders.find((f) => f.id === virtualFolderModal.folder.id) ?? virtualFolderModal.folder
+            }
+            onChangeIcon={(folder) => setIconPicker({ kind: "virtualFolder", folder })}
+            onClose={() => setVirtualFolderModal(null)}
+          />
         )}
+        {iconPicker && (() => {
+          const liveEntry =
+            iconPicker.kind === "entry"
+              ? (index.entries.find(
+                  (e) =>
+                    e.key.root === iconPicker.entry.key.root &&
+                    e.key.path === iconPicker.entry.key.path &&
+                    e.key.task === iconPicker.entry.key.task,
+                ) ?? iconPicker.entry)
+              : null
+          const liveVf =
+            iconPicker.kind === "virtualFolder"
+              ? (virtualFolders.find((f) => f.id === iconPicker.folder.id) ?? iconPicker.folder)
+              : null
+          const folderCurrent =
+            iconPicker.kind === "folder"
+              ? folderIconFor(iconPicker.node.root, iconPicker.node.folders, index.folderIcons)
+              : null
+          const targetLabel =
+            iconPicker.kind === "entry"
+              ? entryTitle(liveEntry!)
+              : iconPicker.kind === "folder"
+                ? iconPicker.node.folders.length > 0
+                  ? iconPicker.node.folders.join(strings.places.separator)
+                  : iconPicker.node.label
+                : liveVf!.name
+          const currentCustom =
+            iconPicker.kind === "entry"
+              ? liveEntry!.customIcon
+              : iconPicker.kind === "folder"
+                ? folderCurrent?.source === "custom"
+                  ? folderCurrent
+                  : null
+                : liveVf!.icon?.source === "custom"
+                  ? liveVf!.icon
+                  : null
+          const currentResolved =
+            iconPicker.kind === "entry"
+              ? resolveEntryVisual(liveEntry!, index.folderIcons, false).primary
+              : iconPicker.kind === "folder"
+                ? folderCurrent
+                : liveVf!.icon
+          const rootId =
+            iconPicker.kind === "entry"
+              ? liveEntry!.key.root
+              : iconPicker.kind === "folder"
+                ? iconPicker.node.root
+                : null
+          const handleSave = async (icon: string | null, color: IconColor | null) => {
+            if (iconPicker.kind === "entry") {
+              await setEntryIcon(liveEntry!.key, icon, color)
+            } else if (iconPicker.kind === "folder") {
+              await setFolderIcon(iconPicker.node.root, iconPicker.node.folders, icon, color)
+            } else {
+              await setVirtualFolderIcon(liveVf!.id, icon, color)
+              await queryClient.invalidateQueries({ queryKey: queryKeys.virtualFolders })
+            }
+          }
+          return (
+            <IconPickerModal
+              targetLabel={targetLabel}
+              currentCustom={currentCustom}
+              currentResolved={currentResolved}
+              rootId={rootId}
+              folderIcons={index.folderIcons}
+              onSave={handleSave}
+              onClose={() => setIconPicker(null)}
+            />
+          )
+        })()}
         {virtualFolderModal?.kind === "rename" && (
           <RenameVirtualFolderDialog folder={virtualFolderModal.folder} onClose={() => setVirtualFolderModal(null)} />
         )}

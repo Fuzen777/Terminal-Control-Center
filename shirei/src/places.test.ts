@@ -83,6 +83,7 @@ describe("entriesIn", () => {
         manualEntries: [entries[2].key, otherRootEntry.key],
         ruleEntries: [],
         entries: [entries[2].key, otherRootEntry.key],
+        icon: null,
       },
     ]
     const none = new Set<string>()

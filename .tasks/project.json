@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "Shirei",
   "prefix": "TCC",
-  "next_id": 27,
+  "next_id": 29,
   "default_template": null,
   "types": [
     {

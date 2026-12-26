@@ -2,11 +2,13 @@ import type { MouseEvent } from "react"
 import { Play, PanelBottom, Star } from "lucide-react"
 import type { Entry } from "../bindings/Entry"
 import { formatTimeAgo } from "../duration"
-import { canRun, providerIcons, providerLabel, runLabel } from "../providers"
+import { type EntryVisual, providerDefaultIcon } from "../icons"
+import { canRun, providerLabel, runLabel } from "../providers"
 import { runStatus } from "../runStatus"
 import { entryPlace } from "../search"
 import { strings } from "../strings"
 import { Button } from "./Button"
+import { EntryIcon } from "./EntryIcon"
 import { IconButton } from "./IconButton"
 import { RegistryStatusBadge } from "./RegistryStatusBadge"
 import { classes } from "./styles"
@@ -14,6 +16,7 @@ import { Tooltip } from "./Tooltip"
 
 interface EntryRowProps {
   entry: Entry
+  visual: EntryVisual
   /** Its id in the list, which the list names as its selected option. */
   id: string
   selected: boolean
@@ -35,6 +38,7 @@ interface EntryRowProps {
  * runs it. A hidden entry, shown with Show Hidden, is dimmed. */
 export function EntryRow({
   entry,
+  visual,
   id,
   selected,
   showRun,
@@ -45,7 +49,6 @@ export function EntryRow({
   onToggleFavorite,
   onContextMenu,
 }: EntryRowProps) {
-  const Icon = providerIcons[entry.provider]
   const place = entryPlace(entry)
   const prefix = place.length > 0 ? place.join(strings.places.separator) + strings.places.separator : ""
   return (
@@ -61,11 +64,15 @@ export function EntryRow({
         selected ? "bg-input-hover" : "hover:bg-input",
       )}
     >
-      <Tooltip label={providerLabel(entry.provider)}>
-        <span className={classes("shrink-0 text-fg-muted", entry.hidden && "opacity-50")}>
-          <Icon size={16} aria-label={providerLabel(entry.provider)} />
-        </span>
-      </Tooltip>
+      <EntryIcon
+        icon={visual.primary}
+        subBadge={visual.subBadge}
+        fallbackIcon={providerDefaultIcon(entry.provider)}
+        provider={entry.provider}
+        size="sm"
+        tooltip={providerLabel(entry.provider)}
+        className={entry.hidden ? "opacity-50" : undefined}
+      />
       <div className={classes("min-w-0 flex-1", entry.hidden && "opacity-50")}>
         <Tooltip label={prefix + entry.name} onlyWhenTruncated className="flex max-w-full min-w-0">
           <p className="truncate text-sm">

@@ -4,6 +4,7 @@ mod appearance;
 mod background;
 mod config;
 mod entries;
+mod icons;
 mod library;
 mod registry;
 mod runs;
@@ -20,6 +21,7 @@ use shirei_core::app_info::AppInfo;
 use shirei_core::config::ConfigStore;
 use shirei_core::database::Database;
 use shirei_core::history::{History, HistoryRecorder};
+use shirei_core::icons::IconCache;
 use shirei_core::index::Index;
 use shirei_core::registry::apply::RegistryFiles;
 use shirei_core::registry::view::LiveRegistry;
@@ -165,6 +167,9 @@ pub fn run() {
                 .app_identity(background::app_identity())
                 .build(),
         )
+        .register_uri_scheme_protocol("shirei-icon", |ctx, request| {
+            icons::handle_protocol(ctx.app_handle(), request.uri().path())
+        })
         .setup(|app| {
             let args: Vec<String> = std::env::args().collect();
             // A publish request can race with the original process exiting.
@@ -212,10 +217,13 @@ pub fn run() {
                 data_folder.join("undo"),
                 Arc::new(registry::RegistryEvents(app.handle().clone())),
             )?)));
+            let icon_cache = Arc::new(IconCache::new(data_folder.join("icons")));
+            app.manage(icons::Icons(icon_cache.clone()));
             let library = library::Library::new(
                 Arc::new(SettingsStore::open(data_folder.join("settings.json"))?),
                 Arc::new(Index::new(
                     database,
+                    icon_cache,
                     Arc::new(library::IndexEvents(app.handle().clone())),
                 )),
                 history,
@@ -338,6 +346,12 @@ pub fn run() {
             virtual_folders::rename_virtual_folder,
             virtual_folders::delete_virtual_folder,
             virtual_folders::set_virtual_folder_entry,
+            icons::set_entry_icon,
+            icons::set_folder_icon,
+            icons::set_virtual_folder_icon,
+            icons::import_icon_image,
+            icons::extract_app_icon,
+            icons::list_cached_icons,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

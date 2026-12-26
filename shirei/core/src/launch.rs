@@ -787,7 +787,13 @@ mod tests {
         let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
         let root = crate::roots::add_root(&settings, &root_folder).unwrap();
         let database = Arc::new(Database::open_in_memory().unwrap());
-        let index = Index::new(database.clone(), Arc::new(Quiet));
+        let index = Index::new(
+            database.clone(),
+            Arc::new(crate::icons::IconCache::new(
+                std::env::temp_dir().join("shirei-launch-test-icons"),
+            )),
+            Arc::new(Quiet),
+        );
         index
             .rescan(&root, &Sources::default(), &RootConfig::default())
             .unwrap();
@@ -896,7 +902,13 @@ mod tests {
         let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
         let root = crate::roots::add_root(&settings, folder.path()).unwrap();
         let database = Arc::new(Database::open_in_memory().unwrap());
-        let index = Index::new(database.clone(), Arc::new(Quiet));
+        let index = Index::new(
+            database.clone(),
+            Arc::new(crate::icons::IconCache::new(
+                std::env::temp_dir().join("shirei-launch-test-icons"),
+            )),
+            Arc::new(Quiet),
+        );
         index
             .rescan(&root, &Sources::default(), &RootConfig::default())
             .unwrap();
@@ -960,7 +972,13 @@ mod tests {
         let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
         let root = crate::roots::add_root(&settings, folder.path()).unwrap();
         let database = Arc::new(Database::open_in_memory().unwrap());
-        let index = Index::new(database.clone(), Arc::new(Quiet));
+        let index = Index::new(
+            database.clone(),
+            Arc::new(crate::icons::IconCache::new(
+                std::env::temp_dir().join("shirei-launch-test-icons"),
+            )),
+            Arc::new(Quiet),
+        );
         index
             .rescan(&root, &Sources::default(), &RootConfig::default())
             .unwrap();
@@ -1052,7 +1070,13 @@ mod tests {
         let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
         let root = crate::roots::add_root(&settings, folder.path()).unwrap();
         let database = Arc::new(Database::open_in_memory().unwrap());
-        let index = Index::new(database.clone(), Arc::new(Quiet));
+        let index = Index::new(
+            database.clone(),
+            Arc::new(crate::icons::IconCache::new(
+                std::env::temp_dir().join("shirei-launch-test-icons"),
+            )),
+            Arc::new(Quiet),
+        );
         index
             .rescan(&root, &Sources::default(), &RootConfig::default())
             .unwrap();
@@ -1136,7 +1160,13 @@ mod tests {
         let settings = SettingsStore::open(folder.path().join("settings.json")).unwrap();
         let root = crate::roots::add_root(&settings, folder.path()).unwrap();
         let database = Arc::new(Database::open_in_memory().unwrap());
-        let index = Index::new(database.clone(), Arc::new(Quiet));
+        let index = Index::new(
+            database.clone(),
+            Arc::new(crate::icons::IconCache::new(
+                std::env::temp_dir().join("shirei-launch-test-icons"),
+            )),
+            Arc::new(Quiet),
+        );
         let config: RootConfig =
             toml::from_str("[entries.\"Dev.cmd\"]\nongoing = false\n").unwrap();
         index.rescan(&root, &Sources::default(), &config).unwrap();
