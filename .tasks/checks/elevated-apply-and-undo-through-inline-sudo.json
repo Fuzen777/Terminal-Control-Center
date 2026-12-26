@@ -2,12 +2,43 @@
   "schema_version": 1,
   "id": "elevated-apply-and-undo-through-inline-sudo",
   "title": "Elevated Apply and Undo Through Inline Sudo",
-  "steps": "1. Make sure sudo is Inline (Settings → System → For Developers; `sudo config` says Inline).\n2. Select `Registry › AAC Enable` or `AAC Disable`, whichever shows Not Applied, and press Apply, then Confirm.\n3. Accept Windows' prompt.\n4. In the \"Applied …\" toast, press Undo (or use Undo Last Apply in the details) and accept the prompt again.",
-  "expected": "The import runs in a tab through sudo, ends Succeeded, and the badge turns Applied. The toast offers Undo for about ten seconds. Undo opens an \"Undo …\" tab, ends Succeeded, a toast says \"Undid …\", the badge goes back, and Undo Last Apply disappears.\n\nClaude checked: the same flow on an HKCU-only file in the dev build (no prompt), and a live HKCU round trip in the tests. The sudo command line is unit tested but never ran, since it needs your prompt.",
+  "sections": {
+    "main": [
+      {
+        "header": "Elevated Apply & Undo",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Ensure Windows sudo is set to Inline (Windows Settings → System → For Developers; sudo config reports Inline), select Registry › AAC Enable or AAC Disable (whichever shows Not Applied), click Apply, click Confirm, and accept the Windows elevation prompt.",
+            "expected": "The import runs in a tab through sudo, ends Succeeded, the badge turns Applied, and an Applied… toast offers Undo for about ten seconds."
+          },
+          {
+            "id": "m-2",
+            "text": "Click Undo in the Applied… toast and accept the Windows elevation prompt again.",
+            "expected": "An Undo… tab opens and ends Succeeded, a toast says Undid…, the badge reverts, and Undo Last Apply disappears."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Details Pane Undo",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "After applying again, let the toast disappear, then click Undo Last Apply in the details pane and accept the prompt.",
+            "expected": "The same undo flow runs in an Undo… tab, reverts the badge, and removes Undo Last Apply."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-005"
   ],
   "runs": [],
   "created_at": "2026-12-06T23:20:21Z",
-  "updated_at": "2026-12-06T23:20:21Z"
+  "updated_at": "2026-12-26T01:11:58Z"
 }

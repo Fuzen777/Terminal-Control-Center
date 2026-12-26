@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "name": "Terminal Control Center",
+  "name": "Shirei",
   "prefix": "TCC",
-  "next_id": 18,
+  "next_id": 27,
   "default_template": null,
   "types": [
     {
@@ -120,5 +120,7 @@
       "label": "Milestone"
     }
   ],
-  "templates": []
+  "templates": [],
+  "icon": "file:folder-icon.ico",
+  "color": "cyan"
 }

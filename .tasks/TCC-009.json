@@ -10,7 +10,12 @@
   "labels": [],
   "order": 5000.0,
   "parent": null,
-  "blocked_by": [],
+  "blocked_by": [
+    "TCC-016"
+  ],
+  "related": [
+    "TCC-016"
+  ],
   "comments": [
     {
       "id": "16e2b84e-7319-40ac-b555-2470fb305d00",
@@ -19,12 +24,36 @@
       "body": "2026-12-08: all six checks left for Fuzen: they need a real BÉPO keyboard (synthetic Ctrl+R/Ctrl+L reached pwsh as other control codes, so DevTools keys aren't a fair test of the shell keys), Windows' color dialog, the look over Mica, and the installed app's Start menu/startup/uninstall.",
       "created_at": "2026-12-08T19:03:57Z",
       "updated_at": "2026-12-08T19:03:57Z"
+    },
+    {
+      "id": "5bca5a4e-3afb-4569-b1b5-ecf4af03f811",
+      "author": "Fuzen",
+      "author_type": "human",
+      "body": "**Sent Back by Check:** Accent Presets and Custom Color (Partial)\n\nWe’ll want a custom picker - Windows’ is awkward to use and slow to open.",
+      "created_at": "2026-12-12T18:12:05Z",
+      "updated_at": "2026-12-12T18:12:05Z"
+    },
+    {
+      "id": "deaa379c-a8ab-4c4f-a77c-baf384741b1f",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "## Design Decisions (2026-12-21 — Split)\n\n1. **Custom Color Picker Split**: The in-app custom color picker requested in the *Accent Presets and Custom Color* check was split into @TCC-016 (**In-App Custom Accent Color Picker**, marked `agent-ready`, `effort: m`) and linked as a blocker on this task.\n2. **Remaining M8 Scope**: M8 already shipped as v0.1.0 with no other unimplemented code scope; `agent-ready` is intentionally withheld on `TCC-009`. Once @TCC-016 is implemented, `TCC-009` can return to **Review** to finish its remaining manual checks (*Accent Presets and Custom Color*, *Install, Startup and Uninstall*, *Shell Keys Reach a Terminal*, *Theme Restyles Window and Terminals*, *Walk PROJECT In Scope*).",
+      "created_at": "2026-12-21T00:22:45Z",
+      "updated_at": "2026-12-21T00:22:45Z"
+    },
+    {
+      "id": "bba47098-10e4-418a-b12e-02f0110654dd",
+      "author": "Gemini",
+      "author_type": "agent",
+      "body": "2026-12-25: @TCC-016 is Done and no M8 code scope remains. Moved back to Review per user confirmation for its 5 remaining manual checks (*Accent Presets and Custom Color*, *Install, Startup and Uninstall*, *Shell Keys Reach a Terminal*, *Theme Restyles Window and Terminals*, *Walk PROJECT In Scope in the Installed App*).",
+      "created_at": "2026-12-25T00:34:00Z",
+      "updated_at": "2026-12-25T00:34:00Z"
     }
   ],
-  "template": "feature",
-  "review_since": "2026-12-08T12:43:39Z",
+  "template": "task",
+  "review_since": "2026-12-25T00:34:00Z",
   "changelog_entry": "v1 released as 0.1.0: appearance settings, the keyboard shortcuts, the app's own tooltips, and an install and uninstall script.",
   "created_at": "2026-12-08T12:43:39Z",
-  "updated_at": "2026-12-08T19:03:57Z",
+  "updated_at": "2026-12-25T00:34:00Z",
   "closed_at": null
 }

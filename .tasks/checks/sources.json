@@ -2,8 +2,33 @@
   "schema_version": 1,
   "id": "sources",
   "title": "Sources",
-  "steps": "1. Settings → Sources → tick Python; then untick it.\n2. Look at the type filters above the list.\n\n> [!note]\n> From TESTING item 19 (0.0.6). Claude tried by script in the development build: switching on Bash, Python, Cargo and .NET listed 300 Bash, 245 Python, 36 Cargo and 60 .NET entries; switching Python off left it unwalked.",
-  "expected": "Python's scripts appear within a few seconds and the row says how many; unticked, they go and the row says Off. The filters offer only the types that are on and have entries.",
+  "sections": {
+    "main": [
+      {
+        "header": "Source Toggling & Filters",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings → Sources and tick Python.",
+            "expected": "Python scripts appear in the list within a few seconds and the Python row displays the entry count."
+          },
+          {
+            "id": "m-2",
+            "text": "Inspect the type filters above the script list.",
+            "expected": "The filters offer only the source types that are turned on and have entries."
+          },
+          {
+            "id": "m-3",
+            "text": "Untick Python in Settings → Sources.",
+            "expected": "Python entries disappear from the list and the Python row shows Off."
+          }
+        ]
+      }
+    ],
+    "sub": []
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-004"
   ],
@@ -18,5 +43,5 @@
     }
   ],
   "created_at": "2026-12-06T22:14:28Z",
-  "updated_at": "2026-12-08T15:26:23Z"
+  "updated_at": "2026-12-26T01:12:00Z"
 }

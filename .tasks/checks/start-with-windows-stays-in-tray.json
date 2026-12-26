@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "start-with-windows-stays-in-tray",
   "title": "Start with Windows Stays in Tray",
-  "steps": "1. Remove the pre-existing stray \"Terminal Control Center\" values from `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run` and `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run` from an elevated shell (or install via an elevated `Build-Portable` and launch the new release once elevated so the app cleans them automatically).\n2. Install via `Scripts\\Terminal Control Center - Build-Portable.cmd` and verify `reg query` shows \"Terminal Control Center\" only under `HKCU`, not `HKLM`.\n3. Sign out and sign back in (or reboot).",
-  "expected": "Only the tray icon appears at sign-in with no visible window (even after 5+ seconds). Clicking the tray icon or launching the app manually without --in-tray brings the window forward.",
+  "sections": {
+    "main": [
+      {
+        "header": "Portable Install & HKCU Registration",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "From an elevated shell, remove any pre-existing stray \"Terminal Control Center\" entries under HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run and HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run (or run Build-Portable elevated and launch the new release once elevated so the app cleans them automatically).",
+            "expected": "Neither HKLM Run nor HKLM StartupApproved\\Run contains a \"Terminal Control Center\" value."
+          },
+          {
+            "id": "m-2",
+            "text": "Install using Scripts\\Terminal Control Center - Build-Portable.cmd and inspect the registry with reg query.",
+            "expected": "\"Terminal Control Center\" appears only under HKCU and not under HKLM."
+          }
+        ]
+      },
+      {
+        "header": "Sign-In Tray Behavior",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Sign out and sign back in (or reboot), then wait at least 5 seconds.",
+            "expected": "Only the tray icon appears with no visible window."
+          },
+          {
+            "id": "m-4",
+            "text": "Click the tray icon.",
+            "expected": "The main window comes forward."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Manual Launch Override",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "While the app is running in the tray, launch it manually without --in-tray.",
+            "expected": "The main window comes forward."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-017"
   ],
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-23T23:14:42Z",
-  "updated_at": "2026-12-23T23:14:43Z"
+  "updated_at": "2026-12-26T01:12:00Z"
 }

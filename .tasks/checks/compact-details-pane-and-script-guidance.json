@@ -2,8 +2,79 @@
   "schema_version": 1,
   "id": "compact-details-pane-and-script-guidance",
   "title": "Compact Details Pane and Script Guidance",
-  "steps": "1. Select a PowerShell script with `param(...)` (e.g. `Scripts\\Prune-Build.ps1`). Verify the pinned header (title, type badge, favorite star, Run, quick actions), toggle the description `+`/`-` button on the left and confirm it stays anchored in place while switching between summary and full description, and check the execution summary banner (runtime, folder, mode).\n2. Toggle switches and type into value parameter fields; confirm they stay synced bidirectionally with the Arguments field and live Command Line preview. Save a preset and click its one-click pill, then click `Show Path` / `Hide Path` under Command Line.\n3. Expand **Source Preview** and verify tabular line numbers, soft-wrapped long lines with no horizontal scrollbar, and `Open in Editor`. Expand **Settings** (verify the `Customized` indicator updates after changing a setting), then restart the app and confirm both accordion open/closed states persist.\n4. Select a Batch file using positional arguments (`%1`–`%9` / `%*`) and verify **Positional Arguments** hints appear. Select a `.reg` file and verify Arguments are replaced by **Registry Changes** and the snapshot/undo readiness banner.\n5. Select an entry with a past run carrying arguments and click **Use Args** to confirm it populates the Arguments field.",
-  "expected": "Pinned compact header and anchored left +/- description toggle stay stable while scrolling and toggling; execution banner accurately summarizes runtime, folder, mode, and warnings/notes; PowerShell parameters sync live with Arguments and Command Line; Batch positional hints and Registry change summaries display cleanly; preset pills and Use Args populate Arguments; Settings and soft-wrapped line-numbered Source Preview persist open/closed state without horizontal scrolling.",
+  "sections": {
+    "main": [
+      {
+        "header": "Header & Parameters",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Select a PowerShell script with param(...) (such as Scripts\\Prune-Build.ps1) and scroll the details pane while checking the pinned header (title, type badge, favorite star, Run, quick actions) and execution summary banner.",
+            "expected": "The compact header stays pinned while scrolling and the banner accurately summarizes runtime, folder, mode, and any warnings or notes."
+          },
+          {
+            "id": "m-2",
+            "text": "Toggle the description +/- button on the left to switch between summary and full description.",
+            "expected": "The toggle stays anchored in place while expanding and collapsing the description."
+          },
+          {
+            "id": "m-3",
+            "text": "Toggle switch parameters, type into value parameter fields, and edit the Arguments field.",
+            "expected": "Parameter controls, Arguments, and the live Command Line preview stay synced bidirectionally."
+          }
+        ]
+      },
+      {
+        "header": "Preview & Settings Accordions",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Expand Source Preview and inspect a script with long lines, then check Open in Editor.",
+            "expected": "Tabular line numbers display cleanly, long lines soft-wrap with no horizontal scrollbar, and Open in Editor is available."
+          },
+          {
+            "id": "m-5",
+            "text": "Expand Settings, change a setting, restart the app, and check both Source Preview and Settings accordions.",
+            "expected": "The Customized indicator updates after changing a setting, and both accordion open/closed states persist across restart."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Presets & History Reuse",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Save an argument preset and click its one-click pill, then click Show Path / Hide Path under Command Line.",
+            "expected": "Clicking the pill populates Arguments and Show Path / Hide Path toggles the full path in the preview."
+          },
+          {
+            "id": "s-2",
+            "text": "Select an entry with a past run carrying arguments and click Use Args.",
+            "expected": "The Arguments field populates with that past run's arguments."
+          }
+        ]
+      },
+      {
+        "header": "Batch & Registry Guidance",
+        "items": [
+          {
+            "id": "s-3",
+            "text": "Select a Batch file using positional arguments (%1–%9 or %*).",
+            "expected": "Positional Arguments hints appear."
+          },
+          {
+            "id": "s-4",
+            "text": "Select a .reg file.",
+            "expected": "Arguments are replaced by Registry Changes and the snapshot/undo readiness banner."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-024"
   ],
@@ -18,5 +89,5 @@
     }
   ],
   "created_at": "2026-12-25T09:08:52Z",
-  "updated_at": "2026-12-25T09:08:52Z"
+  "updated_at": "2026-12-26T01:11:58Z"
 }

@@ -2,12 +2,53 @@
   "schema_version": 1,
   "id": "quit-with-runs-in-progress",
   "title": "Quit With Runs in Progress",
-  "steps": "1. In the dev build, start two runs that keep going (`ping -t 127.0.0.1`).\n2. Right-click the tray icon → Quit. Pick Cancel.\n3. Quit again and pick Stop Runs and Quit.\n4. In Task Manager, look for `ping.exe`.\n5. Start the app again, with no run, and Quit from the tray.",
-  "expected": "Quit opens Windows' dialog \"Runs in Progress\", listing both runs by title, with Stop Runs and Quit and Cancel. Cancel keeps the app and its runs. Stop Runs and Quit exits, and no `ping.exe` is left. With no run in progress, Quit exits without asking. Claude couldn't click the tray, so this is unchecked.",
+  "sections": {
+    "main": [
+      {
+        "header": "Quit With Active Runs",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In the dev build, start two ongoing runs (for example, ping -t 127.0.0.1), then right-click the tray icon and pick Quit.",
+            "expected": "Windows opens the \"Runs in Progress\" dialog listing both runs by title, with \"Stop Runs and Quit\" and \"Cancel\" buttons."
+          },
+          {
+            "id": "m-2",
+            "text": "Pick Cancel in the dialog.",
+            "expected": "The app stays open and both runs continue."
+          },
+          {
+            "id": "m-3",
+            "text": "Right-click the tray icon, pick Quit again, and choose Stop Runs and Quit.",
+            "expected": "The app exits cleanly."
+          },
+          {
+            "id": "m-4",
+            "text": "Check Task Manager for ping.exe.",
+            "expected": "No ping.exe process remains running."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Idle Quit",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Start the app again with no runs in progress, then right-click the tray icon and pick Quit.",
+            "expected": "The app exits immediately without showing a confirmation dialog."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-008"
   ],
   "runs": [],
   "created_at": "2026-12-08T11:23:54Z",
-  "updated_at": "2026-12-08T11:23:54Z"
+  "updated_at": "2026-12-26T01:12:00Z"
 }

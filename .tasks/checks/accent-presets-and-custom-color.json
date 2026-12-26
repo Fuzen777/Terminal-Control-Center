@@ -2,12 +2,62 @@
   "schema_version": 1,
   "id": "accent-presets-and-custom-color",
   "title": "Accent Presets and Custom Color",
-  "steps": "1. Settings → Appearance → Accent Color: click each preset swatch (Blue, Indigo, Teal, Green, Amber, Rose, Purple).\n2. Click the last swatch (pipette, Custom Color…): Windows' color dialog opens. Pick a color, OK.\n3. Open it again and Cancel.\n4. For each, look at a primary button (Settings → Roots → Add Folder…), a keyboard focus ring (Tab onto a button) and a favorite star in the list.\n\nAlready checked by Claude: every preset sets its own fill (`data-accent` and `--color-accent-fill` change). Windows' color dialog couldn't be driven by script.",
-  "expected": "Each accent colors primary buttons, focus rings and the favorite star at once. The custom swatch shows the picked color and becomes the accent; Cancel changes nothing. The choice survives a restart.",
+  "sections": {
+    "main": [
+      {
+        "header": "Preset Accents",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings → Appearance → Accent Color and click each preset swatch (Blue, Indigo, Teal, Green, Amber, Rose, Purple), checking a primary button (Settings → Roots → Add Folder…), a keyboard focus ring (Tab onto a button), and a favorite star in the list.",
+            "expected": "Each preset immediately colors primary buttons, keyboard focus rings, and the favorite star."
+          }
+        ]
+      },
+      {
+        "header": "Custom Color",
+        "items": [
+          {
+            "id": "m-2",
+            "text": "Click the last swatch (pipette, Custom Color…), pick a color in the Windows color dialog, and click OK, checking the same primary button, focus ring, and favorite star.",
+            "expected": "The custom swatch shows the picked color, becomes the active accent, and colors primary buttons, focus rings, and the favorite star."
+          },
+          {
+            "id": "m-3",
+            "text": "Restart the app and check the active accent color.",
+            "expected": "The chosen accent color persists across the restart."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Dialog Cancellation",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open the Custom Color dialog again and click Cancel.",
+            "expected": "Nothing changes and the previous accent color stays active."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-009"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "c02eef8a-866b-47e8-b23e-7eed57a6ca54",
+      "result": "partial",
+      "evidence": "We’ll want a custom picker - Windows’ is awkward to use and slow to open.",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-12T18:12:05Z"
+    }
+  ],
   "created_at": "2026-12-08T12:44:01Z",
-  "updated_at": "2026-12-08T12:44:01Z"
+  "updated_at": "2026-12-26T01:11:58Z"
 }

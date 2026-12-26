@@ -2,12 +2,38 @@
   "schema_version": 1,
   "id": "walk-project-in-scope-in-the-installed-app",
   "title": "Walk PROJECT In Scope in the Installed App",
-  "steps": "Open PROJECT.md → In Scope and, in the installed 0.1.0, do each item once, one at a time.",
-  "expected": "Every In Scope item can be done in the installed app. Anything that can't becomes a Koma task.",
+  "sections": {
+    "main": [
+      {
+        "header": "In Scope Walkthrough",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open PROJECT.md to the In Scope section and, in the installed 0.1.0 build, do each item once, one at a time.",
+            "expected": "Every In Scope item can be completed in the installed app."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Gap Tracking",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Create a Koma task for any In Scope item that cannot be completed in the installed app.",
+            "expected": "Anything that cannot be completed in the installed app is tracked as a Koma task."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-009"
   ],
   "runs": [],
   "created_at": "2026-12-08T12:44:03Z",
-  "updated_at": "2026-12-08T12:44:03Z"
+  "updated_at": "2026-12-26T01:12:01Z"
 }

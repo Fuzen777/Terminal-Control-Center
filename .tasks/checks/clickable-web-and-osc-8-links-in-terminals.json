@@ -2,8 +2,84 @@
   "schema_version": 1,
   "id": "clickable-web-and-osc-8-links-in-terminals",
   "title": "Clickable Web and OSC 8 Links in Terminals",
-  "steps": "1. Open Terminal Control Center (dev or installed build) and run a command that prints a plain URL with trailing punctuation, a URL containing balanced parentheses (e.g. Wikipedia), and a URL long enough to wrap across at least two terminal lines.\n2. Hover each URL and confirm the underline, pointer cursor, and TCC-styled floating tooltip (`Open Link`, exact destination URL without trailing prose punctuation, `Click to open.`).\n3. Left-click one of the plain URLs and confirm it opens in your default browser; also confirm the tooltip hides when clicking or scrolling.\n4. Drag to select text across a URL, right-click it, and middle-click it; confirm none of those actions open the browser.\n5. Print an OSC 8 hyperlink with different label text and target URL (for example in PowerShell: ``Write-Host \"`e]8;;https://example.com`e\\Example Site`e]8;;`e\\\"``), plus a `mailto:` link and a blocked scheme such as `javascript:alert(1)` or `file:///C:/Windows/win.ini`.\n6. Hover and left-click each OSC 8 link: confirm `https://example.com` reveals the target URL and opens, `mailto:` opens the mail handler (or attempts to), and the unsafe schemes show no tooltip and do not open.\n7. Check tooltip positioning near the top and right edges of the window and confirm it stays readable in both Light and Dark themes.",
-  "expected": "- Plain `http://` and `https://` URLs (including URLs wrapped across terminal lines) show an underline, pointer cursor, and themed floating tooltip (`Open Link`, target URL, `Click to open.`) on hover.\n- Balanced parentheses in URLs stay clickable while trailing prose punctuation (`.`, `,`, `;`, quotes, unbalanced `)`) is excluded from the link.\n- OSC 8 hyperlinks (`http:`, `https:`, `mailto:`) show the resolved destination URL in the hover tooltip and open on left-click.\n- Unsafe schemes (`javascript:`, `file:`, `data:`, etc.) show no tooltip and do nothing when clicked.\n- Dragging to select text over a link, right-clicking, or middle-clicking does not open the URL.\n- Scrolling or clicking hides the tooltip cleanly without breaking WebGL terminal rendering or mouse input.",
+  "sections": {
+    "main": [
+      {
+        "header": "Plain Web Links",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Terminal Control Center (dev or installed build) and run a command that prints a plain http:// or https:// URL with trailing prose punctuation (period, comma, semicolon, quotes, or unbalanced closing parenthesis), a URL containing balanced parentheses (such as a Wikipedia URL), and a URL long enough to wrap across at least two terminal lines.",
+            "expected": "All three URLs appear in the terminal output ready to test."
+          },
+          {
+            "id": "m-2",
+            "text": "Hover over each printed URL.",
+            "expected": "Each URL shows an underline, pointer cursor, and themed floating tooltip displaying Open Link, the exact destination URL (including balanced parentheses and wrapped segments, excluding trailing prose punctuation), and Click to open."
+          },
+          {
+            "id": "m-3",
+            "text": "Left-click one of the plain URLs.",
+            "expected": "The URL opens in the default browser and the tooltip hides cleanly."
+          }
+        ]
+      },
+      {
+        "header": "OSC 8 Hyperlinks",
+        "items": [
+          {
+            "id": "m-4",
+            "text": "Print an OSC 8 hyperlink with different label text and target URL (for example in PowerShell: Write-Host \"$([char]27)]8;;https://example.com$([char]27)\\Example Site$([char]27)]8;;$([char]27)\\\"), then hover and left-click it.",
+            "expected": "Hovering reveals the resolved destination URL (https://example.com) in the tooltip and left-clicking opens it in the default browser."
+          },
+          {
+            "id": "m-5",
+            "text": "Print a mailto: OSC 8 link, then hover and left-click it.",
+            "expected": "Hovering shows the resolved mailto: target URL and left-clicking opens or attempts to open the default mail handler."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Blocked Schemes",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Print links using unsafe schemes such as javascript:alert(1), file:///C:/Windows/win.ini, and a data: URI, then hover and left-click each.",
+            "expected": "No tooltip appears and clicking does nothing."
+          }
+        ]
+      },
+      {
+        "header": "Pointer Interactions",
+        "items": [
+          {
+            "id": "s-2",
+            "text": "Drag to select text across a URL, right-click a URL, and middle-click a URL.",
+            "expected": "None of those actions open the browser."
+          },
+          {
+            "id": "s-3",
+            "text": "Hover a URL to show its tooltip, then scroll the terminal output or click elsewhere.",
+            "expected": "The tooltip hides cleanly without breaking WebGL terminal rendering or mouse input."
+          }
+        ]
+      },
+      {
+        "header": "Tooltip Layout & Themes",
+        "items": [
+          {
+            "id": "s-4",
+            "text": "Hover URLs positioned near the top and right edges of the window in both Light and Dark themes.",
+            "expected": "The floating tooltip stays inside the window bounds and remains readable in both themes."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-023"
   ],
@@ -18,5 +94,5 @@
     }
   ],
   "created_at": "2026-12-25T02:52:44Z",
-  "updated_at": "2026-12-25T02:52:44Z"
+  "updated_at": "2026-12-26T01:11:58Z"
 }

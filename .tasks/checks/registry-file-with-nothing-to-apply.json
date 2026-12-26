@@ -2,8 +2,44 @@
   "schema_version": 1,
   "id": "registry-file-with-nothing-to-apply",
   "title": "Registry File With Nothing to Apply",
-  "steps": "1. In a root, create `Template.reg` holding only `Windows Registry Editor Version 5.00` and a few `;` lines.\n2. Find it in the list, select it, and right-click it.\n3. Delete the file afterwards.",
-  "expected": "Its row shows Nothing to Apply and has no Apply button. The details have no Apply, the menu has no Apply, and Enter does nothing.\n\nNote: the plan named `“New File” Collection.reg` for this, but that file writes HKCR keys, so it shows a real status.\n\nClaude checked: the status logic (unit test). The UI wasn't driven with such a file.",
+  "sections": {
+    "main": [
+      {
+        "header": "Empty Registry Entry",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In a watched root, create Template.reg containing only \"Windows Registry Editor Version 5.00\" and a few semicolon comment lines (do not use \"New File\" Collection.reg, since it writes HKCR keys and shows a real status).",
+            "expected": "Template.reg appears in the list with status \"Nothing to Apply\" and no Apply button on its row."
+          },
+          {
+            "id": "m-2",
+            "text": "Select the Template.reg row, inspect its details panel, and press Enter.",
+            "expected": "The details panel shows no Apply button and pressing Enter does nothing."
+          },
+          {
+            "id": "m-3",
+            "text": "Right-click the Template.reg row.",
+            "expected": "The context menu has no Apply option."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Cleanup",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Delete Template.reg from the root folder afterwards.",
+            "expected": "Template.reg is removed from disk and no longer listed."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-005"
   ],
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-06T23:20:24Z",
-  "updated_at": "2026-12-08T15:26:24Z"
+  "updated_at": "2026-12-26T01:12:00Z"
 }

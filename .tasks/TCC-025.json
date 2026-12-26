@@ -5,7 +5,7 @@
   "title": "Move Details Pane to Full-Height Collapsible Right Inspector",
   "description": "## Goal\n\nClicking any item causes the terminal AND the details panel to move up, sometimes hiding the clicked item. \n\nSo one of them probably has to move to the side, I’d say the details panel : terminal always has the same size, so the panel opening to the side would be the less disruptive of the two.\n\n## Behavior\n\n## Out of Scope\n",
   "type": "feature",
-  "status": "review",
+  "status": "done",
   "priority": 5,
   "labels": [
     "agent-ready"
@@ -39,6 +39,6 @@
   "review_since": "2026-12-25T08:20:41Z",
   "changelog_entry": "**Right-Side Details Inspector** - Moved entry details into a full-height, resizable, collapsible right pane so clicking scripts no longer shifts the entry list or terminal upward.",
   "created_at": "2026-12-25T07:08:42Z",
-  "updated_at": "2026-12-25T08:20:41Z",
-  "closed_at": null
+  "updated_at": "2026-12-25T08:49:52Z",
+  "closed_at": "2026-12-25T08:49:52Z"
 }

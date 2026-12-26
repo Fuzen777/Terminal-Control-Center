@@ -2,8 +2,44 @@
   "schema_version": 1,
   "id": "missing-programs-and-new-types-runs",
   "title": "Missing Programs and New Types' Runs",
-  "steps": "1. With Cargo on, run Tsundoku's `check`.\n2. Set a Python script's Interpreter to `nothing-here` and run it; clear the field and run again.\n3. With Bash on, run a `.sh`.\n\n> [!note]\n> From TESTING item 22 (0.0.6). Claude tried by script: `cargo check` on Tsundoku's workspace ran in a tab and Succeeded; a Python entry with the interpreter `no-such-python` failed with the missing-program error. A missing Git Bash was only tried in unit tests.",
-  "expected": "`check` runs in a tab and succeeds. \"Couldn't find nothing-here…\" shows and nothing starts; cleared, it runs with `py`. The `.sh` runs in a tab with Git Bash.",
+  "sections": {
+    "main": [
+      {
+        "header": "New Source Types",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "With Cargo enabled in Sources, run Tsundoku's check entry.",
+            "expected": "The check entry runs in a tab and succeeds."
+          },
+          {
+            "id": "m-2",
+            "text": "With Bash enabled in Sources, run a .sh script.",
+            "expected": "The .sh script runs in a tab using Git Bash."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Missing Interpreter Handling",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "With Python enabled in Sources, set a Python script's Interpreter field to nothing-here and run it.",
+            "expected": "An error message starting with \"Couldn't find nothing-here\" appears and no run starts."
+          },
+          {
+            "id": "s-2",
+            "text": "Clear the Python script's Interpreter field and run it again.",
+            "expected": "The script runs using py."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-004"
   ],
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-06T22:14:29Z",
-  "updated_at": "2026-12-08T15:26:23Z"
+  "updated_at": "2026-12-26T01:11:59Z"
 }

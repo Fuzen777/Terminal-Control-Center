@@ -2,12 +2,53 @@
   "schema_version": 1,
   "id": "install-startup-and-uninstall",
   "title": "Install, Startup and Uninstall",
-  "steps": "1. Run `Scripts\\Terminal Control Center - Build-Portable.cmd`.\n2. Open the Start menu and find Terminal Control Center; start it from there.\n3. Settings → Background → Start with Windows: on. Check Windows Settings → Apps → Startup lists it.\n4. Start the development build too (`Scripts\\Dev.cmd`) and use both.\n5. Optional: run `Scripts\\Uninstall.cmd` after quitting the app from the tray, then Build-Portable again.\n\nAlready checked by Claude: Build-Portable built 0.1.0, swapped it into D:\\Apps\\Fuzen\\Terminal Control Center, started it and wrote the Start menu shortcut; the installed and development builds ran side by side. Uninstall.cmd wasn't run.",
-  "expected": "The app installs, starts and shows in the Start menu and, once Start with Windows is on, among the startup apps. The two builds run together with their own settings and history. Uninstall removes the shortcut, the startup entry and the folder, and a reinstall finds the old settings.",
+  "sections": {
+    "main": [
+      {
+        "header": "Portable Install & Startup",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Run Scripts\\Terminal Control Center - Build-Portable.cmd, then open the Start menu, find Terminal Control Center, and launch it.",
+            "expected": "The app installs, appears in the Start menu, and launches."
+          },
+          {
+            "id": "m-2",
+            "text": "Turn on Settings → Background → Start with Windows and check Windows Settings → Apps → Startup.",
+            "expected": "Terminal Control Center appears in the Windows startup apps list."
+          },
+          {
+            "id": "m-3",
+            "text": "Start the development build (Scripts\\Dev.cmd) while the installed build is running and use both.",
+            "expected": "The two builds run together with their own separate settings and history."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Uninstall & Reinstall",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Optional: quit the installed app from the tray and run Scripts\\Uninstall.cmd.",
+            "expected": "The Start menu shortcut, startup entry, and install folder are removed."
+          },
+          {
+            "id": "s-2",
+            "text": "Optional: run Scripts\\Terminal Control Center - Build-Portable.cmd again and launch the app.",
+            "expected": "The reinstalled app keeps the previous settings."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-009"
   ],
   "runs": [],
   "created_at": "2026-12-08T12:44:03Z",
-  "updated_at": "2026-12-08T12:44:03Z"
+  "updated_at": "2026-12-26T01:11:59Z"
 }

@@ -2,12 +2,82 @@
   "schema_version": 1,
   "id": "keyboard-table-on-b-po",
   "title": "Keyboard Table on BÉPO",
-  "steps": "On your own layout, in the installed app with two or three run tabs:\n1. Click a row, type a few letters (including an accented one and an AltGr character): they go to the search.\n2. Ctrl+F from the list or Settings: the search is focused.\n3. Ctrl+Tab and Ctrl+Shift+Tab, from the list and from inside a terminal: the tabs cycle both ways.\n4. Ctrl+Shift+J: the panel collapses and expands.\n5. Click in a terminal, Ctrl+Shift+F: Find in Output opens; Enter and Shift+Enter move between matches; Escape closes it and the window stays.\n6. In a finished run's terminal, Ctrl+Shift+W closes its tab; in a running one it does nothing.\n7. Hover Collapse, Close and the search button over the terminal: their tooltips show the keys.\n\nAlready checked by Claude with simulated keys (virtual key codes) in the development build: all of the above, 29 scripted checks.",
-  "expected": "Every shortcut works by key position on BÉPO, never by the character it types. AltGr characters type into the search rather than triggering anything.",
+  "sections": {
+    "main": [
+      {
+        "header": "Type-to-Search & Focus",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "On your BÉPO layout in the installed app with two or three run tabs open, click a row and type a few letters including an accented character and an AltGr character.",
+            "expected": "Typed letters, accented characters, and AltGr characters go into Search without triggering any shortcut."
+          },
+          {
+            "id": "m-2",
+            "text": "Press Ctrl+F from the entry list and again from Settings.",
+            "expected": "Search receives focus from both views."
+          }
+        ]
+      },
+      {
+        "header": "Tabs & Panel Shortcuts",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Press Ctrl+Tab and Ctrl+Shift+Tab from both the entry list and inside a terminal.",
+            "expected": "Run tabs cycle forward and backward by key position in both contexts."
+          },
+          {
+            "id": "m-4",
+            "text": "Press Ctrl+Shift+J.",
+            "expected": "The terminal panel collapses and expands."
+          }
+        ]
+      },
+      {
+        "header": "Terminal Search & Close",
+        "items": [
+          {
+            "id": "m-5",
+            "text": "Click inside a terminal, press Ctrl+Shift+F, step through matches with Enter and Shift+Enter, then press Escape.",
+            "expected": "Find in Output opens, Enter and Shift+Enter move between matches, and Escape closes the find bar without hiding the app window."
+          },
+          {
+            "id": "m-6",
+            "text": "Press Ctrl+Shift+W inside a finished run's terminal, then inside a running terminal.",
+            "expected": "The finished run's tab closes; the running tab stays open."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Keycap Tooltips",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Hover Collapse, Close, and the search button over the terminal.",
+            "expected": "Each tooltip shows its keyboard shortcut."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-009"
   ],
-  "runs": [],
+  "runs": [
+    {
+      "id": "66d81be1-46d9-4fdf-82cd-9f3b4bb7a9c6",
+      "result": "passed",
+      "evidence": "",
+      "author": "Fuzen",
+      "author_type": "human",
+      "ran_at": "2026-12-08T22:31:03Z"
+    }
+  ],
   "created_at": "2026-12-08T12:44:02Z",
-  "updated_at": "2026-12-08T12:44:02Z"
+  "updated_at": "2026-12-26T01:11:59Z"
 }

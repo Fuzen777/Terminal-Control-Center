@@ -2,8 +2,44 @@
   "schema_version": 1,
   "id": "mica-theme-sync-on-windows-light-dark-switch",
   "title": "Mica Theme Sync on Windows Light/Dark Switch",
-  "steps": "1. Open Settings → Appearance, set Theme to Auto, and ensure Mica is active with a terminal tab open.\n2. Switch Windows between Dark and Light (both Dark → Light and Light → Dark) via Settings → Personalization → Colors while the window is visible.\n3. Close/hide Terminal Control Center to the tray, switch Windows Dark ↔ Light again, then restore it via the tray icon or global shortcut.\n4. Set Theme explicitly to Light, then Dark, and confirm OS theme switches are ignored; right-click the title-bar Theme button to return to Auto.",
-  "expected": "In both visible and restored-from-tray cases, the Mica backdrop tint, UI colors, title-bar Theme button tooltip/click target, and open terminal palette all switch together in both directions with no mismatch or unreadable text.",
+  "sections": {
+    "main": [
+      {
+        "header": "Auto Theme Sync",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings → Appearance, set Theme to Auto, ensure Mica is active with a terminal tab open, and switch Windows Dark → Light and Light → Dark via Settings → Personalization → Colors while the window is visible.",
+            "expected": "The Mica backdrop tint, UI colors, title-bar Theme button tooltip and click target, and open terminal palette all switch together in both directions with no mismatch or unreadable text."
+          },
+          {
+            "id": "m-2",
+            "text": "Close or hide Terminal Control Center to the tray, switch Windows Dark ↔ Light again, then restore it via the tray icon or global shortcut.",
+            "expected": "The restored window reflects the new OS theme across the Mica backdrop tint, UI colors, title-bar Theme button tooltip and click target, and open terminal palette with no mismatch or unreadable text."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Manual Override",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Set Theme explicitly to Light, switch the Windows theme, then set Theme to Dark and switch again.",
+            "expected": "Windows theme switches are ignored while Light or Dark is explicitly selected."
+          },
+          {
+            "id": "s-2",
+            "text": "Right-click the title-bar Theme button.",
+            "expected": "Theme returns to Auto and syncs with the current Windows theme."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-019"
   ],
@@ -18,5 +54,5 @@
     }
   ],
   "created_at": "2026-12-25T01:16:26Z",
-  "updated_at": "2026-12-25T01:16:26Z"
+  "updated_at": "2026-12-26T01:11:59Z"
 }

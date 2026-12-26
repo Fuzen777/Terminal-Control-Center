@@ -2,8 +2,54 @@
   "schema_version": 1,
   "id": "undo-lists-changes-made-since-the-apply",
   "title": "Undo Lists Changes Made Since the Apply",
-  "steps": "1. In a development build, Apply `Apps › Terminal Control Center › core › tests › fixtures › registry › Every Line` (it only writes `HKCU\\Software\\TerminalControlCenterTest`).\n2. In regedit, change `Number` under that key to another value, and delete `Text`.\n3. Press Undo Last Apply in its details.\n4. Cancel, then press Undo Last Apply again and choose Undo Anyway.\n5. Delete `HKCU\\Software\\TerminalControlCenterTest` afterwards if it's still there.",
-  "expected": "Step 3: a Changed Since the Apply dialog lists `Number` with its new value and `Text` as Missing. Cancel changes nothing. Undo Anyway runs the undo: the test key is gone.\n\nClaude checked: the conflict list against the in-memory registry (unit test). The dialog was never opened in the app.",
+  "sections": {
+    "main": [
+      {
+        "header": "Conflict Detection & Undo",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "In a development build, apply the fixture Apps › Terminal Control Center › core › tests › fixtures › registry › Every Line (writes only HKCU\\Software\\TerminalControlCenterTest).",
+            "expected": "The fixture applies and creates the test key under HKCU\\Software\\TerminalControlCenterTest."
+          },
+          {
+            "id": "m-2",
+            "text": "In regedit, change Number under HKCU\\Software\\TerminalControlCenterTest to another value and delete Text.",
+            "expected": "Number holds the new value and Text is removed from the test key."
+          },
+          {
+            "id": "m-3",
+            "text": "Press Undo Last Apply in the entry's details.",
+            "expected": "A Changed Since the Apply dialog opens listing Number with its new value and Text as Missing."
+          },
+          {
+            "id": "m-4",
+            "text": "Click Cancel in the Changed Since the Apply dialog.",
+            "expected": "The dialog closes and nothing changes in HKCU\\Software\\TerminalControlCenterTest."
+          },
+          {
+            "id": "m-5",
+            "text": "Press Undo Last Apply again and choose Undo Anyway.",
+            "expected": "The undo runs and the HKCU\\Software\\TerminalControlCenterTest key is gone."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Cleanup",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Check HKCU\\Software\\TerminalControlCenterTest in regedit and delete it if it is still present.",
+            "expected": "No leftover TerminalControlCenterTest key remains in the registry."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-005"
   ],
@@ -18,5 +64,5 @@
     }
   ],
   "created_at": "2026-12-06T23:20:23Z",
-  "updated_at": "2026-12-08T15:26:24Z"
+  "updated_at": "2026-12-26T01:12:01Z"
 }

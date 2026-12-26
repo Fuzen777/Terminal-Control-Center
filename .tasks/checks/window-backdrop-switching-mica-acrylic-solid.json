@@ -2,8 +2,84 @@
   "schema_version": 1,
   "id": "window-backdrop-switching-mica-acrylic-solid",
   "title": "Window Backdrop Switching (Mica, Acrylic, Solid)",
-  "steps": "1. Open Settings → Appearance and verify Window Backdrop sits directly between Theme and Accent Color and defaults to Solid on existing settings without `backdrop`.\n2. Switch live across Solid → Mica → Acrylic → Solid in Dark theme, then in Light theme, placing a bright/busy window behind Terminal Control Center under Acrylic with entries and an open terminal tab visible.\n3. With Theme set to Auto and backdrop set to Acrylic (then Mica), switch Windows Light ↔ Dark and confirm the backdrop tint, UI colors, and terminal palette stay synced.\n4. Restart the app and confirm the chosen backdrop persists cleanly with no Mica flash when Solid is selected.",
-  "expected": "Switching applies live without restarting, Acrylic keeps the title bar and sidebar frosted while keeping entry text and terminal output crisp in both Light and Dark themes, OS theme switches stay synced under both Mica and Acrylic, and the chosen backdrop survives restarts with no Mica flash under Solid.",
+  "sections": {
+    "main": [
+      {
+        "header": "Appearance Setting & Live Switching",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Settings → Appearance and check the position of the Window Backdrop control.",
+            "expected": "Window Backdrop sits directly between Theme and Accent Color."
+          },
+          {
+            "id": "m-2",
+            "text": "In Dark theme, switch Window Backdrop across Solid, Mica, Acrylic, and back to Solid.",
+            "expected": "Each backdrop change applies live without restarting the app."
+          }
+        ]
+      },
+      {
+        "header": "Persistence",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Select a non-Solid backdrop and restart the app.",
+            "expected": "The chosen backdrop persists cleanly after restart."
+          },
+          {
+            "id": "m-4",
+            "text": "Select Solid and restart the app.",
+            "expected": "Solid persists cleanly with no Mica flash on startup."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Existing Settings Default",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Open Settings → Appearance on existing settings without a backdrop value stored.",
+            "expected": "Window Backdrop defaults to Solid."
+          }
+        ]
+      },
+      {
+        "header": "Light Theme & Legibility",
+        "items": [
+          {
+            "id": "s-2",
+            "text": "In Light theme, switch Window Backdrop across Solid, Mica, Acrylic, and back to Solid.",
+            "expected": "Each backdrop change applies live without restarting the app."
+          },
+          {
+            "id": "s-3",
+            "text": "Place a bright or busy window behind Terminal Control Center under Acrylic with entries and an open terminal tab visible, checking both Dark and Light themes.",
+            "expected": "The title bar and sidebar stay frosted while entry text and terminal output stay crisp in both Light and Dark themes."
+          }
+        ]
+      },
+      {
+        "header": "OS Theme Sync",
+        "items": [
+          {
+            "id": "s-4",
+            "text": "Set Theme to Auto and Window Backdrop to Acrylic, then switch Windows between Light and Dark.",
+            "expected": "The backdrop tint, UI colors, and terminal palette stay synced with the OS theme."
+          },
+          {
+            "id": "s-5",
+            "text": "Set Theme to Auto and Window Backdrop to Mica, then switch Windows between Light and Dark.",
+            "expected": "The backdrop tint, UI colors, and terminal palette stay synced with the OS theme."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-020"
   ],
@@ -34,5 +110,5 @@
     }
   ],
   "created_at": "2026-12-25T01:19:14Z",
-  "updated_at": "2026-12-25T01:23:10Z"
+  "updated_at": "2026-12-26T01:12:01Z"
 }

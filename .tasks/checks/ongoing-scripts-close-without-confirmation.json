@@ -2,8 +2,74 @@
   "schema_version": 1,
   "id": "ongoing-scripts-close-without-confirmation",
   "title": "Ongoing Scripts Close Without Confirmation",
-  "steps": "1. Open Terminal Control Center (dev or installed build) and select a dev server entry (e.g. an npm `dev` script or a script invoking `vite`).\n2. Confirm `Ongoing Script` is checked under Details → Settings; run it and hover the running tab to confirm the tooltip says `Ongoing — closes without confirmation.` and that Close (`×`) appears beside Stop (`■`).\n3. Close the running ongoing tab with middle-click (and repeat with `Ctrl+Shift+W` and Close `×`): confirm it stops its process tree and closes immediately with no confirmation modal, and verify no orphaned server process remains.\n4. Run a finite script (e.g. a long `ping` command or a script with `Ongoing Script` unchecked): confirm Close (`×`) is hidden, `Ctrl+Shift+W` ignores it while running, and middle-clicking opens `Stop and Close Tab?`.\n5. Uncheck `Ongoing Script` on a detected dev server and confirm `.tcc.toml` gains `ongoing = false`; re-check it and confirm the key is removed.\n6. With an ongoing dev server running, right-click the tray icon → Quit and verify the Quit confirmation dialog still asks.",
-  "expected": "- A detected ongoing script (such as an npm `dev` server or a script running `vite`) shows `Ongoing Script` checked in Entry Settings, appends `Ongoing — closes without confirmation.` to its running tab tooltip, and shows a Close (`×`) button beside Stop (`■`).\n- Middle-clicking the running ongoing tab, pressing `Ctrl+Shift+W` inside its terminal, or clicking Close (`×`) stops its process tree and closes the tab immediately without a confirmation dialog (recording `Stopped` in history).\n- A finite script (such as `Check` or a script with `Ongoing Script` unchecked) still hides Close (`×`), ignores `Ctrl+Shift+W`, and opens `Stop and Close Tab?` on middle-click while running.\n- Toggling `Ongoing Script` in Entry Settings writes `ongoing = true` / `ongoing = false` to `.tcc.toml` only when differing from the default, and removes the key when set back.\n- Tray Quit still asks before closing when an ongoing dev server is running.",
+  "sections": {
+    "main": [
+      {
+        "header": "Ongoing Script Detection & Controls",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Open Terminal Control Center (dev or installed build), select a detected dev server entry (such as an npm dev script or a script invoking vite), and open Details → Settings.",
+            "expected": "Ongoing Script is checked."
+          },
+          {
+            "id": "m-2",
+            "text": "Run the dev server entry and hover its running tab.",
+            "expected": "The tab tooltip appends \"Ongoing — closes without confirmation.\" and a Close (×) button appears beside Stop (■)."
+          }
+        ]
+      },
+      {
+        "header": "Immediate Tab Close",
+        "items": [
+          {
+            "id": "m-3",
+            "text": "Middle-click the running ongoing tab, then repeat by re-running and pressing Ctrl+Shift+W inside its terminal and clicking Close (×).",
+            "expected": "Each action stops the script's process tree and closes the tab immediately without a confirmation dialog, records Stopped in history, and leaves no orphaned server process."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "Finite Script Behavior",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Run a finite script (such as Check, a long ping command, or a script with Ongoing Script unchecked) and inspect its running tab controls.",
+            "expected": "The Close (×) button is hidden while running."
+          },
+          {
+            "id": "s-2",
+            "text": "While the finite script is running, press Ctrl+Shift+W inside its terminal and then middle-click the tab.",
+            "expected": "Ctrl+Shift+W ignores the running tab, and middle-clicking opens the \"Stop and Close Tab?\" confirmation dialog."
+          }
+        ]
+      },
+      {
+        "header": "Settings Persistence & Quit Guard",
+        "items": [
+          {
+            "id": "s-3",
+            "text": "Uncheck Ongoing Script on a detected dev server, inspect .tcc.toml, then re-check it and inspect .tcc.toml again.",
+            "expected": "Unchecking adds ongoing = false to .tcc.toml, and re-checking removes the key."
+          },
+          {
+            "id": "s-4",
+            "text": "Check Ongoing Script on a non-default finite script, inspect .tcc.toml, then uncheck it again.",
+            "expected": "Checking adds ongoing = true only when differing from the default, and unchecking removes the key."
+          },
+          {
+            "id": "s-5",
+            "text": "With an ongoing dev server running, right-click the tray icon and choose Quit.",
+            "expected": "The Quit confirmation dialog still asks before closing."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-026"
   ],
@@ -18,5 +84,5 @@
     }
   ],
   "created_at": "2026-12-25T08:57:43Z",
-  "updated_at": "2026-12-25T08:57:43Z"
+  "updated_at": "2026-12-26T01:11:59Z"
 }

@@ -2,12 +2,48 @@
   "schema_version": 1,
   "id": "shell-keys-reach-a-terminal",
   "title": "Shell Keys Reach a Terminal",
-  "steps": "1. Run an interactive shell in a tab (a custom command `pwsh -NoLogo`, or the development build's command field with `pwsh`).\n2. Type a few commands, then Ctrl+R (reverse search), Ctrl+L (clear), Ctrl+C on a running `ping -t 127.0.0.1`, and Ctrl+D or `exit`.\n3. Also try Ctrl+F in the terminal.\n\nAlready checked by Claude: Ctrl+C stops `ping` in a terminal; unit tests confirm Ctrl+C, R, L, D and F aren't taken by the app in a terminal.",
-  "expected": "Each key does what the shell does with it: the app takes none of them, and Ctrl+F stays in the terminal rather than jumping to the search.",
+  "sections": {
+    "main": [
+      {
+        "header": "Interactive Shell Keys",
+        "items": [
+          {
+            "id": "m-1",
+            "text": "Start an interactive shell in a tab (using a custom command pwsh -NoLogo, or pwsh in the dev build's command field) and run a few commands.",
+            "expected": "The shell runs interactively in the tab and shows command output."
+          },
+          {
+            "id": "m-2",
+            "text": "Inside the terminal, press Ctrl+R and then Ctrl+L.",
+            "expected": "Ctrl+R triggers the shell's reverse search and Ctrl+L clears the terminal without the app intercepting either key."
+          },
+          {
+            "id": "m-3",
+            "text": "Run ping -t 127.0.0.1 in the shell, press Ctrl+C, and then press Ctrl+D or type exit.",
+            "expected": "Ctrl+C stops ping inside the shell and Ctrl+D or exit closes the shell session."
+          }
+        ]
+      }
+    ],
+    "sub": [
+      {
+        "header": "App Shortcut Conflict Check",
+        "items": [
+          {
+            "id": "s-1",
+            "text": "Press Ctrl+F while focus is inside the terminal.",
+            "expected": "Ctrl+F stays in the terminal instead of jumping to the app's search box."
+          }
+        ]
+      }
+    ]
+  },
+  "steps": "",
+  "expected": "",
   "tasks": [
     "TCC-009"
   ],
   "runs": [],
   "created_at": "2026-12-08T12:44:02Z",
-  "updated_at": "2026-12-08T12:44:02Z"
+  "updated_at": "2026-12-26T01:12:00Z"
 }
